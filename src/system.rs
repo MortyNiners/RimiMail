@@ -61,7 +61,7 @@ pub fn open_notification_settings(context: &impl IsA<gio::AppLaunchContext>) -> 
 pub fn set_badge(app: &impl IsA<gio::Application>, unread: u32) {
     let Some(bus) = app.dbus_connection() else { return };
     let body = badge(unread);
-    let result = bus.emit_signal(None, "/org/rimimail/RimiMail", "com.canonical.Unity.LauncherEntry", "Update", Some(&body));
+    let result = bus.emit_signal(None, "/io/github/mortyniners/RimiMail", "com.canonical.Unity.LauncherEntry", "Update", Some(&body));
     if let Err(e) = result {
         eprintln!("numărul de pe iconiță: {e}");
     }
@@ -176,8 +176,8 @@ fn autostart_entry(program: &Path) -> String {
 }
 
 /// Aceleași fișiere pe care le pune și pachetul, cu locul programului schimbat.
-const ENTRY: &str = include_str!("../data/org.rimimail.RimiMail.desktop");
-const SERVICE: &str = include_str!("../data/org.rimimail.RimiMail.service");
+const ENTRY: &str = include_str!("../data/io.github.mortyniners.RimiMail.desktop");
+const SERVICE: &str = include_str!("../data/io.github.mortyniners.RimiMail.service");
 
 fn desktop_entry(program: &Path) -> String {
     ENTRY.replace("Exec=rimimail", &format!("Exec={}", desktop_exec(program)))
@@ -187,8 +187,8 @@ fn service_entry(program: &Path) -> String {
     SERVICE.replace("/usr/bin/rimimail", &quoted(program))
 }
 
-const ICON: &str = include_str!("../data/icons/scalable/apps/org.rimimail.RimiMail.svg");
-const SYMBOLIC: &str = include_str!("../data/icons/symbolic/apps/org.rimimail.RimiMail-symbolic.svg");
+const ICON: &str = include_str!("../data/icons/scalable/apps/io.github.mortyniners.RimiMail.svg");
+const SYMBOLIC: &str = include_str!("../data/icons/symbolic/apps/io.github.mortyniners.RimiMail-symbolic.svg");
 /// Aceeași iconiță gata desenată: unele docuri nu arată bine un SVG.
 const PICTURES: [(u32, &[u8]); 5] = [
     (48, include_bytes!("../data/icons/png/rimimail-48.png")),
@@ -199,12 +199,12 @@ const PICTURES: [(u32, &[u8]); 5] = [
 ];
 
 /// Fișierele iconiței, cu locul lor în `icons/hicolor`.
-fn icon_files() -> Vec<(String, &'static [u8])> {
+fn icon_files(id: &str) -> Vec<(String, &'static [u8])> {
     let mut files = vec![
-        (format!("scalable/apps/{APP_ID}.svg"), ICON.as_bytes()),
-        (format!("symbolic/apps/{APP_ID}-symbolic.svg"), SYMBOLIC.as_bytes()),
+        (format!("scalable/apps/{id}.svg"), ICON.as_bytes()),
+        (format!("symbolic/apps/{id}-symbolic.svg"), SYMBOLIC.as_bytes()),
     ];
-    files.extend(PICTURES.iter().map(|(size, png)| (format!("{size}x{size}/apps/{APP_ID}.png"), *png)));
+    files.extend(PICTURES.iter().map(|(size, png)| (format!("{size}x{size}/apps/{id}.png"), *png)));
     files
 }
 
@@ -212,17 +212,21 @@ fn icon_files() -> Vec<(String, &'static [u8])> {
 fn install_icons(data: &Path) -> std::io::Result<Vec<PathBuf>> {
     let icons = data.join("icons/hicolor");
     let mut written = Vec::new();
-    for (name, content) in icon_files() {
+    for (name, content) in icon_files(APP_ID) {
         let path = icons.join(name);
         std::fs::create_dir_all(path.parent().unwrap_or(&icons))?;
-        // Întâi alături, apoi la locul ei: nimeni nu citește o iconiță pe jumătate.
-        let fresh = path.with_extension("new");
-        std::fs::write(&fresh, content)?;
-        std::fs::rename(&fresh, &path)?;
+        replace_file(&path, content)?;
         written.push(path);
     }
     icons_changed(&icons);
     Ok(written)
+}
+
+/// Întâi alături, apoi la locul lui: nimeni nu citește un fișier pe jumătate.
+fn replace_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let fresh = path.with_extension("new");
+    std::fs::write(&fresh, content)?;
+    std::fs::rename(&fresh, path)
 }
 
 /// Cine ține iconițele în memorie se uită doar la data dosarului.
@@ -239,8 +243,85 @@ fn entries_changed(data: &Path) {
 /// Iconița instalată e cea din programul de acum?
 fn icons_are_current(data: &Path) -> bool {
     let icons = data.join("icons/hicolor");
-    icon_files().iter().all(|(name, content)| std::fs::read(icons.join(name)).is_ok_and(|now| now == *content))
+    icon_files(APP_ID).iter().all(|(name, content)| std::fs::read(icons.join(name)).is_ok_and(|now| now == *content))
 }
+
+// --- numele de dinainte ---
+
+/// Numele din sistem al versiunii 0.1.0.
+const OLD_ID: &str = "org.rimimail.RimiMail";
+
+/// Ce a rămas în dosarul utilizatorului sub numele vechi trece la cel nou: pornirea automată și
+/// alegerea pentru linkurile `mailto:` se păstrează, iar intrarea din meniu nu apare de două ori.
+pub fn leave_old_name() {
+    if !Path::new("/.flatpak-info").exists() {
+        rename_old(&glib::user_data_dir(), &glib::user_config_dir());
+    }
+}
+
+fn rename_old(data: &Path, config: &Path) {
+    // Locul din meniu al unei copii fără pachet îl reface `install_once`, cu numele nou.
+    if remove_entry(data, OLD_ID) {
+        entries_changed(data);
+    }
+    let old = config.join(format!("autostart/{OLD_ID}.desktop"));
+    let new = config.join(format!("autostart/{APP_ID}.desktop"));
+    if written_by_us(&old) {
+        let moved = match std::fs::read_to_string(&old) {
+            Ok(text) if !new.exists() => std::fs::write(&new, text.replace(OLD_ID, APP_ID)),
+            Ok(_) => Ok(()),
+            Err(e) => Err(e),
+        };
+        if let Err(e) = moved.and_then(|()| std::fs::remove_file(&old)) {
+            eprintln!("pornirea automată: {e}");
+        }
+    }
+    // Fișierul poate fi o legătură spre altul: se schimbă cel adevărat.
+    let choices = config.join("mimeapps.list");
+    let choices = choices.canonicalize().unwrap_or(choices);
+    let (old, new) = (format!("{OLD_ID}.desktop"), format!("{APP_ID}.desktop"));
+    if let Ok(text) = std::fs::read_to_string(&choices)
+        && text.contains(&old)
+        && let Err(e) = replace_file(&choices, text.replace(&old, &new).as_bytes())
+    {
+        eprintln!("aplicația pentru linkurile mailto: {e}");
+    }
+}
+
+/// Versiunea veche ține alt nume pe D-Bus, deci ar rămâne pornită lângă aceasta, pe aceleași mesaje.
+/// I se cere să se închidă ca din meniul ei: întâi salvează ciornele și termină de trimis.
+/// Întoarce `false` dacă după `patience` încă rulează.
+pub fn close_old(bus: &gio::DBusConnection, patience: std::time::Duration) -> bool {
+    let running = || {
+        let reply = bus.call_sync(
+            Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+            Some(&(OLD_ID,).to_variant()), None, gio::DBusCallFlags::NONE, 2_000, gio::Cancellable::NONE,
+        );
+        reply.ok().and_then(|r| r.get::<(bool,)>()).is_some_and(|(owned,)| owned)
+    };
+    if !running() {
+        return true;
+    }
+    let quit = ("quit", Vec::<glib::Variant>::new(), std::collections::HashMap::<String, glib::Variant>::new()).to_variant();
+    let path = format!("/{}", OLD_ID.replace('.', "/"));
+    let asked = bus.call_sync(
+        Some(OLD_ID), &path, "org.freedesktop.Application", "ActivateAction",
+        Some(&quit), None, gio::DBusCallFlags::NO_AUTO_START, 5_000, gio::Cancellable::NONE,
+    );
+    if let Err(e) = asked {
+        eprintln!("versiunea veche: {e}");
+    }
+    let until = std::time::Instant::now() + patience;
+    while running() {
+        if std::time::Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    true
+}
+
+// --- instalarea ---
 
 /// Intrarea din meniu, iconița și activarea prin D-Bus, doar pentru utilizatorul curent.
 /// Fără intrarea din meniu GNOME respinge notificările cu totul, deci se scriu și singure,
@@ -328,22 +409,27 @@ pub fn make_way_for_package() {
 }
 
 fn make_way(data: &Path, autostart: &Path, program: &Path) {
-    let mut entry_gone = false;
-    for name in [format!("applications/{APP_ID}.desktop"), format!("dbus-1/services/{APP_ID}.service")] {
-        let path = data.join(name);
-        if written_by_us(&path) && std::fs::remove_file(&path).is_ok() {
-            entry_gone = true;
-        }
-    }
-    if entry_gone {
-        let icons = data.join("icons/hicolor");
-        for (name, _) in icon_files() {
-            let _ = std::fs::remove_file(icons.join(name));
-        }
-        icons_changed(&icons);
+    if remove_entry(data, APP_ID) {
         entries_changed(data);
     }
     retarget_autostart(autostart, program);
+}
+
+/// Scoate intrarea din meniu scrisă de noi sub numele `id`, cu iconița ei.
+fn remove_entry(data: &Path, id: &str) -> bool {
+    let mut gone = false;
+    for name in [format!("applications/{id}.desktop"), format!("dbus-1/services/{id}.service")] {
+        let path = data.join(name);
+        gone |= written_by_us(&path) && std::fs::remove_file(&path).is_ok();
+    }
+    if gone {
+        let icons = data.join("icons/hicolor");
+        for (name, _) in icon_files(id) {
+            let _ = std::fs::remove_file(icons.join(name));
+        }
+        icons_changed(&icons);
+    }
+    gone
 }
 
 /// Pornirea automată scrisă de altă copie trece la `program`.
@@ -411,7 +497,7 @@ mod tests {
     #[test]
     fn gnome_finds_our_switch() {
         // Ca `_canonicalizeId` din GNOME Shell: litere mici, iar orice șir de altceva devine o liniuță.
-        assert_eq!(policy_id("org.rimimail.RimiMail"), "org-rimimail-rimimail");
+        assert_eq!(policy_id("io.github.mortyniners.RimiMail"), "io-github-mortyniners-rimimail");
         assert_eq!(policy_id("a_.b-c"), "a-b-c");
     }
 
@@ -483,6 +569,37 @@ mod tests {
         std::fs::write(entry(&data), ENTRY.replace("Exec=rimimail", "Exec=\"/home/ana/Scripturile mele/mail.sh\"")).unwrap();
         make_way(&data, &autostart, &program);
         assert!(entry(&data).exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_old_name_is_left_behind() {
+        let root = std::env::temp_dir().join(format!("rimimail-renamed-{}", std::process::id()));
+        let (data, config) = (root.join("data"), root.join("config"));
+        let write = |path: &Path, text: &str| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let entry = data.join(format!("applications/{OLD_ID}.desktop"));
+        let icon = data.join(format!("icons/hicolor/scalable/apps/{OLD_ID}.svg"));
+        let start = |id: &str| config.join(format!("autostart/{id}.desktop"));
+        let choices = config.join("mimeapps.list");
+        write(&entry, "[Desktop Entry]\nExec=\"/opt/rimimail\" %u\n");
+        write(&icon, "<svg/>");
+        write(&start(OLD_ID), &autostart_entry(Path::new("/opt/rimimail")).replace(APP_ID, OLD_ID).replace("enabled=true", "enabled=false"));
+        write(&choices, &format!("[Default Applications]\ntext/html=web.desktop\nx-scheme-handler/mailto={OLD_ID}.desktop\n"));
+        rename_old(&data, &config);
+        assert!(!entry.exists() && !icon.exists() && !start(OLD_ID).exists());
+        // Oprită din sistem, rămâne oprită.
+        let moved = autostart_entry(Path::new("/opt/rimimail")).replace("enabled=true", "enabled=false");
+        assert_eq!(std::fs::read_to_string(start(APP_ID)).unwrap(), moved);
+        let chosen = format!("[Default Applications]\ntext/html=web.desktop\nx-scheme-handler/mailto={APP_ID}.desktop\n");
+        assert_eq!(std::fs::read_to_string(&choices).unwrap(), chosen);
+
+        // A doua oară nu mai e nimic de făcut, iar ce a scris altcineva rămâne.
+        write(&entry, "[Desktop Entry]\nExec=/home/ana/mail.sh\n");
+        rename_old(&data, &config);
+        assert!(entry.exists() && std::fs::read_to_string(&choices).unwrap() == chosen);
         let _ = std::fs::remove_dir_all(root);
     }
 

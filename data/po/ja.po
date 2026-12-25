@@ -453,7 +453,7 @@ msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr "ブラウザーでのログインが完了しませんでした。もう一度お試しください。"
 
 #. en: RimiMail couldn’t understand the server’s reply. Try again.
-#: src/oauth.rs
+#: src/oauth.rs src/smtp.rs
 msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
 msgstr ""
 
@@ -466,11 +466,6 @@ msgstr "RimiMailに戻ってください。"
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr "その他のプロバイダー"
-
-#. en: The reply made no sense.
-#: src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr "応答を解釈できませんでした。"
 
 #. en: Invalid command.
 #: src/smtp.rs
@@ -616,7 +611,7 @@ msgstr "16文字のパスワードをコピーして、下に貼り付けます�
 
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
-msgid "Intră în contul Apple, la Conectare și securitate."
+msgid "Intră în contul Apple, la Autentificare și securitate."
 msgstr "Apple Accountで「サインインとセキュリティ」を開きます。"
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
@@ -1930,31 +1925,51 @@ msgstr "{name}さんは欠席します"
 msgid "{when} ({zone})"
 msgstr "{when} ({zone})"
 
+#. en: Every day
+#: src/ui/invite.rs
+msgid "În fiecare zi"
+msgstr "毎日"
+
+#. en: Every week
+#: src/ui/invite.rs
+msgid "În fiecare săptămână"
+msgstr "毎週"
+
+#. en: Every month
+#: src/ui/invite.rs
+msgid "În fiecare lună"
+msgstr "毎月"
+
+#. en: Every year
+#: src/ui/invite.rs
+msgid "În fiecare an"
+msgstr "毎年"
+
 #. en: Every day | Every {n} days
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "În fiecare zi"
+msgid "La fiecare {n} zi"
 msgid_plural "La fiecare {n} de zile"
 msgstr[0] "{n}日ごと"
 
 #. en: Every week | Every {n} weeks
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "În fiecare săptămână"
+msgid "La fiecare {n} săptămână"
 msgid_plural "La fiecare {n} de săptămâni"
 msgstr[0] "{n}週間ごと"
 
 #. en: Every month | Every {n} months
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "În fiecare lună"
+msgid "La fiecare {n} lună"
 msgid_plural "La fiecare {n} de luni"
 msgstr[0] "{n}か月ごと"
 
 #. en: Every year | Every {n} years
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "În fiecare an"
+msgid "La fiecare {n} an"
 msgid_plural "La fiecare {n} de ani"
 msgstr[0] "{n}年ごと"
 
@@ -2442,6 +2457,12 @@ msgstr "サンプルのメールを使うデモモード（オフラインで動
 #: src/ui/mod.rs
 msgid "Cu --demo: și iconița din bara de sus"
 msgstr "--demoと併用: トップバーのアイコンも表示"
+
+#. en: The older version of RimiMail is still closing. Wait a moment, then start RimiMail again. If it doesn’t close by itself, choose “Ieși” (Quit) from its icon in the top bar.
+#. „Ieși” rămâne așa: versiunea aceea e doar în română
+#: src/ui/mod.rs
+msgid "Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus."
+msgstr ""
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs

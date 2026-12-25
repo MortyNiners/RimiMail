@@ -31,7 +31,7 @@ gzip -9n "$root/usr/share/man/man1/rimimail.1"
 packaging/licenses.py > "$work/THIRD-PARTY.txt"
 gzip -9n < "$work/THIRD-PARTY.txt" > "$doc/THIRD-PARTY.txt.gz"
 # Data versiunii, ca două compilări ale aceluiași cod să dea același pachet.
-stamp=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/.*<release version="[^"]*" date="\([^"]*\)".*/\1/p' data/org.rimimail.RimiMail.metainfo.xml | head -n 1)" +%s)}
+stamp=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/.*<release version="[^"]*" date="\([^"]*\)".*/\1/p' data/io.github.mortyniners.RimiMail.metainfo.xml | head -n 1)" +%s)}
 export SOURCE_DATE_EPOCH="$stamp"
 printf 'rimimail (%s-1) unstable; urgency=medium\n\n  * Version %s.\n\n -- %s  %s\n' \
     "$version" "$version" "$maintainer" "$(LC_ALL=C date -uR -d "@$stamp")" | gzip -9n > "$doc/changelog.Debian.gz"

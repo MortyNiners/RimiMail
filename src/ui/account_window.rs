@@ -128,7 +128,7 @@ fn help(provider: Provider) -> Option<(String, [&'static str; 3])> {
             tr!("Copiază cele 16 litere și lipește-le mai jos."),
         ],
         Provider::ICloud => [
-            tr!("Intră în contul Apple, la Conectare și securitate."),
+            tr!("Intră în contul Apple, la Autentificare și securitate."),
             tr!("Alege Parole specifice aplicațiilor și creează una pentru RimiMail."),
             tr!("Copiaz-o și lipește-o mai jos."),
         ],
@@ -369,7 +369,7 @@ impl AccountWindow {
     }
 
     fn welcome(self: &Rc<Self>) -> gtk::ScrolledWindow {
-        let logo = gtk::Image::builder().icon_name("org.rimimail.RimiMail").pixel_size(80).build();
+        let logo = gtk::Image::builder().icon_name("io.github.mortyniners.RimiMail").pixel_size(80).build();
         let intro = widgets::column(8);
         intro.append(&logo);
         intro.append(&centered(tr!("Bun venit în RimiMail"), &["t-subject"]));

@@ -185,6 +185,13 @@ fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String
     if demo {
         demo::clean_stale();
     }
+    if !demo
+        && let Some(bus) = app.dbus_connection()
+        && !system::close_old(&bus, std::time::Duration::from_secs(10))
+    {
+        // traducere: „Ieși” rămâne așa: versiunea aceea e doar în română
+        return Err(tr!("Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus.").to_owned());
+    }
     let path = if demo { demo::path() } else { data_path()? };
     let mut store = Store::open(&path).map_err(|e| trf!("Nu pot deschide {path}.\n{e}", path = path.display(), e = e))?;
     if demo {
@@ -302,7 +309,7 @@ fn load_fonts() -> Result<(), glib::Error> {
     let map = gtk::Label::new(None).pango_context().font_map();
     for name in FONTS {
         let data = gio::resources_lookup_data(
-            &format!("/org/rimimail/RimiMail/fonts/{name}"),
+            &format!("/io/github/mortyniners/RimiMail/fonts/{name}"),
             gio::ResourceLookupFlags::NONE,
         )?;
         let path = dir.join(name);

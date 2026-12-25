@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/org/rimimail/RimiMail">
+  <gresource prefix="/io/github/mortyniners/RimiMail">
     <file>style.css</file>
     <file>fonts/Inter-cyrillic.woff2</file>
     <file>fonts/Inter-latin-ext.woff2</file>
     <file>fonts/Inter-latin.woff2</file>
-    <file>icons/scalable/apps/org.rimimail.RimiMail.svg</file>
-    <file>icons/symbolic/apps/org.rimimail.RimiMail-symbolic.svg</file>
+    <file>icons/scalable/apps/io.github.mortyniners.RimiMail.svg</file>
+    <file>icons/symbolic/apps/io.github.mortyniners.RimiMail-symbolic.svg</file>
     <file>icons/scalable/actions/rm-app-window-symbolic.svg</file>
     <file>icons/scalable/actions/rm-archive-symbolic.svg</file>
     <file>icons/scalable/actions/rm-archive-x-symbolic.svg</file>

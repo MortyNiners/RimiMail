@@ -276,7 +276,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
             let line = String::from_utf8_lossy(&line);
             let line = line.trim_end_matches(['\r', '\n']);
             let malformed = || SendError::Server {
-                text: tr!("Răspuns de neînțeles.").to_owned(),
+                text: tr!("RimiMail nu a înțeles răspunsul serverului. Încearcă din nou.").to_owned(),
                 temporary: false,
             };
             let code: u16 = line

@@ -354,8 +354,8 @@ fn names(text: &str) -> BTreeSet<String> {
 
 // --- ce e pe disc ---
 
-const ENTRY: &str = "data/org.rimimail.RimiMail.desktop";
-const METAINFO: &str = "data/org.rimimail.RimiMail.metainfo.xml";
+const ENTRY: &str = "data/io.github.mortyniners.RimiMail.desktop";
+const METAINFO: &str = "data/io.github.mortyniners.RimiMail.metainfo.xml";
 const UNTRANSLATED: &str = "data/po/untranslated.txt";
 
 fn root() -> &'static Path {
@@ -713,7 +713,6 @@ fn catalogues_match_the_source() {
 }
 
 #[test]
-#[ignore = "celelalte 15 limbi se scriu după ce textele din cod nu se mai schimbă; până atunci apare engleza"]
 fn every_language_is_complete() {
     let missing = |(code, entries): (&&str, &Vec<Entry>)| {
         let count = entries.iter().filter(|e| !e.id.is_empty() && !e.done()).count();

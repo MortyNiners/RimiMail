@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>org.rimimail.RimiMail</id>
+  <id>io.github.mortyniners.RimiMail</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
@@ -130,7 +130,7 @@
     </ul>
   </description>
 
-  <developer id="org.rimimail">
+  <developer id="io.github.mortyniners">
     <name>RimiMail</name>
   </developer>
 
@@ -181,9 +181,10 @@
     </screenshot>
   </screenshots>
 
-  <launchable type="desktop-id">org.rimimail.RimiMail.desktop</launchable>
-  <icon type="stock">org.rimimail.RimiMail</icon>
+  <launchable type="desktop-id">io.github.mortyniners.RimiMail.desktop</launchable>
+  <icon type="stock">io.github.mortyniners.RimiMail</icon>
   <provides>
+    <id>org.rimimail.RimiMail</id>
     <binary>rimimail</binary>
     <mediatype>x-scheme-handler/mailto</mediatype>
   </provides>

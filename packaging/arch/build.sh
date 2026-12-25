@@ -9,7 +9,7 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 file=rimimail-$version
-stamp=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/.*<release version="[^"]*" date="\([^"]*\)".*/\1/p' data/org.rimimail.RimiMail.metainfo.xml | head -n 1)" +%s)}
+stamp=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/.*<release version="[^"]*" date="\([^"]*\)".*/\1/p' data/io.github.mortyniners.RimiMail.metainfo.xml | head -n 1)" +%s)}
 export SOURCE_DATE_EPOCH="$stamp"
 # Pachetul descărcat de pe pagina versiunilor nu e înnoit de nimeni, deci anunță singur.
 export RIMIMAIL_UPDATES=on

@@ -171,3 +171,5 @@ src/ui/window.rs	{} (Ctrl+F)
 src/ui/writing.rs	Fwd:
 src/ui/writing.rs	Re:
 src/ui/writing.rs	aplicația se închide
+src/system.rs	ActivateAction
+src/system.rs	NameHasOwner

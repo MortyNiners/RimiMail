@@ -7,7 +7,7 @@ program=$1
 prefix=${PREFIX:-/usr}
 root=${DESTDIR:-}$prefix
 source=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-id=org.rimimail.RimiMail
+id=io.github.mortyniners.RimiMail
 
 install -Dm755 "$program" "$root/bin/rimimail"
 install -Dm644 "$source/data/$id.desktop" "$root/share/applications/$id.desktop"

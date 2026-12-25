@@ -32,7 +32,7 @@ mod web;
 use gtk::glib;
 
 /// Identificatorul din sistem: intrarea din meniu, iconița, notificările, D-Bus.
-pub const APP_ID: &str = "org.rimimail.RimiMail";
+pub const APP_ID: &str = "io.github.mortyniners.RimiMail";
 
 fn main() -> glib::ExitCode {
     let has = |flag: &str| std::env::args().any(|a| a == flag);
@@ -42,6 +42,9 @@ fn main() -> glib::ExitCode {
     let language = if demo { String::new() } else { settings::Settings::load().language };
     i18n::start(&std::env::var("RIMIMAIL_LANG").ok().filter(|wanted| !wanted.is_empty()).unwrap_or(language));
     gpu::prepare(&ui::WEB_ENVIRONMENT);
+    if !demo {
+        system::leave_old_name();
+    }
     if has("--install") {
         if let Some(program) = system::packaged() {
             system::make_way_for_package();

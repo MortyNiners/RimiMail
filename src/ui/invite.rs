@@ -253,10 +253,15 @@ fn when_abroad(start: &Moment) -> String {
 fn repeats(repeat: &Repeat) -> String {
     let n = repeat.interval as usize;
     let every = match repeat.every {
-        Every::Day => trn!(n, "În fiecare zi", "La fiecare {n} zile", "La fiecare {n} de zile"),
-        Every::Week => trn!(n, "În fiecare săptămână", "La fiecare {n} săptămâni", "La fiecare {n} de săptămâni"),
-        Every::Month => trn!(n, "În fiecare lună", "La fiecare {n} luni", "La fiecare {n} de luni"),
-        Every::Year => trn!(n, "În fiecare an", "La fiecare {n} ani", "La fiecare {n} de ani"),
+        // Texte separate: unele limbi au aceeași formă și pentru 1 și pentru 21 sau pentru orice număr.
+        Every::Day if n == 1 => tr!("În fiecare zi").to_owned(),
+        Every::Week if n == 1 => tr!("În fiecare săptămână").to_owned(),
+        Every::Month if n == 1 => tr!("În fiecare lună").to_owned(),
+        Every::Year if n == 1 => tr!("În fiecare an").to_owned(),
+        Every::Day => trn!(n, "La fiecare {n} zi", "La fiecare {n} zile", "La fiecare {n} de zile"),
+        Every::Week => trn!(n, "La fiecare {n} săptămână", "La fiecare {n} săptămâni", "La fiecare {n} de săptămâni"),
+        Every::Month => trn!(n, "La fiecare {n} lună", "La fiecare {n} luni", "La fiecare {n} de luni"),
+        Every::Year => trn!(n, "La fiecare {n} an", "La fiecare {n} ani", "La fiecare {n} de ani"),
         Every::Other => tr!("Se repetă").to_owned(),
     };
     let days: Vec<&str> = repeat.days.iter().map(|day| date::weekday_name(*day)).collect();

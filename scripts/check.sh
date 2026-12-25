@@ -14,7 +14,7 @@ check() {
     python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' packaging/licenses.py
 
     say "versiuni"
-    metainfo=data/org.rimimail.RimiMail.metainfo.xml
+    metainfo=data/io.github.mortyniners.RimiMail.metainfo.xml
     version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
     same() { [ "$2" = "$version" ] || stop "$1 are versiunea „$2”, iar Cargo.toml „$version”"; }
     same PKGBUILD "$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)"
@@ -24,7 +24,7 @@ check() {
     say "fișierele pentru sistem"
     if command -v appstreamcli >/dev/null; then appstreamcli validate --no-net "$metainfo"; else echo "sărit: lipsește appstreamcli"; fi
     if command -v desktop-file-validate >/dev/null; then
-        desktop-file-validate data/org.rimimail.RimiMail.desktop
+        desktop-file-validate data/io.github.mortyniners.RimiMail.desktop
     else
         echo "sărit: lipsește desktop-file-validate"
     fi
