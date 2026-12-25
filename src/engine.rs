@@ -37,7 +37,7 @@ use gtk::glib;
 use tokio::task::AbortHandle;
 
 use crate::ahead::{Ahead, Half, Next, Why, Wish};
-use crate::compose::{self, Attachment, ComposeError};
+use crate::compose::{self, Attachment, ComposeError, Outgoing};
 use crate::imap::{self, Folders, Io, MailError, Result, Session};
 use crate::kinds::Category;
 use crate::login::{Login, Proof};
@@ -2032,6 +2032,7 @@ impl Engine {
             left = first - 1;
         }
         let newest = local.keys().copied().max().unwrap_or(0);
+        let lowest_here = local.keys().copied().min().unwrap_or(0);
         let total = diff.new.len();
         let (mut done, mut stored) = (0, 0);
         let mut arrived = Vec::new();
@@ -2050,9 +2051,14 @@ impl Engine {
             };
             self.store.borrow_mut().insert_headers(id, &headers)?;
             if is_inbox && !first_sync {
-                // Ce a readus utilizatorul în Inbox rămâne acolo.
+                // Ce a readus utilizatorul în Inbox rămâne acolo, iar ce e sub mesajele de aici e vechi:
+                // abia acum a ajuns lista la el.
                 let returned = self.returned.borrow();
-                let new: Vec<u32> = headers.iter().filter(|h| !returned.contains(&h.thread.message_id)).map(|h| h.uid).collect();
+                let new: Vec<u32> = headers
+                    .iter()
+                    .filter(|h| h.uid > lowest_here && !returned.contains(&h.thread.message_id))
+                    .map(|h| h.uid)
+                    .collect();
                 self.store.borrow_mut().apply_rules(id, &new, work.folders.archive.is_some(), now())?;
             }
             self.emit(Event::MessagesChanged);
@@ -2527,6 +2533,18 @@ impl Engine {
     // --- trimitere ---
 
     async fn send(&self, id: i64) -> std::result::Result<(), SendFailure> {
+        let deliver = async |s: &NewAccount, usernames: &[String], proof: &Proof, mail: &Outgoing| {
+            let port = s.smtp_port;
+            smtp::send(&smtp::connector()?, &s.smtp_host, port, smtp::Security::for_port(port), usernames, proof, mail).await
+        };
+        self.send_by(id, deliver).await
+    }
+
+    async fn send_by(
+        &self,
+        id: i64,
+        deliver: impl AsyncFn(&NewAccount, &[String], &Proof, &Outgoing) -> std::result::Result<(), SendError>,
+    ) -> std::result::Result<(), SendFailure> {
         let stored = |e: rusqlite::Error| SendFailure::from(MailError::from(e).to_string());
         let draft = self.store.borrow().draft(id).map_err(stored)?;
         let draft = draft.ok_or_else(|| tr!("Ciorna nu mai există.").to_owned())?;
@@ -2563,21 +2581,17 @@ impl Engine {
         if settings.username != settings.email {
             usernames.push(settings.username.clone());
         }
-        let tls = smtp::connector().map_err(|e| describe(&e, &proof))?;
         if !self.store.borrow().begin_send(id, &outgoing.message_id).map_err(stored)? {
             return Err(tr!("Mesajul tocmai se trimite.").to_owned().into());
         }
-        let port = settings.smtp_port;
-        let security = smtp::Security::for_port(port);
-        let send = async |proof: &Proof| smtp::send(&tls, &settings.smtp_host, port, security, &usernames, proof, &outgoing).await;
-        let mut sent = send(&proof).await;
+        let mut sent = deliver(&settings, &usernames, &proof, &outgoing).await;
         // Refuzat la intrare, mesajul sigur nu a plecat.
         if matches!(sent, Err(SendError::Auth(_)))
             && self.refuse_token(account_id, &proof)
             && let Ok((_, fresh)) = self.proof(account_id).await
         {
             proof = fresh;
-            sent = send(&proof).await;
+            sent = deliver(&settings, &usernames, &proof, &outgoing).await;
         }
         if let Err(e) = sent {
             // Dacă prima încercare poate a plecat, un eșec acum nu schimbă asta.
@@ -2762,6 +2776,7 @@ impl Diff {
 #[cfg(test)]
 mod tests {
     mod search;
+    mod together;
 
     use super::*;
     use crate::model::{Filter, Kind, Role, Scope};

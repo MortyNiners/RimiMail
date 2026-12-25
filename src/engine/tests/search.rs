@@ -83,19 +83,25 @@ type Answers = Vec<(i64, Result<Hits>)>;
 
 impl Bench {
     /// Sarcina care caută, exact ca în aplicație, legată de serverul fals.
-    fn seeker(&self) {
-        let (quests, asked) = watch::channel(None);
-        let (engine, fake) = (self.engine.clone(), self.fake.clone());
-        let task = tokio::task::spawn_local(async move { engine.seek(asked, async || connect(&fake).await).await });
-        self.engine.seekers.borrow_mut().insert(self.account.id, Seeker { quests, task: task.abort_handle() });
+    pub(super) fn seeker(&self) {
+        self.seeker_by(async |_, fake, _| connect(&fake).await);
     }
 
-    fn quest(&self, ticket: u64, text: &str, folders: &[&str]) -> Quest {
+    pub(super) fn seeker_by(&self, connect: impl AsyncFn(Rc<Engine>, Shared, i64) -> Result<Session<DuplexStream>> + 'static) {
+        let (quests, asked) = watch::channel(None);
+        let (engine, fake, id) = (self.engine.clone(), self.fake.clone(), self.account.id);
+        let task = tokio::task::spawn_local(async move {
+            engine.seek(asked, async || connect(engine.clone(), fake.clone(), id).await).await;
+        });
+        self.engine.seekers.borrow_mut().insert(id, Seeker { quests, task: task.abort_handle() });
+    }
+
+    pub(super) fn quest(&self, ticket: u64, text: &str, folders: &[&str]) -> Quest {
         let folders = folders.iter().map(|name| self.folder(name)).collect();
         Quest { ticket, folders, text: text.into(), most: 100, ..Default::default() }
     }
 
-    async fn ask(&self, quest: Quest) -> Answers {
+    pub(super) async fn ask(&self, quest: Quest) -> Answers {
         self.drain();
         let (ticket, count) = (quest.ticket, quest.folders.len());
         self.engine.obey(Command::Search(quest));
@@ -114,7 +120,7 @@ impl Bench {
     }
 
     /// Caută într-un singur dosar și întoarce subiectele găsite, cele mai noi primele, și dacă mai sunt.
-    async fn look(&self, ticket: u64, text: &str, folder: &str) -> (Vec<String>, bool) {
+    pub(super) async fn look(&self, ticket: u64, text: &str, folder: &str) -> (Vec<String>, bool) {
         let mut answers = self.ask(self.quest(ticket, text, &[folder])).await;
         let hits = answers.remove(0).1.unwrap();
         let store = self.store();
@@ -136,7 +142,7 @@ impl Bench {
 }
 
 /// `count` mesaje în fiecare dosar, cu subiectul „m<uid>”.
-fn filled(folders: &[&str], count: u32) -> Shared {
+pub(super) fn filled(folders: &[&str], count: u32) -> Shared {
     let fake = Fake::new();
     for folder in folders {
         for uid in 1..=count {
