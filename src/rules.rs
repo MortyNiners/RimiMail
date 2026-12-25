@@ -58,7 +58,8 @@ impl Action {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
-    /// 0 până la prima salvare. Dintre două mutări, câștigă regula mai veche, cu id-ul mai mic.
+    /// 0 până la prima salvare. Dintre două mutări, câștigă regula mai veche, cu id-ul mai mic; când
+    /// condiția e aceeași, cea mai nouă.
     pub id: i64,
     pub field: Field,
     pub value: String,
@@ -86,9 +87,19 @@ impl Rule {
         }
     }
 
+    /// Aceeași condiție, poate pentru alt cont. Compară ca baza de date.
+    pub fn same_condition(&self, other: &Self) -> bool {
+        self.field == other.field && self.value.eq_ignore_ascii_case(&other.value)
+    }
+
+    /// Cel mai vechi mesaj de care se mai ocupă regula.
+    pub fn oldest(&self, now: i64) -> i64 {
+        (self.created - SLACK).max(now - REACH)
+    }
+
     /// Un mesaj primit la `date` e destul de nou pentru regulă?
     pub fn reaches(&self, date: i64, now: i64) -> bool {
-        date >= (self.created - SLACK).max(now - REACH)
+        date >= self.oldest(now)
     }
 }
 
