@@ -32,10 +32,29 @@ Romanian.
 
 ## Instalare
 
-Este nevoie de libadwaita 1.7, WebKitGTK 6.0 (2.50) și Pango 1.56 sau mai noi: Ubuntu 26.04, Arch Linux sau o altă
-distribuție la fel de nouă.
+Pachetele gata făcute sunt la **[ultima versiune](https://github.com/MortyNiners/RimiMail/releases/latest)**, pentru
+calculatoare x86_64. Descarcă-l pe cel potrivit, apoi rulează comanda în dosarul în care l-ai descărcat.
 
-### Ubuntu
+**Ubuntu 26.04 sau mai nou**: fișierul `.deb`
+
+```bash
+sudo apt install ./rimimail_*_amd64.deb
+```
+
+**Arch Linux**: fișierul `.pkg.tar.zst`
+
+```bash
+sudo pacman -U rimimail-*-x86_64.pkg.tar.zst
+```
+
+RimiMail apare apoi în meniul de aplicații.
+
+## Compilare
+
+Este nevoie de [Rust](https://rustup.rs) 1.98, libadwaita 1.7, WebKitGTK 6.0 (2.50) și Pango 1.56 sau mai noi: Ubuntu
+26.04, Arch Linux sau o altă distribuție la fel de nouă.
+
+### Pachet pentru Ubuntu
 
 ```bash
 sudo apt install build-essential cmake pkg-config python3 libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsqlite3-dev
@@ -43,9 +62,7 @@ packaging/ubuntu/build.sh
 sudo apt install ./dist/rimimail_*.deb
 ```
 
-Compilarea cere [Rust](https://rustup.rs) 1.98 sau mai nou.
-
-### Arch Linux
+### Pachet pentru Arch Linux
 
 ```bash
 packaging/arch/build.sh
