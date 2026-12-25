@@ -653,7 +653,8 @@ impl<'a> Build<'a> {
             Block::Image { source, alt } => {
                 if !self.image(source) {
                     let alt = alt.trim();
-                    self.draft.push(&format!("[{}]", if alt.is_empty() { "imagine" } else { alt }));
+                    // traducere: în locul unei imagini care nu se vede: „[imagine]”
+                    self.draft.push(&format!("[{}]", if alt.is_empty() { tr!("imagine") } else { alt }));
                     self.draft.tag(start, Ink::Quiet);
                 }
                 if margin > 0 {
@@ -817,10 +818,10 @@ fn follow(view: &RichView, target: String, shown: &str) {
         return widgets::open_link(view, &target);
     };
     let alert = adw::AlertDialog::new(
-        Some("Linkul duce în altă parte"),
-        Some(&format!("Textul spune „{}”, dar linkul deschide „{}”.", text::header_line(&said, 253), text::header_line(&real, 253))),
+        Some(tr!("Linkul duce în altă parte")),
+        Some(&trf!("Textul spune „{said}”, dar linkul deschide „{real}”.", said = text::header_line(&said, 253), real = text::header_line(&real, 253))),
     );
-    alert.add_responses(&[("cancel", "Renunță"), ("open", "Deschide oricum")]);
+    alert.add_responses(&[("cancel", tr!("Renunță")), ("open", tr!("Deschide oricum"))]);
     alert.set_default_response(Some("cancel"));
     alert.set_close_response("cancel");
     alert.connect_response(Some("open"), glib::clone!(#[weak] view, move |_, _| widgets::open_link(&view, &target)));
@@ -876,7 +877,7 @@ pub fn split_quote(blocks: &[Block]) -> (&[Block], &[Block]) {
     }
     // „Pe 22 decembrie, Ana a scris:” aparține citatului.
     if let Some(Block::Text(text)) = start.checked_sub(1).map(|i| &blocks[i])
-        && text.spans.last().is_some_and(|s| s.text.trim_end().ends_with(':'))
+        && text.spans.last().is_some_and(|s| text::opens_quote(&s.text))
     {
         start -= 1;
     }
@@ -1009,7 +1010,7 @@ pub(super) fn decode(bytes: &glib::Bytes, width: i32) -> Option<gdk::Texture> {
 fn write_page(cache: &Path, page: &str) -> std::io::Result<PathBuf> {
     let folder = cache.join("rimimail/attachments").join(glib::uuid_string_random());
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
-    let path = folder.join("mesaj.html");
+    let path = folder.join(format!("{}.html", tr!("fișier" => "mesaj")));
     let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
     file.write_all(page.as_bytes())?;
     Ok(path)
@@ -1024,8 +1025,8 @@ pub fn open_in_browser(parent: &impl IsA<gtk::Window>, html: String, title: Stri
         });
         match written.await {
             Ok(Ok(path)) => attachments::launch(&parent, path, true),
-            Ok(Err(e)) => attachments::tell(&parent, "Pagina nu s-a putut pregăti", &e.to_string()),
-            Err(_) => attachments::tell(&parent, "Pagina nu s-a putut pregăti", "Mesajul nu poate fi citit."),
+            Ok(Err(e)) => attachments::tell(&parent, tr!("Pagina nu s-a putut pregăti"), &e.to_string()),
+            Err(_) => attachments::tell(&parent, tr!("Pagina nu s-a putut pregăti"), tr!("Mesajul nu poate fi citit.")),
         }
     }));
 }
@@ -1077,6 +1078,7 @@ mod tests {
     #[test]
     fn only_the_last_quote_is_hidden() {
         assert_eq!(pieces("<p>Bine.</p><p>Ana a scris:</p><blockquote><p>a</p><p>b</p></blockquote>"), (1, 3));
+        assert_eq!(pieces("<p>Bine.</p><p>安娜写道：</p><blockquote><p>a</p><p>b</p></blockquote>"), (1, 3));
         assert_eq!(pieces("<p>Bine.</p><blockquote><p>a</p></blockquote>"), (1, 1));
         // Răspunsul scris sub citat și mesajul făcut doar din citat se văd întregi.
         assert_eq!(pieces("<blockquote><p>a</p></blockquote><p>Da.</p>"), (2, 0));

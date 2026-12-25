@@ -12,8 +12,8 @@ use super::reader::Ask;
 use super::row::Click;
 use super::window::{BoxedRun, SORTS, Window};
 use super::{later, places, smart, widgets};
+use crate::i18n;
 use crate::model::{Mark, Message, Place, Role, Sort};
-use crate::text;
 
 /// Iconiță, nume, scurtătură și ce face.
 pub type Entry = (&'static str, String, Cow<'static, str>, BoxedRun);
@@ -66,36 +66,36 @@ impl Window {
             let spot = spot.clone();
             move |w: &Rc<Self>| w.ask_in(&spot, what)
         };
-        let read = if flags.seen { ("mail", "Marchează necitit") } else { ("mail-open", "Marchează citit") };
-        let star = if flags.flagged { "Scoate steaua" } else { "Adaugă stea" };
+        let read = if flags.seen { ("mail", tr!("Marchează necitit")) } else { ("mail-open", tr!("Marchează citit")) };
+        let star = if flags.flagged { tr!("Scoate steaua") } else { tr!("Adaugă stea") };
         let mut about = vec![
             entry(read.0, read.1, "U", move |w| w.mark(&[id], Mark::Seen, !flags.seen)),
             entry("star", star, "S", ask(Ask::Star)),
-            entry("folder-input", "Mută în…", "M", ask(Ask::MoveTo)),
+            entry("folder-input", tr!("Mută în…"), "M", ask(Ask::MoveTo)),
         ];
         if later::can_wait(message) {
-            about.push(entry("clock", "Amână…", "B", ask(Ask::Snooze)));
+            about.push(entry("clock", tr!("Amână…"), "B", ask(Ask::Snooze)));
         }
         if message.role == Role::Drafts {
-            about.insert(0, entry("square-pen", "Continuă scrierea", "", ask(Ask::ContinueDraft)));
+            about.insert(0, entry("square-pen", tr!("Continuă scrierea"), "", ask(Ask::ContinueDraft)));
         } else if !matches!(message.role, Role::Sent | Role::Junk) {
-            about.push(entry("shield-alert", "Marchează ca spam", "!", move |w| w.move_messages(vec![id], Place::Junk)));
+            about.push(entry("shield-alert", tr!("Marchează ca spam"), "!", move |w| w.move_messages(vec![id], Place::Junk)));
         }
         if smart::has_kind(message) {
             let (spot, message) = (spot.clone(), message.clone());
-            about.push(entry("layers", "Grupul expeditorului…", "", move |w| w.show_kinds(&message, w.reader(&spot).more.upcast_ref(), None)));
+            about.push(entry("layers", tr!("Grupul expeditorului…"), "", move |w| w.show_kinds(&message, w.reader(&spot).more.upcast_ref(), None)));
         }
         let mut show = Vec::new();
         if matches!(spot, Spot::Main) {
-            show.push(entry("app-window", "Deschide în fereastra lui", "Enter", move |w| w.open_window(id)));
+            show.push(entry("app-window", tr!("Deschide în fereastra lui"), "Enter", move |w| w.open_window(id)));
         }
         if self.has_html(id) {
-            show.push(entry("external-link", "Vezi în browser", "", ask(Ask::Browser)));
+            show.push(entry("external-link", tr!("Vezi în browser"), "", ask(Ask::Browser)));
         }
         let keep = vec![
-            entry("printer", "Tipărește…", "Ctrl+P", ask(Ask::Print)),
-            entry("download", "Salvează mesajul", "", ask(Ask::SaveMessage)),
-            entry("code", "Vezi sursa", "", ask(Ask::Source)),
+            entry("printer", tr!("Tipărește…"), "Ctrl+P", ask(Ask::Print)),
+            entry("download", tr!("Salvează mesajul"), "", ask(Ask::SaveMessage)),
+            entry("code", tr!("Vezi sursa"), "", ask(Ask::Source)),
         ];
         self.popup_menu(self.reader(spot).more.upcast_ref(), None, vec![about, show, keep]);
     }
@@ -108,7 +108,7 @@ impl Window {
         let current = self.settings.borrow().sort;
         for (sort, title) in SORTS {
             let written = sort == Sort::Sender && matches!(self.view_role(), Some(Role::Sent | Role::Drafts));
-            let item = widgets::menu_choice(if written { "Destinatar" } else { title }, sort == current);
+            let item = widgets::menu_choice(if written { tr!("Destinatar") } else { i18n::of(title) }, sort == current);
             item.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, #[weak] popover, move |_| {
                 popover.popdown();
                 this.change_settings(|s| s.sort = sort);
@@ -126,7 +126,7 @@ impl Window {
         let messages: Vec<Message> = if ticked { self.chosen() } else { self.find(id).into_iter().collect() };
         let groups = match &messages[..] {
             [] => return,
-            [draft] if draft.id < 0 => vec![vec![entry("square-pen", "Continuă scrierea", "", move |w| w.open_draft(-id))]],
+            [draft] if draft.id < 0 => vec![vec![entry("square-pen", tr!("Continuă scrierea"), "", move |w| w.open_draft(-id))]],
             messages => self.row_menu(messages, at),
         };
         self.popup_menu(self.list.widget.upcast_ref(), Some(at), groups);
@@ -145,32 +145,32 @@ impl Window {
                 if w.opened.get() == Some(id) {
                     w.ask(what);
                 } else {
-                    w.toast("Mesajul nu mai e în dosarul lui");
+                    w.toast(tr!("Mesajul nu mai e în dosarul lui"));
                 }
             };
             if message.role == Role::Drafts {
-                one.push(entry("square-pen", "Continuă scrierea", "", ask(Ask::ContinueDraft)));
+                one.push(entry("square-pen", tr!("Continuă scrierea"), "", ask(Ask::ContinueDraft)));
             } else {
-                one.push(entry("reply", "Răspunde", "R", ask(Ask::Reply)));
-                one.push(entry("reply-all", "Răspunde tuturor", "A", ask(Ask::ReplyAll)));
+                one.push(entry("reply", tr!("Răspunde"), "R", ask(Ask::Reply)));
+                one.push(entry("reply-all", tr!("Răspunde tuturor"), "A", ask(Ask::ReplyAll)));
             }
-            one.push(entry("forward", "Redirecționează", "F", ask(Ask::Forward)));
-            one.push(entry("app-window", "Deschide în fereastra lui", "Enter", move |w| w.open_window(id)));
+            one.push(entry("forward", tr!("Redirecționează"), "F", ask(Ask::Forward)));
+            one.push(entry("app-window", tr!("Deschide în fereastra lui"), "Enter", move |w| w.open_window(id)));
         }
         let many = messages.len() > 1;
         let unread = messages.iter().any(|m| !m.header.flags.seen);
         let plain = messages.iter().any(|m| !m.header.flags.flagged);
         let read = match (unread, many) {
-            (true, true) => "Marchează citite",
-            (true, false) => "Marchează citit",
-            (false, true) => "Marchează necitite",
-            (false, false) => "Marchează necitit",
+            (true, true) => tr!("Marchează citite"),
+            (true, false) => tr!("Marchează citit"),
+            (false, true) => tr!("Marchează necitite"),
+            (false, false) => tr!("Marchează necitit"),
         };
         let marks = {
             let (seen, stars) = (messages.to_vec(), messages.to_vec());
             vec![
                 entry(if unread { "mail-open" } else { "mail" }, read, "U", move |w| w.mark_chosen(&seen, Mark::Seen, unread)),
-                entry("star", if plain { "Adaugă stea" } else { "Scoate steaua" }, "S", move |w| w.mark_chosen(&stars, Mark::Flagged, plain)),
+                entry("star", if plain { tr!("Adaugă stea") } else { tr!("Scoate steaua") }, "S", move |w| w.mark_chosen(&stars, Mark::Flagged, plain)),
             ]
         };
         let shared: Rc<Vec<Message>> = Rc::new(messages.to_vec());
@@ -183,31 +183,32 @@ impl Window {
         let wait = ids.clone();
         let mut moves = vec![
             entry(archive.icon, archive.title, "E", triage(places::archive)),
-            entry("folder-input", "Mută în…", "M", move |w| w.show_places_at(&to_move, w.list.widget.upcast_ref(), Some(at))),
+            entry("folder-input", tr!("Mută în…"), "M", move |w| w.show_places_at(&to_move, w.list.widget.upcast_ref(), Some(at))),
         ];
         if messages.iter().any(later::can_wait) {
-            moves.push(entry("clock", "Amână…", "B", move |w| w.show_later(wait.clone(), w.list.widget.upcast_ref(), Some(at))));
+            moves.push(entry("clock", tr!("Amână…"), "B", move |w| w.show_later(wait.clone(), w.list.widget.upcast_ref(), Some(at))));
         }
         if messages.iter().all(|m| !matches!(m.role, Role::Junk | Role::Sent | Role::Drafts)) {
-            moves.push(entry("shield-alert", "Marchează ca spam", "!", move |w| {
+            moves.push(entry("shield-alert", tr!("Marchează ca spam"), "!", move |w| {
                 w.unpick(&ids);
                 w.move_messages(ids.clone(), Place::Junk);
             }));
         }
         if let [message] = messages && self.smart() && smart::has_kind(message) {
             let message = message.clone();
-            moves.push(entry("layers", "Grupul expeditorului…", "", move |w| w.show_kinds(&message, w.list.widget.upcast_ref(), Some(at))));
+            moves.push(entry("layers", tr!("Grupul expeditorului…"), "", move |w| w.show_kinds(&message, w.list.widget.upcast_ref(), Some(at))));
         }
         moves.push(entry(trash.icon, trash.title, "Delete", triage(places::trash)));
         let picks = if many {
-            vec![entry("x", "Renunță la selecție", "Esc", |w| w.stop_picking())]
+            vec![entry("x", tr!("Renunță la selecție"), "Esc", |w| w.stop_picking())]
         } else {
             let id = messages[0].id;
             let ticked = self.picked.borrow().as_ref().is_some_and(|p| p.contains(id));
-            let count = text::number(self.everyone().len());
+            let count = self.everyone().len();
+            let all = trn!(count, "Selectează toate ({n})", "Selectează toate ({n})", "Selectează toate ({n})");
             vec![
-                entry("check", if ticked { "Debifează" } else { "Bifează" }, "X", move |w| w.toggle_pick(id)),
-                entry("list-checks", &format!("Selectează toate ({count})"), "Ctrl+A", |w| w.pick_all()),
+                entry("check", if ticked { tr!("Debifează") } else { tr!("Bifează") }, "X", move |w| w.toggle_pick(id)),
+                entry("list-checks", &all, "Ctrl+A", |w| w.pick_all()),
             ]
         };
         vec![one, marks, moves, picks]

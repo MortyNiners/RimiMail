@@ -9,7 +9,6 @@ use gtk::glib;
 use super::reader::Ask;
 use super::{date, row, widgets};
 use crate::model::Message;
-use crate::text;
 
 /// Câte rânduri se văd fără „Arată toate”.
 const FEW: usize = 4;
@@ -76,11 +75,13 @@ impl Strip {
         if messages.len() < 2 {
             return;
         }
-        self.title.set_text(&format!("În această conversație: {}", text::number(messages.len())));
+        let n = messages.len();
+        self.title.set_text(&trn!(n, "În această conversație: {n}", "În această conversație: {n}", "În această conversație: {n}"));
         let now = date::now();
         for (message, own) in self.shown.borrow().iter() {
             let h = &message.header;
-            let who = if *own { "Eu".to_owned() } else { row::sender_name(message) };
+            // traducere: numele expeditorului, când mesajul e scris de tine
+            let who = if *own { tr!("Eu").to_owned() } else { row::sender_name(message) };
             let time = now.as_ref().map(|now| date::short(h.date, now)).unwrap_or_default();
             let name = widgets::label(&who, &[if h.flags.seen { "t-ui" } else { "t-sender" }]);
             name.set_width_chars(14);
@@ -121,7 +122,7 @@ impl Strip {
             button.set_visible(shown.contains(&at));
         }
         self.all.set_visible(buttons.len() > FEW + 1);
-        self.all_text.set_text(if self.whole.get() { "Arată mai puține" } else { "Arată toate" });
+        self.all_text.set_text(if self.whole.get() { tr!("Arată mai puține") } else { tr!("Arată toate") });
     }
 
     pub fn clear(&self) {

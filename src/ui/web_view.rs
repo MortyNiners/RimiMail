@@ -1098,15 +1098,15 @@ impl Inner {
             menu.remove_all();
             let add = |action, title: &str| menu.append(&webkit6::ContextMenuItem::from_stock_action_with_label(action, title));
             if hit.context_is_link() && hit.link_uri().is_some_and(|l| !l.starts_with("about:")) {
-                add(Action::CopyLinkToClipboard, "Copiază adresa linkului");
+                add(Action::CopyLinkToClipboard, tr!("Copiază adresa linkului"));
             }
             if hit.context_is_image() {
-                add(Action::CopyImageToClipboard, "Copiază imaginea");
+                add(Action::CopyImageToClipboard, tr!("Copiază imaginea"));
             }
             if hit.context_is_selection() {
-                add(Action::Copy, "Copiază");
+                add(Action::Copy, tr!("Copiază"));
             }
-            add(Action::SelectAll, "Selectează tot");
+            add(Action::SelectAll, tr!("Selectează tot"));
             false
         });
         view.connect_permission_request(|_, request| {

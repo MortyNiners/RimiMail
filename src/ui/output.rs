@@ -20,11 +20,11 @@ const SOURCE_SHOWN: u64 = 400_000;
 fn unsubscribe_words(target: &str) -> Option<(String, &'static str)> {
     if let Some(mail) = text::mailto(target) {
         let to = text::header_line(&mail.to.first()?.email, 200);
-        return Some((format!("Se pregătește un mesaj către {to}. Pleacă doar dacă îl trimiți tu."), "Pregătește mesajul"));
+        return Some((trf!("Se pregătește un mesaj către {to}. Pleacă doar dacă îl trimiți tu.", to = to), tr!("Pregătește mesajul")));
     }
     let host = glib::Uri::parse(target, glib::UriFlags::NONE).ok()?.host()?;
     let host = text::header_line(&host, 253);
-    (!host.is_empty()).then(|| (format!("Se deschide în browser o pagină de la {host}. Acolo confirmi."), "Deschide pagina"))
+    (!host.is_empty()).then(|| (trf!("Se deschide în browser o pagină de la {host}. Acolo confirmi.", host = host), tr!("Deschide pagina")))
 }
 
 impl Window {
@@ -32,11 +32,11 @@ impl Window {
         let target = or_default(self.store.borrow().content(message.id)).and_then(|c| c.unsubscribe);
         let Some(target) = target else { return };
         let Some((words, action)) = unsubscribe_words(&target) else {
-            return self.toast("Adresa de dezabonare din mesaj nu e bună");
+            return self.toast(tr!("Adresa de dezabonare din mesaj nu e bună"));
         };
         let who = row::honest_name(message);
-        let alert = adw::AlertDialog::new(Some(&format!("Te dezabonezi de la {}?", text::header_line(&who, 80))), Some(&words));
-        alert.add_responses(&[("cancel", "Renunță"), ("go", action)]);
+        let alert = adw::AlertDialog::new(Some(&trf!("Te dezabonezi de la {name}?", name = text::header_line(&who, 80))), Some(&words));
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("go", action)]);
         alert.set_response_appearance("go", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("cancel"));
         alert.set_close_response("cancel");
@@ -58,20 +58,20 @@ impl Window {
         let doc = content.html.as_deref().map(rich::parse).filter(|doc| !doc.blocks.is_empty());
         let mut note = Vec::new();
         if doc.as_ref().is_some_and(|d| d.remote_images) {
-            note.push("Imaginile din internet nu apar pe hârtie.");
+            note.push(tr!("Imaginile din internet nu apar pe hârtie."));
         }
         if doc.as_ref().is_some_and(|d| d.shortened) {
-            note.push("Mesajul e prea lung și apare doar în parte.");
+            note.push(tr!("Mesajul e prea lung și apare doar în parte."));
         }
         let name = row::sender_name(message);
         let files: Vec<String> = content.parts.iter().filter(|p| !p.inline).map(|p| text::header_line(&p.name, 200)).collect();
         Some(Letter {
             subject: row::subject_or_placeholder(&h.subject),
             lines: vec![
-                ("De la", if name == h.from_addr { name } else { format!("{name}, {}", text::header_line(&h.from_addr, 320)) }),
-                ("Către", reader::all_recipients(&h.recipients)),
-                ("Data", date::long(h.date)),
-                ("Atașamente", files.join(", ")),
+                (tr!("De la"), if name == h.from_addr { name } else { format!("{name}, {}", text::header_line(&h.from_addr, 320)) }),
+                (tr!("Către"), reader::all_recipients(&h.recipients)),
+                (tr!("Data"), date::long(h.date)),
+                (tr!("Atașamente"), files.join(", ")),
             ],
             body: doc.map_or_else(|| paper::plain(&content.text), |d| d.blocks),
             images: or_default(self.store.borrow().inline_images(message.id)),
@@ -84,7 +84,7 @@ impl Window {
         let operation = paper::operation(letter, self.window.pango_context().font_map());
         operation.set_allow_async(true);
         if let Err(e) = operation.run(gtk::PrintOperationAction::PrintDialog, Some(&self.front(spot))) {
-            self.toast(&format!("Tipărirea nu a pornit: {}", e.message()));
+            self.toast(&trf!("Tipărirea nu a pornit: {e}", e = e.message()));
         }
     }
 }
@@ -106,8 +106,8 @@ pub(super) fn show_source(parent: &gtk::Window, file: PathBuf) {
         });
         match read.await {
             Ok(Ok((text, cut))) => source_window(&parent, file, &text, cut),
-            Ok(Err(e)) => attachments::tell(&parent, "Sursa nu se poate citi", &e.to_string()),
-            Err(_) => attachments::tell(&parent, "Sursa nu se poate citi", "Fișierul nu poate fi citit."),
+            Ok(Err(e)) => attachments::tell(&parent, tr!("Sursa nu se poate citi"), &e.to_string()),
+            Err(_) => attachments::tell(&parent, tr!("Sursa nu se poate citi"), tr!("Fișierul nu poate fi citit.")),
         }
     }));
 }
@@ -126,14 +126,14 @@ fn source_window(parent: &gtk::Window, file: PathBuf, content: &str, cut: bool) 
         .build();
     view.buffer().set_enable_undo(false);
     view.buffer().set_text(content);
-    let title = widgets::label("Sursa mesajului", &["t-title"]);
+    let title = widgets::label(tr!("Sursa mesajului"), &["t-title"]);
     title.set_hexpand(true);
-    let save = widgets::button("Salvează…", Some("download"), "");
-    save.connect_clicked(glib::clone!(#[weak] parent, move |_| attachments::save_as(&parent, vec![file.clone()], "Salvează mesajul")));
-    let copy = widgets::button("Copiază", None, "");
+    let save = widgets::button(tr!("Salvează…"), Some("download"), "");
+    save.connect_clicked(glib::clone!(#[weak] parent, move |_| attachments::save_as(&parent, vec![file.clone()], tr!("Salvează mesajul"))));
+    let copy = widgets::button(tr!("Copiază"), None, "");
     let whole = content.to_owned();
     copy.connect_clicked(move |button| button.clipboard().set_text(&whole));
-    let close = widgets::icon_button("x", "Închide");
+    let close = widgets::icon_button("x", tr!("Închide"));
     let head = widgets::row(8);
     head.set_margin_start(16);
     head.set_margin_end(12);
@@ -145,14 +145,14 @@ fn source_window(parent: &gtk::Window, file: PathBuf, content: &str, cut: bool) 
     let page = widgets::column(0);
     page.append(&head);
     if cut {
-        let band = widgets::band("circle-alert", "", "Se vede doar începutul", "Salvează mesajul ca să îl ai întreg.", &[]);
+        let band = widgets::band("circle-alert", "", tr!("Se vede doar începutul"), tr!("Salvează mesajul ca să îl ai întreg."), &[]);
         band.set_margin_start(16);
         band.set_margin_end(16);
         band.set_margin_bottom(8);
         page.append(&band);
     }
     page.append(&gtk::ScrolledWindow::builder().vexpand(true).hscrollbar_policy(gtk::PolicyType::Never).child(&view).build());
-    let dialog = adw::Dialog::builder().title("Sursa mesajului").child(&page).content_width(760).content_height(640).build();
+    let dialog = adw::Dialog::builder().title(tr!("Sursa mesajului")).child(&page).content_width(760).content_height(640).build();
     close.connect_clicked(glib::clone!(#[weak] dialog, move |_| {
         dialog.close();
     }));

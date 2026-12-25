@@ -38,7 +38,7 @@ impl Card {
         let face = gtk::Stack::builder().vexpand(true).build();
         face.add_named(&icon, Some("icon"));
         face.add_named(&wait, Some("wait"));
-        let title = format!("Deschide {name}");
+        let title = trf!("Deschide {name}", name = name);
         let open = gtk::Button::builder()
             .child(&face)
             .css_classes(["rm", "thumb"])
@@ -47,7 +47,7 @@ impl Card {
             .margin_end(6)
             .vexpand(false)
             .build();
-        open.update_property(&[gtk::accessible::Property::Label(&format!("{title}, {size}"))]);
+        open.update_property(&[gtk::accessible::Property::Label(&trf!("{first}, {second}", first = title, second = size))]);
         corner.set_halign(gtk::Align::End);
         corner.set_valign(gtk::Align::Start);
         let overlay = gtk::Overlay::builder().child(&open).build();
@@ -105,7 +105,7 @@ impl Attachments {
         let wait = adw::Spinner::new();
         wait.set_size_request(16, 16);
         wait.set_visible(false);
-        let save_all = widgets::button("Salvează toate", Some("download"), "ghost");
+        let save_all = widgets::button(tr!("Salvează toate"), Some("download"), "ghost");
         let click = ask.clone();
         save_all.connect_clicked(move |_| click(Ask::SaveAll));
         let head = widgets::row(8);
@@ -116,7 +116,7 @@ impl Attachments {
         let bands = widgets::column(8);
         bands.set_visible(false);
         let cards = adw::WrapBox::builder().child_spacing(12).line_spacing(12).build();
-        let all_parts = widgets::button("Arată toate atașamentele", None, "");
+        let all_parts = widgets::button(tr!("Arată toate atașamentele"), None, "");
         all_parts.set_halign(gtk::Align::Start);
         let click = ask.clone();
         all_parts.connect_clicked(move |_| click(Ask::AllParts));
@@ -147,12 +147,12 @@ impl Attachments {
         let size = |i: usize, bytes: u64| if partial && i == last { format!("~{}", text::size(bytes)) } else { text::size(bytes) };
         let shown = parts.iter().enumerate().take(MAX_CARDS).map(|(i, part)| {
             let name = match text::header_line(&part.name, 200) {
-                name if name.is_empty() => "Atașament".to_owned(),
+                name if name.is_empty() => tr!("Atașament").to_owned(),
                 name => name,
             };
             let save: gtk::Button = GlassButton::new(Optics::CAPSULE, Dye::Clear, &widgets::icon("download", 14)).upcast();
             save.set_css_classes(&["rm", "thumb-save"]);
-            save.set_tooltip_text(Some(&format!("Salvează {name}")));
+            save.set_tooltip_text(Some(&trf!("Salvează {name}", name = name)));
             let card = Card::new(&name, &size(i, part.size), false, &save);
             let index = part.index;
             for (button, what) in [(&card.open, Ask::OpenPart(index)), (&save, Ask::SavePart(index))] {
@@ -165,12 +165,7 @@ impl Attachments {
         self.cards.set_visible(!shown.is_empty());
         self.shown.replace(shown);
         let size = size(last, parts.iter().map(|p| p.size).sum());
-        let title = match parts.len() {
-            0 => "Mesajul e mare și s-a descărcat doar în parte".to_owned(),
-            n if n > MAX_CARDS => format!("{}, {size}. Apar primele {MAX_CARDS}.", text::attachments(n)),
-            n => format!("{}, {size}", text::attachments(n)),
-        };
-        self.title.set_text(&title);
+        self.title.set_text(&summary(parts.len(), &size));
         self.save_all.set_visible(parts.len() > 1);
         self.save_all.set_sensitive(true);
         self.all_parts.set_visible(partial);
@@ -204,7 +199,7 @@ impl Attachments {
 
     pub fn show_error(&self, error: &str) {
         self.clear_error();
-        let band = widgets::band("triangle-alert", "danger", "Atașamentul nu s-a putut descărca", error, &[]);
+        let band = widgets::band("triangle-alert", "danger", tr!("Atașamentul nu s-a putut descărca"), error, &[]);
         self.bands.append(&band);
         self.bands.set_visible(true);
     }
@@ -221,6 +216,18 @@ impl Attachments {
 
     pub fn is_empty(&self) -> bool {
         self.count.get() == 0
+    }
+}
+
+/// Ce scrie deasupra cardurilor: câte sunt și cât ocupă împreună.
+fn summary(count: usize, size: &str) -> String {
+    match count {
+        0 => tr!("Mesajul e mare și s-a descărcat doar în parte").to_owned(),
+        n if n > MAX_CARDS => {
+            // traducere: „80 de atașamente, 12 MB. Apar primele 60.”
+            trf!("{count}, {size}. Apar primele {shown}.", count = text::attachments(n), size = size, shown = MAX_CARDS)
+        }
+        n => trf!("{first}, {second}", first = text::attachments(n), second = size),
     }
 }
 
@@ -263,7 +270,7 @@ fn risky(name: &str, start: &[u8]) -> bool {
 }
 
 fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(|| "atașament".into(), |n| text::header_line(&n.to_string_lossy(), 200))
+    path.file_name().map_or_else(|| tr!("fișier" => "atașament").to_owned(), |n| text::header_line(&n.to_string_lossy(), 200))
 }
 
 /// Deschide un atașament descărcat. Ce poate rula programe se poate doar salva.
@@ -277,20 +284,20 @@ pub fn open(parent: &impl IsA<gtk::Window>, path: impl Into<PathBuf>) {
     });
     let start = match start {
         Ok(start) => start,
-        Err(e) => return tell(parent, &format!("„{name}” nu se poate citi"), &e.to_string()),
+        Err(e) => return tell(parent, &trf!("„{name}” nu se poate citi", name = name), &e.to_string()),
     };
     if !risky(&name, &start) {
         return launch(parent, path, false);
     }
     let alert = adw::AlertDialog::new(
-        Some("Fișierul se poate doar salva"),
-        Some(&format!("„{name}” poate rula programe sau arăta o pagină falsă, așa că RimiMail nu îl deschide. Salvează-l doar dacă ai încredere în cine l-a trimis.")),
+        Some(tr!("Fișierul se poate doar salva")),
+        Some(&trf!("„{name}” poate rula programe sau arăta o pagină falsă, așa că RimiMail nu îl deschide. Salvează-l doar dacă ai încredere în cine l-a trimis.", name = name)),
     );
     offer_save(&alert, parent, path);
 }
 
 fn offer_save(alert: &adw::AlertDialog, parent: &gtk::Window, path: PathBuf) {
-    alert.add_responses(&[("cancel", "Renunță"), ("save", "Salvează…")]);
+    alert.add_responses(&[("cancel", tr!("Renunță")), ("save", tr!("Salvează…"))]);
     alert.set_default_response(Some("cancel"));
     alert.set_close_response("cancel");
     alert.connect_response(Some("save"), glib::clone!(#[weak] parent, move |_, _| save(&parent, vec![path.clone()])));
@@ -299,7 +306,7 @@ fn offer_save(alert: &adw::AlertDialog, parent: &gtk::Window, path: PathBuf) {
 
 pub fn tell(parent: &gtk::Window, title: &str, detail: &str) {
     let alert = adw::AlertDialog::new(Some(title), Some(detail));
-    alert.add_response("ok", "Am înțeles");
+    alert.add_response("ok", tr!("Am înțeles"));
     alert.present(Some(parent));
 }
 
@@ -329,11 +336,11 @@ pub fn launch(parent: &gtk::Window, path: PathBuf, web: bool) {
     let Some(app) = app else {
         let name = file_name(&path);
         if web {
-            return tell(parent, "Nu găsesc niciun browser", "Alege un browser implicit în setările sistemului.");
+            return tell(parent, tr!("Nu găsesc niciun browser"), tr!("Alege un browser implicit în setările sistemului."));
         }
         let alert = adw::AlertDialog::new(
-            Some("Nicio aplicație nu deschide acest fișier"),
-            Some(&format!("„{name}” se poate salva și deschide mai târziu.")),
+            Some(tr!("Nicio aplicație nu deschide acest fișier")),
+            Some(&trf!("„{name}” se poate salva și deschide mai târziu.", name = name)),
         );
         return offer_save(&alert, parent, path);
     };
@@ -346,7 +353,7 @@ pub fn launch(parent: &gtk::Window, path: PathBuf, web: bool) {
         let context = super::web_view::launch_context(&WidgetExt::display(&parent));
         let uri = gio::File::for_path(&path).uri();
         if let Err(e) = app.launch_uris_future(&[&uri], Some(&context)).await {
-            tell(&parent, &format!("„{}” nu s-a putut deschide", file_name(&path)), e.message());
+            tell(&parent, &trf!("„{name}” nu s-a putut deschide", name = file_name(&path)), e.message());
         }
     }));
 }
@@ -410,7 +417,7 @@ fn remember(folder: Option<gio::File>) {
 
 /// Întreabă unde se salvează: numele pentru un fișier, dosarul pentru mai multe.
 pub fn save(parent: &impl IsA<gtk::Window>, paths: Vec<PathBuf>) {
-    save_as(parent, paths, "Salvează atașamentul");
+    save_as(parent, paths, tr!("Salvează atașamentul"));
 }
 
 /// `title`: ce scrie pe dialogul pentru un singur fișier.
@@ -420,7 +427,7 @@ pub fn save_as(parent: &impl IsA<gtk::Window>, paths: Vec<PathBuf>, title: &'sta
         return;
     }
     glib::spawn_future_local(glib::clone!(#[weak] parent, async move {
-        let dialog = gtk::FileDialog::builder().modal(true).accept_label("Salvează").build();
+        let dialog = gtk::FileDialog::builder().modal(true).accept_label(tr!("Salvează")).build();
         dialog.set_initial_folder(last_folder().as_ref());
         // Dialogul închis fără o alegere întoarce tot o eroare; nu e nimic de spus.
         let result = if let [path] = paths.as_slice() {
@@ -430,13 +437,13 @@ pub fn save_as(parent: &impl IsA<gtk::Window>, paths: Vec<PathBuf>, title: &'sta
             remember(target.parent());
             copy(path, &target, true).await
         } else {
-            dialog.set_title("Alege dosarul pentru atașamente");
+            dialog.set_title(tr!("Alege dosarul pentru atașamente"));
             let Ok(folder) = dialog.select_folder_future(Some(&parent)).await else { return };
             remember(Some(folder.clone()));
             copy_all(&paths, &folder).await
         };
         if let Err(e) = result {
-            tell(&parent, "Salvarea nu a reușit", e.message());
+            tell(&parent, tr!("Salvarea nu a reușit"), e.message());
         }
     }));
 }
@@ -454,7 +461,7 @@ async fn copy(from: &Path, to: &gio::File, replace: bool) -> Result<(), glib::Er
 /// Un fișier existent nu se înlocuiește niciodată: al doilea devine „nume (2).pdf”.
 async fn copy_all(paths: &[PathBuf], folder: &gio::File) -> Result<(), glib::Error> {
     for path in paths {
-        let name = path.file_name().map_or_else(|| "atașament".into(), |n| n.to_string_lossy().into_owned());
+        let name = path.file_name().map_or_else(|| tr!("fișier" => "atașament").to_owned(), |n| n.to_string_lossy().into_owned());
         let mut n = 1;
         loop {
             match copy(path, &folder.child(numbered(&name, n)), false).await {
@@ -492,7 +499,7 @@ pub fn keep(base: &Path, paths: Vec<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
     let folder = base.join(glib::uuid_string_random());
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
     let move_one = |path: PathBuf| {
-        let target = folder.join(path.file_name().unwrap_or("atașament".as_ref()));
+        let target = folder.join(path.file_name().unwrap_or(tr!("fișier" => "atașament").as_ref()));
         // Pe alt disc nu se poate muta, doar copia.
         if std::fs::rename(&path, &target).is_err() {
             std::fs::copy(&path, &target)?;
@@ -564,6 +571,18 @@ mod tests {
             let id = |app: Option<gio::AppInfo>| app.and_then(|a| a.id());
             assert_eq!(id(app_for(&kind)), id(gio::AppInfo::default_for_type(&kind, false)), "{name}");
         }
+    }
+
+    #[test]
+    fn the_title_says_how_many_and_how_large() {
+        assert_eq!(summary(0, "0 B"), "Mesajul e mare și s-a descărcat doar în parte");
+        assert_eq!(summary(1, "184 KB"), "1 atașament, 184 KB");
+        assert_eq!(summary(2, "2,1 MB"), "2 atașamente, 2,1 MB");
+        assert_eq!(summary(19, "~2,1 MB"), "19 atașamente, ~2,1 MB");
+        assert_eq!(summary(20, "2,1 MB"), "20 de atașamente, 2,1 MB");
+        assert_eq!(summary(60, "2,1 MB"), "60 de atașamente, 2,1 MB");
+        assert_eq!(summary(101, "2,1 MB"), "101 atașamente, 2,1 MB. Apar primele 60.");
+        assert_eq!(summary(1200, "2,1 MB"), "1.200 de atașamente, 2,1 MB. Apar primele 60.");
     }
 
     #[test]

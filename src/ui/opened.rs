@@ -97,7 +97,7 @@ impl Window {
         let Some(message) = self.message_in(spot) else {
             // Între timp l-a mutat sau l-a șters altcineva, de pe alt aparat.
             if matches!(spot, Spot::Own(_)) {
-                self.toast("Mesajul nu mai e în dosarul lui");
+                self.toast(tr!("Mesajul nu mai e în dosarul lui"));
             }
             return;
         };
@@ -339,7 +339,7 @@ impl Window {
         };
         let asked = Fetching { message, then, spot: spot.clone() };
         if !self.send(command) {
-            return self.fetched(asked, Err("Indisponibil în modul demo".to_owned()));
+            return self.fetched(asked, Err(tr!("Indisponibil în modul demo").to_owned()));
         }
         self.fetching.borrow_mut().insert(ticket, asked);
         self.show_fetching(message);
@@ -384,7 +384,7 @@ impl Window {
                 }
             }
             (Then::Save(_), Ok(files)) => attachments::save(&parent, files),
-            (Then::SaveMessage, Ok(files)) => attachments::save_as(&parent, files, "Salvează mesajul"),
+            (Then::SaveMessage, Ok(files)) => attachments::save_as(&parent, files, tr!("Salvează mesajul")),
             (Then::ShowSource, Ok(files)) => {
                 if let Some(file) = files.into_iter().next() {
                     output::show_source(&parent, file);

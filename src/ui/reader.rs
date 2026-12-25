@@ -144,20 +144,20 @@ fn selectable(classes: &[&str]) -> gtk::Label {
 impl Reader {
     pub fn new(ask: impl Fn(Ask) + Clone + 'static) -> Self {
         // Bara de sus
-        let back = widgets::icon_button("chevron-right", "Înapoi la listă");
+        let back = widgets::icon_button("chevron-right", tr!("Înapoi la listă"));
         let flip = Icon::new("chevron-right", 16).flipped();
         back.set_child(Some(&flip));
         motion::lively(&back, &flip);
-        let button = |name, tooltip, what| {
+        let button = |name, tooltip: &str, what| {
             let button = widgets::icon_button(name, tooltip);
             let ask = ask.clone();
             button.connect_clicked(move |_| ask(what));
             button
         };
-        let star = button("star", "Stea (S)", Ask::Star);
-        let more = button("ellipsis-vertical", "Mai multe acțiuni", Ask::More);
-        let archive = button("archive", "Arhivează (E)", Ask::Archive);
-        let trash = button("trash-2", "Șterge (Delete)", Ask::Trash);
+        let star = button("star", &format!("{} (S)", tr!("Stea")), Ask::Star);
+        let more = button("ellipsis-vertical", tr!("Mai multe acțiuni"), Ask::More);
+        let archive = button("archive", &format!("{} (E)", tr!("Arhivează")), Ask::Archive);
+        let trash = button("trash-2", &format!("{} (Delete)", tr!("Șterge")), Ask::Trash);
         // Fiecare grup e o bucată de sticlă care plutește peste mesaj.
         let group = |buttons: &[gtk::Button]| {
             let glass = Glass::new(Optics::CAPSULE, &widgets::capsule(buttons));
@@ -168,9 +168,9 @@ impl Reader {
         };
         let groups = [
             group(&[
-                button("reply", "Răspunde (Ctrl+R)", Ask::Reply),
-                button("reply-all", "Răspunde tuturor (Ctrl+Shift+R)", Ask::ReplyAll),
-                button("forward", "Redirecționează", Ask::Forward),
+                button("reply", &format!("{} (Ctrl+R)", tr!("Răspunde")), Ask::Reply),
+                button("reply-all", &format!("{} (Ctrl+Shift+R)", tr!("Răspunde tuturor")), Ask::ReplyAll),
+                button("forward", tr!("Redirecționează"), Ask::Forward),
             ]),
             group(&[archive.clone(), trash.clone()]),
             group(&[star.clone(), more.clone()]),
@@ -201,8 +201,8 @@ impl Reader {
         who.set_hexpand(true);
         who.set_valign(gtk::Align::Center);
         // Lângă destinatar, nu lângă nume: acolo adresa are nevoie de tot locul.
-        let unsubscribe = widgets::link("Dezabonează-te", "t-meta");
-        unsubscribe.set_tooltip_text(Some("Nu mai primi mesaje de la acest expeditor"));
+        let unsubscribe = widgets::link(tr!("Dezabonează-te"), "t-meta");
+        unsubscribe.set_tooltip_text(Some(tr!("Nu mai primi mesaje de la acest expeditor")));
         unsubscribe.set_visible(false);
         if let Some(label) = unsubscribe.child().and_downcast::<gtk::Label>() {
             label.set_ellipsize(gtk::pango::EllipsizeMode::None);
@@ -218,7 +218,7 @@ impl Reader {
         let clip = gtk::Button::builder()
             .child(&widgets::icon("paperclip", 14))
             .css_classes(["rm", "clip"])
-            .tooltip_text("Arată atașamentele")
+            .tooltip_text(tr!("Arată atașamentele"))
             .valign(gtk::Align::Center)
             .build();
         let date = widgets::label("", &["t-meta", "tnum"]);
@@ -227,7 +227,7 @@ impl Reader {
         when.append(&clip);
         when.append(&date);
         let account = widgets::row(6);
-        let details_link = widgets::link("Detalii", "t-meta");
+        let details_link = widgets::link(tr!("Detalii"), "t-meta");
         let meta = widgets::column(2);
         meta.add_css_class("ink-3");
         meta.set_valign(gtk::Align::Start);
@@ -259,9 +259,9 @@ impl Reader {
 
         // Conținutul, cel mult ~72 de caractere pe rând
         let body = RichView::new(None);
-        body.update_property(&[gtk::accessible::Property::Label("Textul mesajului")]);
+        body.update_property(&[gtk::accessible::Property::Label(tr!("Textul mesajului"))]);
         let quote = RichView::new(Some("quote"));
-        quote.update_property(&[gtk::accessible::Property::Label("Textul citat")]);
+        quote.update_property(&[gtk::accessible::Property::Label(tr!("Textul citat"))]);
         let quote_card = widgets::column(0);
         quote_card.add_css_class("panel");
         quote.set_margin_start(16);
@@ -270,7 +270,7 @@ impl Reader {
         quote.set_margin_bottom(12);
         quote_card.append(&quote);
         quote_card.set_visible(false);
-        let quote_button = widgets::button("Arată textul citat", Some("ellipsis"), "");
+        let quote_button = widgets::button(tr!("Arată textul citat"), Some("ellipsis"), "");
         quote_button.set_halign(gtk::Align::Start);
         quote_button.connect_clicked(glib::clone!(
             #[weak]
@@ -278,7 +278,7 @@ impl Reader {
             move |button| {
                 let show = !quote_card.is_visible();
                 quote_card.set_visible(show);
-                let text = if show { "Ascunde textul citat" } else { "Arată textul citat" };
+                let text = if show { tr!("Ascunde textul citat") } else { tr!("Arată textul citat") };
                 let label = button.child().and_then(|c| c.last_child()).and_downcast::<gtk::Label>();
                 if let Some(label) = label {
                     label.set_text(text);
@@ -298,15 +298,15 @@ impl Reader {
             content.append(&band);
             band
         };
-        let draft_band = band("square-pen", "Ciornă păstrată pe server", "", "Continuă scrierea", Ask::ContinueDraft);
-        let web_band = band("image", "Imaginile din internet nu se încarcă singure", "", "Vezi în browser", Ask::Browser);
-        let long = "Mesajul e prea lung și apare doar în parte";
-        let long_band = band("circle-alert", long, "", "Vezi în browser", Ask::Browser);
+        let draft_band = band("square-pen", tr!("Ciornă păstrată pe server"), "", tr!("Continuă scrierea"), Ask::ContinueDraft);
+        let web_band = band("image", tr!("Imaginile din internet nu se încarcă singure"), "", tr!("Vezi în browser"), Ask::Browser);
+        let long = tr!("Mesajul e prea lung și apare doar în parte");
+        let long_band = band("circle-alert", long, "", tr!("Vezi în browser"), Ask::Browser);
         let long_web_band =
-            band("circle-alert", long, "În browser se încarcă și imaginile din internet.", "Vezi în browser", Ask::Browser);
-        let plain_band = widgets::band("circle-alert", "", "Mesajul apare simplificat", "Forma lui originală nu s-a putut desena.", &[]);
-        let show_images = widgets::button("Arată imaginile", None, "");
-        let images_band = widgets::band("image", "", "Imaginile din internet așteaptă", "Expeditorul poate afla că ai deschis mesajul.", &[&show_images]);
+            band("circle-alert", long, tr!("În browser se încarcă și imaginile din internet."), tr!("Vezi în browser"), Ask::Browser);
+        let plain_band = widgets::band("circle-alert", "", tr!("Mesajul apare simplificat"), tr!("Forma lui originală nu s-a putut desena."), &[]);
+        let show_images = widgets::button(tr!("Arată imaginile"), None, "");
+        let images_band = widgets::band("image", "", tr!("Imaginile din internet așteaptă"), tr!("Expeditorul poate afla că ai deschis mesajul."), &[&show_images]);
         for band in [&plain_band, &images_band] {
             band.set_visible(false);
             content.append(band);
@@ -323,7 +323,7 @@ impl Reader {
             glib::clone!(#[weak] place, move |link| place.set_tooltip_text(link)),
             glib::clone!(#[weak] images_band, move || images_band.set_visible(true)),
         );
-        web.widget.update_property(&[gtk::accessible::Property::Label("Mesajul")]);
+        web.widget.update_property(&[gtk::accessible::Property::Label(tr!("Mesajul"))]);
         web.widget.set_visible(false);
         place.append(&web.widget);
         show_images.connect_clicked(glib::clone!(#[weak] web, #[weak] images_band, move |_| {
@@ -375,11 +375,11 @@ impl Reader {
         }));
 
         let error = widgets::paragraph("", &["t-ui"]);
-        let failed = widgets::empty("triangle-alert", "Mesajul nu s-a putut încărca", "", None);
+        let failed = widgets::empty("triangle-alert", tr!("Mesajul nu s-a putut încărca"), "", None);
         error.set_xalign(0.5);
         error.set_justify(gtk::Justification::Center);
         failed.append(&error);
-        let retry = widgets::button("Reîncearcă", None, "");
+        let retry = widgets::button(tr!("Reîncearcă"), None, "");
         retry.set_halign(gtk::Align::Center);
         retry.set_margin_top(8);
         let again = ask.clone();
@@ -453,13 +453,14 @@ impl Reader {
     pub fn set_role(&self, role: Role) {
         self.role.set(role);
         let (icon, title) = match role {
-            Role::Junk => ("inbox", "Nu e spam (E)"),
-            Role::Trash | Role::Archive => ("inbox", "Mută în Inbox (E)"),
-            _ => ("archive", "Arhivează (E)"),
+            Role::Junk => ("inbox", tr!("Nu e spam")),
+            Role::Trash | Role::Archive => ("inbox", tr!("Mută în Inbox")),
+            _ => ("archive", tr!("Arhivează")),
         };
-        widgets::set_icon_button(&self.archive, icon, title);
+        widgets::set_icon_button(&self.archive, icon, &format!("{title} (E)"));
         let forever = matches!(role, Role::Junk | Role::Trash);
-        widgets::set_icon_button(&self.trash, "trash-2", if forever { "Șterge definitiv (Delete)" } else { "Șterge (Delete)" });
+        let title = if forever { tr!("Șterge definitiv") } else { tr!("Șterge") };
+        widgets::set_icon_button(&self.trash, "trash-2", &format!("{title} (Delete)"));
         self.draft_band.set_visible(role == Role::Drafts);
         self.groups[0].set_sensitive(self.groups[1].is_sensitive() && role != Role::Drafts);
     }
@@ -491,8 +492,8 @@ impl Reader {
     }
 
     pub fn set_starred(&self, on: bool) {
-        let (icon, title) = if on { ("star-filled", "Scoate steaua (S)") } else { ("star", "Stea (S)") };
-        widgets::set_icon_button(&self.star, icon, title);
+        let (icon, title) = if on { ("star-filled", tr!("Scoate steaua")) } else { ("star", tr!("Stea")) };
+        widgets::set_icon_button(&self.star, icon, &format!("{title} (S)"));
         // Sare doar când tocmai a fost pusă, nu și la deschiderea unui mesaj care o avea.
         if self.starred.replace(Some(on)) == Some(false) && on {
             motion::pop(&self.star);
@@ -528,7 +529,7 @@ impl Reader {
         let lies = false_address(name, address);
         self.sender.set_text(if lies { address } else { name });
         self.sender.set_ellipsize(if lies || name == address { gtk::pango::EllipsizeMode::Start } else { gtk::pango::EllipsizeMode::End });
-        self.address.set_text(if address.is_empty() { "fără adresă" } else { address });
+        self.address.set_text(if address.is_empty() { tr!("fără adresă") } else { address });
         self.address.set_visible(!lies && address != name);
         // Sub lățimile astea nu cedează niciunul, iar antetul încape și în cea mai îngustă coloană.
         let least = if address.is_empty() { i32::MAX } else { ADDRESS_WIDTH };
@@ -539,7 +540,7 @@ impl Reader {
             label.set_width_request(natural.min(width));
         }
         let own = account.map_or("", |a| a.settings.email.as_str());
-        self.to.set_text(&format!("Către: {}", recipients(&h.recipients, own)));
+        self.to.set_text(&text::addressed(&recipients(&h.recipients, own)));
         self.clip.set_visible(h.has_attachments);
         self.date.set_text(&date::medium(h.date));
 
@@ -557,10 +558,11 @@ impl Reader {
         let received = account.map_or(String::new(), |a| format!("{}, {}", a.settings.name, a.settings.email));
         let sender = if address == name { name.to_owned() } else { format!("{name}, {address}") };
         for (i, (title, value)) in [
-            ("De la", sender),
-            ("Către", all_recipients(&h.recipients)),
-            ("Data", date::long(h.date)),
-            ("Primit în", received),
+            (tr!("De la"), sender),
+            (tr!("Către"), all_recipients(&h.recipients)),
+            // traducere: când a fost trimis mesajul
+            (tr!("Data"), date::long(h.date)),
+            (tr!("Primit în"), received),
         ]
         .iter()
         .enumerate()
@@ -685,7 +687,7 @@ impl Reader {
                 let shown = text::displayable(&content.text);
                 let (body, quote) = text::split_quote(&shown);
                 let empty = body.trim().is_empty() && quote.is_none();
-                self.body.show_text(if empty { "(mesaj fără text)" } else { body });
+                self.body.show_text(if empty { tr!("(mesaj fără text)") } else { body });
                 self.quote.show_text(quote.unwrap_or_default());
                 quote.is_some()
             }
@@ -770,7 +772,7 @@ fn bones() -> gtk::Box {
         bone.set_width_request(width);
         lines.append(&bone);
     }
-    lines.update_property(&[gtk::accessible::Property::Label("Se încarcă mesajul")]);
+    lines.update_property(&[gtk::accessible::Property::Label(tr!("Se încarcă mesajul"))]);
     lines
 }
 
@@ -783,7 +785,7 @@ fn resting() -> gtk::Box {
     let mark = Logo::mark(72);
     mark.set_halign(gtk::Align::Center);
     content.append(&mark);
-    let text = widgets::paragraph("Alege un mesaj din listă", &["t-title"]);
+    let text = widgets::paragraph(tr!("Alege un mesaj din listă"), &["t-title"]);
     text.set_xalign(0.5);
     text.set_justify(gtk::Justification::Center);
     content.append(&text);
@@ -796,6 +798,11 @@ fn false_address(name: &str, address: &str) -> bool {
     !address.is_empty() && name.contains('@') && !name.eq_ignore_ascii_case(address)
 }
 
+/// Câți mai sunt după cei numiți.
+fn and_more(who: &str, more: usize) -> String {
+    trn!(more, "{who} și încă {n}", "{who} și încă {n}", "{who} și încă {n}", who = who)
+}
+
 /// Toate adresele, pentru „Detalii”, dar nu atât de multe încât să blocheze fereastra.
 pub fn all_recipients(list: &str) -> String {
     let list = text::header_line(list, usize::MAX);
@@ -803,7 +810,7 @@ pub fn all_recipients(list: &str) -> String {
     let shown = all[..all.len().min(MAX_RECIPIENTS)].join(", ");
     match all.len().saturating_sub(MAX_RECIPIENTS) {
         0 => shown,
-        more => format!("{shown} și încă {}", text::number(more)),
+        more => and_more(&shown, more),
     }
 }
 
@@ -811,13 +818,14 @@ pub fn all_recipients(list: &str) -> String {
 fn recipients(list: &str, own: &str) -> String {
     let all: Vec<&str> = list.split(", ").filter(|a| !a.is_empty()).collect();
     let first = if all.iter().any(|a| a.eq_ignore_ascii_case(own)) {
-        "mine"
+        // traducere: destinatarul, când ești chiar tu: „Către: mine”
+        tr!("mine")
     } else {
-        all.first().copied().unwrap_or("destinatari ascunși")
+        all.first().copied().unwrap_or(tr!("destinatari ascunși"))
     };
     match all.len().saturating_sub(1) {
         0 => first.to_owned(),
-        more => format!("{first} și încă {more}"),
+        more => and_more(first, more),
     }
 }
 
@@ -830,6 +838,15 @@ mod tests {
         assert_eq!(r("ana@example.com, eu@example.com, c@example.com"), "mine și încă 2");
         assert_eq!(r("lista@example.com"), "lista@example.com");
         assert_eq!(r(""), "destinatari ascunși");
+    }
+
+    #[test]
+    fn the_rest_is_counted_the_same_way_every_time() {
+        for (more, end) in [(1, "1"), (2, "2"), (11, "11"), (19, "19"), (20, "20"), (21, "21"), (101, "101"), (111, "111"), (1200, "1.200")] {
+            assert_eq!(super::and_more("ana@example.com", more), format!("ana@example.com și încă {end}"));
+        }
+        // Un nume cu acolade nu e luat drept loc de completat.
+        assert_eq!(super::and_more("{n}", 3), "{n} și încă 3");
     }
 
     #[test]
