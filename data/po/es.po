@@ -615,7 +615,7 @@ msgstr "En tu cuenta de Apple, ve a Inicio de sesión y seguridad."
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr "Elige Contraseñas específicas de apps y crea una para RimiMail."
+msgstr "Elige Contraseñas específicas para apps y crea una para RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs

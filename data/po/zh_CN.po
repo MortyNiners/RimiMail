@@ -734,7 +734,7 @@ msgstr "使用 Microsoft 登录"
 #. en: Sign in with Google
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Google"
-msgstr "使用 Google 登录"
+msgstr "使用 Google 账号登录"
 
 #. en: Use an app password
 #: src/ui/account_window.rs

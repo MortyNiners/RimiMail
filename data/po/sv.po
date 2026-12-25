@@ -615,7 +615,7 @@ msgstr "Gå till ”Inloggning och säkerhet” i ditt Apple-konto."
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr "Välj ”Appspecifika lösenord” och skapa ett för RimiMail."
+msgstr "Välj ”App-specifika lösenord” och skapa ett för RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs

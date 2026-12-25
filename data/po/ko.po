@@ -734,7 +734,7 @@ msgstr "Microsoft로 로그인"
 #. en: Sign in with Google
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Google"
-msgstr "Google로 로그인"
+msgstr "Google 계정으로 로그인"
 
 #. en: Use an app password
 #: src/ui/account_window.rs

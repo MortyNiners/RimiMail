@@ -126,7 +126,7 @@ msgstr "Cette copie de l’application ne permet pas de se connecter par le navi
 #. en: Your organization doesn’t let apps send from this account. Ask the administrator to turn on “Authenticated SMTP” for your mailbox.
 #: src/engine.rs
 msgid "Organizația ta nu lasă aplicațiile să trimită din acest cont. Cere administratorului să pornească „Authenticated SMTP” pentru căsuța ta."
-msgstr "Votre organisation ne permet pas aux applications d’envoyer des messages depuis ce compte. Demandez à l’administrateur d’activer « Authenticated SMTP » pour votre boîte mail."
+msgstr "Votre organisation ne permet pas aux applications d’envoyer des messages depuis ce compte. Demandez à l’administrateur d’activer « SMTP authentifié » (Authenticated SMTP) pour votre boîte mail."
 
 #. en: The server doesn’t accept the account for sending: {reply}
 #: src/engine.rs
@@ -615,7 +615,7 @@ msgstr "Dans votre compte Apple, ouvrez Connexion et sécurité."
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr "Choisissez Mots de passe pour application et créez-en un pour RimiMail."
+msgstr "Choisissez Mots de passe pour applications et créez-en un pour RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs

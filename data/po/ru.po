@@ -126,7 +126,7 @@ msgstr "Эта копия приложения не поддерживает в�
 #. en: Your organization doesn’t let apps send from this account. Ask the administrator to turn on “Authenticated SMTP” for your mailbox.
 #: src/engine.rs
 msgid "Organizația ta nu lasă aplicațiile să trimită din acest cont. Cere administratorului să pornească „Authenticated SMTP” pentru căsuța ta."
-msgstr "Ваша организация не разрешает приложениям отправлять почту из этого аккаунта. Попросите администратора включить «Authenticated SMTP» для вашего ящика."
+msgstr "Ваша организация не разрешает приложениям отправлять почту из этого аккаунта. Попросите администратора включить «SMTP с проверкой подлинности» (Authenticated SMTP) для вашего ящика."
 
 #. en: The server doesn’t accept the account for sending: {reply}
 #: src/engine.rs
@@ -613,7 +613,7 @@ msgstr "Скопируйте 16 букв и вставьте их ниже."
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr "В аккаунте Apple откройте раздел «Вход и безопасность»."
+msgstr "В аккаунте Apple откройте раздел «Вход в учетную запись и безопасность»."
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
@@ -740,7 +740,7 @@ msgstr "Войти через Microsoft"
 #. en: Sign in with Google
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Google"
-msgstr "Войти через Google"
+msgstr "Войти с аккаунтом Google"
 
 #. en: Use an app password
 #: src/ui/account_window.rs

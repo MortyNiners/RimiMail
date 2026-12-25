@@ -595,7 +595,7 @@ msgstr "Leisteen"
 #. en: Turn on 2-Step Verification in your Google account.
 #: src/ui/account_window.rs
 msgid "Pornește verificarea în doi pași în contul Google."
-msgstr "Zet verificatie in 2 stappen aan in je Google-account."
+msgstr "Zet tweestapsverificatie aan in je Google-account."
 
 #. en: Create an app password and name it RimiMail.
 #: src/ui/account_window.rs
@@ -610,7 +610,7 @@ msgstr "Kopieer de 16 letters en plak ze hieronder."
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr "Ga in je Apple Account naar “Inloggen en beveiliging”."
+msgstr "Ga in je Apple Account naar “Login en beveiliging”."
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs

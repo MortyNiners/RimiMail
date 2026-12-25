@@ -610,12 +610,12 @@ msgstr "Copie as 16 letras e cole abaixo."
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr "Na sua Conta Apple, acesse Início de Sessão e Segurança."
+msgstr "Na sua Conta Apple, acesse Início de sessão e segurança."
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr "Escolha Senhas Específicas de Apps e crie uma para o RimiMail."
+msgstr "Escolha Senhas específicas de apps e crie uma para o RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs

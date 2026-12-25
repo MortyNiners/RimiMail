@@ -607,7 +607,7 @@ msgstr "16文字のパスワードをコピーして、下に貼り付けます�
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr "Appleアカウントで「サインインとセキュリティ」を開きます。"
+msgstr "Apple Accountで「サインインとセキュリティ」を開きます。"
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs

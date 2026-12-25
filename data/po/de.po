@@ -595,7 +595,7 @@ msgstr "Schiefer"
 #. en: Turn on 2-Step Verification in your Google account.
 #: src/ui/account_window.rs
 msgid "Pornește verificarea în doi pași în contul Google."
-msgstr "Aktiviere in deinem Google-Konto die Bestätigung in zwei Schritten."
+msgstr "Aktiviere in deinem Google-Konto die 2-Faktor-Authentifizierung."
 
 #. en: Create an app password and name it RimiMail.
 #: src/ui/account_window.rs
@@ -610,7 +610,7 @@ msgstr "Kopiere die 16 Buchstaben und füge sie unten ein."
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr "Öffne in deinem Apple Account „Anmeldung und Sicherheit“."
+msgstr "Öffne in deinem Apple Account „Anmelden und Sicherheit“."
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
@@ -737,7 +737,7 @@ msgstr "Mit Microsoft anmelden"
 #. en: Sign in with Google
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Google"
-msgstr "Mit Google anmelden"
+msgstr "Über Google anmelden"
 
 #. en: Use an app password
 #: src/ui/account_window.rs

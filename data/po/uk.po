@@ -603,7 +603,7 @@ msgstr "Увімкніть двохетапну перевірку в облік
 #. en: Create an app password and name it RimiMail.
 #: src/ui/account_window.rs
 msgid "Creează o parolă de aplicație și numește-o RimiMail."
-msgstr "Створіть пароль застосунку й назвіть його RimiMail."
+msgstr "Створіть пароль додатка й назвіть його RimiMail."
 
 #. en: Copy the 16 letters and paste them below.
 #: src/ui/account_window.rs
@@ -618,7 +618,7 @@ msgstr "В обліковому записі Apple відкрийте розді
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr "Виберіть «Паролі для програм» і створіть пароль для RimiMail."
+msgstr "Виберіть «Паролі програм» і створіть пароль для RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs
@@ -633,7 +633,7 @@ msgstr "В обліковому записі Yahoo відкрийте розді
 #. en: Generate an app password and name it RimiMail.
 #: src/ui/account_window.rs
 msgid "Generează o parolă de aplicație și numește-o RimiMail."
-msgstr "Згенеруйте пароль застосунку й назвіть його RimiMail."
+msgstr "Згенеруйте пароль додатка й назвіть його RimiMail."
 
 #. en: {name} requires a special password, made just for RimiMail. Your regular password won’t work here.
 #: src/ui/account_window.rs
@@ -644,7 +644,7 @@ msgstr "{name} вимагає особливого пароля, створен�
 #. en: Create an app password
 #: src/ui/account_window.rs
 msgid "Creează o parolă de aplicație"
-msgstr "Створити пароль застосунку"
+msgstr "Створити пароль додатка"
 
 #. en: Display name
 #: src/ui/account_window.rs
@@ -715,7 +715,7 @@ msgstr "Підключити {name}"
 #. en: App password
 #: src/ui/account_window.rs
 msgid "Parola de aplicație"
-msgstr "Пароль застосунку"
+msgstr "Пароль додатка"
 
 #. en: For Outlook.com, Hotmail and Live addresses, IMAP is off to begin with. Turn it on first, in Outlook.com, under Settings, Mail, Forwarding and IMAP.
 #: src/ui/account_window.rs
@@ -745,7 +745,7 @@ msgstr "Увійти через Google"
 #. en: Use an app password
 #: src/ui/account_window.rs
 msgid "Folosesc o parolă de aplicație"
-msgstr "Використати пароль застосунку"
+msgstr "Використати пароль додатка"
 
 #. en: Sign in to {name} again
 #: src/ui/account_window.rs
@@ -861,7 +861,7 @@ msgstr "{name} не приймає пароль"
 #. en: Make sure you copied the app password, not your regular one.
 #: src/ui/account_window.rs
 msgid "Verifică dacă ai copiat parola de aplicație, nu parola obișnuită."
-msgstr "Переконайтеся, що скопіювали пароль застосунку, а не звичайний пароль."
+msgstr "Переконайтеся, що скопіювали пароль додатка, а не звичайний пароль."
 
 #. en: You’re not connected to the internet
 #: src/ui/account_window.rs
