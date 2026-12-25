@@ -52,6 +52,16 @@ sudo apt install ./rimimail_*_amd64.deb
 sudo pacman -U rimimail-*-x86_64.pkg.tar.zst
 ```
 
+**Orice altă distribuție, cu Flatpak**: fișierul `.flatpak`
+
+```bash
+flatpak install --user ./rimimail-*-x86_64.flatpak
+```
+
+Bibliotecile GNOME de care are nevoie vin de pe Flathub. Pachetul acesta nu se înnoiește singur și nu anunță versiunile
+noi: urmărește pagina de mai sus. Datele lui stau separat, în `~/.var/app/io.github.mortyniners.RimiMail/`, deci conturile
+și setările dintr-un alt pachet nu se văd aici și trebuie adăugate din nou. Folosește un singur pachet odată.
+
 RimiMail apare apoi în meniul de aplicații. O dată pe zi întreabă GitHub care e ultima versiune și o anunță cu un rând
 discret, fără să descarce nimic. Nu trimite nici versiunea ta, nici altceva despre tine; GitHub vede, ca la orice pagină,
 adresa IP. Se oprește din Setări, Comportament.
@@ -77,6 +87,15 @@ sudo pacman -U dist/arch/rimimail-*.pkg.tar.zst
 ```
 
 Pe altă distribuție, același script construiește pachetul într-un container Docker.
+
+### Pachet Flatpak
+
+E nevoie de `flatpak-builder` și de GNOME 51 de pe Flathub:
+
+```bash
+flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51
+packaging/flatpak/build.sh
+```
 
 ### Fără pachet
 

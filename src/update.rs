@@ -1,7 +1,6 @@
 //! O dată pe zi, întreabă pagina versiunilor care e ultima. Doar anunță; nu descarcă nimic.
 
-use std::path::Path;
-
+use crate::system;
 use crate::web::{self, Answer, Request};
 
 /// Pagina ultimei versiuni. Trimite mai departe la `…/releases/tag/<versiune>`.
@@ -11,7 +10,7 @@ const DAY: i64 = 24 * 60 * 60;
 
 /// Flatpak și pachetele făcute cu `RIMIMAIL_UPDATES=off` sunt înnoite de magazinul lor.
 pub fn possible() -> bool {
-    option_env!("RIMIMAIL_UPDATES") != Some("off") && !Path::new("/.flatpak-info").exists()
+    option_env!("RIMIMAIL_UPDATES") != Some("off") && !system::in_flatpak()
 }
 
 /// A trecut o zi, sau ceasul a fost dat înapoi.

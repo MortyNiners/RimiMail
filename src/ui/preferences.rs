@@ -520,25 +520,34 @@ impl Preferences {
         let note = if hidden { tr!("Acum nu are cine s-o arate. În GNOME e nevoie de extensia AppIndicator.") } else { tr!("Arată dacă ai mesaje necitite; rămâne și după închiderea ferestrei.") };
         pref(&card, &setting(tr!("Iconiță în bara de sus")), note, &control);
         let control = switch(tr!("Pornește odată cu sistemul"), system::autostart(), |on| {
-            if let Err(e) = system::set_autostart(on) {
+            if !system::in_flatpak() && let Err(e) = system::set_autostart(on) {
                 eprintln!("pornirea automată: {e}");
             }
         });
         control.set_sensitive(!demo);
-        pref(&card, &setting(tr!("Pornește odată cu sistemul")), tr!("Fără fereastră, doar în fundal."), &control);
-        let control = widgets::button(tr!("Folosește RimiMail"), None, "");
-        let done = system::is_default();
-        control.set_sensitive(!done && !demo);
-        let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
-        let told = pref(&card, &setting(tr!("Aplicația implicită de email")), note, &control);
-        control.connect_clicked(move |button| match system::make_default() {
-            Ok(()) => button.set_sensitive(false),
-            Err(e) => {
-                eprintln!("aplicația implicită: {e}");
-                told.set_text(&e);
-                widgets::say(&told, &e);
-            }
-        });
+        let told = pref(&card, &setting(tr!("Pornește odată cu sistemul")), tr!("Fără fereastră, doar în fundal."), &control);
+        if system::in_flatpak() {
+            ask_autostart(&control, &told);
+        }
+        let title = setting(tr!("Aplicația implicită de email"));
+        if system::in_flatpak() {
+            // De acolo nu se poate schimba, nici afla.
+            pref(&card, &title, tr!("În setările sistemului, la aplicațiile implicite, alege RimiMail pentru email."), &widgets::row(0));
+        } else {
+            let control = widgets::button(tr!("Folosește RimiMail"), None, "");
+            let done = system::is_default();
+            control.set_sensitive(!done && !demo);
+            let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
+            let told = pref(&card, &title, note, &control);
+            control.connect_clicked(move |button| match system::make_default() {
+                Ok(()) => button.set_sensitive(false),
+                Err(e) => {
+                    eprintln!("aplicația implicită: {e}");
+                    told.set_text(&e);
+                    widgets::say(&told, &e);
+                }
+            });
+        }
         if update::possible() {
             let control = switch(tr!("Anunță versiunile noi"), now.updates, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.updates = on)));
             pref(&card, &setting(tr!("Anunță versiunile noi")), tr!("Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."), &control);
@@ -571,6 +580,36 @@ impl Preferences {
         foot.append(&quit);
         page.append(&foot);
     }
+}
+
+/// Din Flatpak hotărăsc utilizatorul și sistemul: comutatorul stă pe loc până răspund, apoi arată ce a ieșit.
+fn ask_autostart(knob: &Knob, told: &gtk::Label) {
+    let Some(switch) = knob.child().and_downcast::<gtk::Switch>() else { return };
+    let note = told.text();
+    switch.connect_active_notify(glib::clone!(#[weak] told, move |switch| {
+        let on = switch.is_active();
+        if on == system::autostart() {
+            return;
+        }
+        let focused = switch.has_focus();
+        switch.set_sensitive(false);
+        glib::spawn_future_local(glib::clone!(#[weak] switch, #[weak] told, #[strong] note, async move {
+            if let Err(e) = system::ask_autostart(on, tr!("După închiderea ferestrei, mesajele noi te anunță în continuare.")).await {
+                eprintln!("pornirea automată: {e}");
+            }
+            let refused = system::autostart() != on;
+            let text = if refused { tr!("Sistemul nu a acceptat schimbarea.") } else { &note };
+            told.set_text(text);
+            switch.set_sensitive(true);
+            if focused {
+                switch.grab_focus();
+            }
+            if refused {
+                switch.set_active(!on);
+                widgets::say(&told, text);
+            }
+        }));
+    }));
 }
 
 #[cfg(test)]

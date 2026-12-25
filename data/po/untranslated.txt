@@ -63,6 +63,8 @@ src/system.rs	Exec=rimimail
 src/system.rs	Exec={}
 src/system.rs	Exec={} --background
 src/system.rs	PrepareForSleep
+src/system.rs	RequestBackground
+src/system.rs	Response
 src/system.rs	Update
 src/system.rs	[Desktop Entry]\nType=Application\nName=RimiMail\nIcon={APP_ID}\nExec={} --background\nX-GNOME-Autostart-enabled=true\n
 src/system.rs	env {}
@@ -105,6 +107,7 @@ src/ui/account_window.rs	Yahoo
 src/ui/account_window.rs	iC
 src/ui/account_window.rs	iCloud
 src/ui/attachments.rs	OpenFile
+src/ui/attachments.rs	OpenURI
 src/ui/composer.rs	{} (Ctrl+Enter)
 src/ui/frames.rs	mișcare
 src/ui/frames.rs	mărime
@@ -132,9 +135,9 @@ src/ui/logo.rs	RimiMail
 src/ui/menus.rs	Delete
 src/ui/menus.rs	Enter
 src/ui/menus.rs	Esc
-src/ui/mod.rs	Inter-cyrillic.woff2
-src/ui/mod.rs	Inter-latin-ext.woff2
-src/ui/mod.rs	Inter-latin.woff2
+src/ui/mod.rs	Inter-cyrillic.ttf
+src/ui/mod.rs	Inter-latin-ext.ttf
+src/ui/mod.rs	Inter-latin.ttf
 src/ui/mod.rs	RimiMail
 src/ui/notices.rs	Inter Semi-Bold
 src/ui/notices.rs	RimiMail
