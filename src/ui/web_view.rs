@@ -229,6 +229,11 @@ mod imp {
             let flow = self.obj();
             let (width, height) = (flow.width() as f32, flow.height() as f32);
             let area = graphene::Rect::new(0.0, 0.0, width, height);
+            if self.shown.get() != Shown::Live && let Some(child) = &*self.child.borrow() {
+                // Desenul se aruncă, dar trebuie cerut: de la 2.54, WebKit nu trece la cadrul următor până nu
+                // e luat cel dinainte, deci mesajul nu ar mai fi gata niciodată.
+                flow.snapshot_child(child, &gtk::Snapshot::new());
+            }
             if self.shown.get() == Shown::Nothing {
                 return;
             }
