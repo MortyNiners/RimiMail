@@ -72,7 +72,8 @@ const SIGHUP: i32 = 1;
 const SIGINT: i32 = 2;
 const SIGTERM: i32 = 15;
 
-const FONTS: [&str; 3] = ["Inter-latin.woff2", "Inter-latin-ext.woff2", "Inter-cyrillic.woff2"];
+/// Nu WOFF2: Pango 1.58 le încarcă fără eroare, apoi nu le folosește.
+const FONTS: [&str; 3] = ["Inter-latin.ttf", "Inter-latin-ext.ttf", "Inter-cyrillic.ttf"];
 
 /// Ce ține aplicația în viață cât rulează.
 #[derive(Default)]

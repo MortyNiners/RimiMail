@@ -132,9 +132,9 @@ src/ui/logo.rs	RimiMail
 src/ui/menus.rs	Delete
 src/ui/menus.rs	Enter
 src/ui/menus.rs	Esc
-src/ui/mod.rs	Inter-cyrillic.woff2
-src/ui/mod.rs	Inter-latin-ext.woff2
-src/ui/mod.rs	Inter-latin.woff2
+src/ui/mod.rs	Inter-cyrillic.ttf
+src/ui/mod.rs	Inter-latin-ext.ttf
+src/ui/mod.rs	Inter-latin.ttf
 src/ui/mod.rs	RimiMail
 src/ui/notices.rs	Inter Semi-Bold
 src/ui/notices.rs	RimiMail
