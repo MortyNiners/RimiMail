@@ -205,7 +205,7 @@ impl Composer {
             .default_width(680)
             .default_height(600)
             .width_request(360)
-            .height_request(400)
+            .height_request(294)
             .content(&GlassHost::new(&content))
             .build();
 
@@ -1156,6 +1156,11 @@ impl Recipients {
         };
         for (at, item) in items.iter().enumerate() {
             if at == next { item.add_css_class("on") } else { item.remove_css_class("on") }
+        }
+        // Focusul rămâne în câmp, deci persoana aleasă trebuie spusă.
+        if let Some(line) = items.get(next).and_then(|item| item.child()) {
+            let labels = std::iter::successors(line.first_child(), |w| w.next_sibling()).filter_map(|w| w.downcast::<gtk::Label>().ok());
+            widgets::say(&self.entry, &labels.map(|label| label.text()).collect::<Vec<_>>().join(", "));
         }
         self.chosen.set(Some(next));
     }

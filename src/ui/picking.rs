@@ -267,6 +267,7 @@ impl Summary {
         page.set_margin_end(16);
         page.set_margin_top(60);
         page.set_margin_bottom(32);
+        let page = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&page).build();
         let rise = Rise::page(&page);
 
         // Aceleași butoane ale ferestrei, în același loc ca la un mesaj deschis.
@@ -328,12 +329,13 @@ impl Summary {
 }
 
 /// Starea bifei „toate” din capul listei.
-pub fn show_all_tick(tick: &gtk::Box, count: usize, listed: usize) {
-    let (class, icon) = match count {
-        0 => ("", "check"),
-        n if n < listed => ("some", "minus"),
-        _ => ("on", "check"),
+pub fn show_all_tick(button: &gtk::Button, tick: &gtk::Box, count: usize, listed: usize) {
+    let (class, icon, state) = match count {
+        0 => ("", "check", gtk::AccessibleTristate::False),
+        n if n < listed => ("some", "minus", gtk::AccessibleTristate::Mixed),
+        _ => ("on", "check", gtk::AccessibleTristate::True),
     };
+    button.update_state(&[gtk::accessible::State::Checked(state)]);
     tick.set_css_classes(&["tick", class]);
     if let Some(image) = tick.first_child().and_downcast::<gtk::Image>() {
         image.set_icon_name(Some(&format!("rm-{icon}-symbolic")));
@@ -502,10 +504,15 @@ impl Window {
         };
         // Doar unde filtrele țineau două rânduri: altfel ar împinge lista în jos.
         self.list.pick_hint.set_visible(self.list.second.height() >= HINT_ROOM);
+        let already = self.list.head.visible_child_name().as_deref() == Some("pick");
         self.list.head.set_visible_child_name("pick");
         self.list.second.set_visible_child_name("actions");
-        self.list.pick_title.set_text(&selected(count));
-        show_all_tick(&self.list.pick_tick, count, self.list.model.n_items() as usize);
+        let title = selected(count);
+        if !already || self.list.pick_title.text() != title {
+            widgets::say(&self.window, &title);
+        }
+        self.list.pick_title.set_text(&title);
+        show_all_tick(&self.list.pick_every, &self.list.pick_tick, count, self.list.model.n_items() as usize);
         let chosen = self.chosen();
         // Fără nimic bifat, butoanele arată deja ce fac în acest dosar.
         let role = if chosen.is_empty() { self.view_role().unwrap_or(Role::Inbox) } else { places::common_role(&chosen) };

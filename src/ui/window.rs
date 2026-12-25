@@ -376,7 +376,7 @@ impl Window {
                 .default_width(1280)
                 .default_height(800)
                 .width_request(MIN_WIDTH)
-                .height_request(480)
+                .height_request(360)
                 .content(&toasts)
                 // O fereastră distrusă nu s-ar mai putea arăta din nou.
                 .hide_on_close(true)
@@ -581,6 +581,7 @@ impl Window {
             // Tab iese din listă; între mesaje se umblă cu săgețile.
             .tab_behavior(gtk::ListTabBehavior::Item)
             .build();
+        view.update_property(&[gtk::accessible::Property::Label(tr!("Mesaje"))]);
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         keys.connect_key_pressed(glib::clone!(
@@ -632,7 +633,8 @@ impl Window {
             )),
             ("skeleton", skeleton()),
         ] {
-            page.add_css_class("under-bar");
+            // Într-o fereastră scundă se derulează; altfel cea mai înaltă ar hotărî cât de mică poate fi fereastra.
+            let page = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&page).css_classes(["under-bar"]).build();
             self.list.stack.add_named(&page, Some(name));
         }
     }
@@ -907,9 +909,11 @@ impl Window {
 
     fn add_actions(self: &Rc<Self>, app: &adw::Application) {
         type Entry = (&'static str, &'static [&'static str], Run);
-        let actions: [Entry; 7] = [
+        let actions: [Entry; 9] = [
             ("add-account", &[], |w| w.show_setup().show_welcome()),
             ("refresh", &["F5"], |w| w.refresh()),
+            ("next-pane", &["F6"], |w| w.step_pane(1)),
+            ("previous-pane", &["<Shift>F6"], |w| w.step_pane(-1)),
             ("search", &["<Control>f"], |w| w.open_search()),
             ("clear-filters", &[], |w| w.clear_filters()),
             ("compose", &["<Control>n"], |w| w.compose_new()),
@@ -2059,6 +2063,11 @@ impl Window {
             _ => text::messages(total),
         };
         let told = total > 0 && !filtered && !self.accounts.borrow().is_empty();
+        let changed = self.counts.borrow().messages != messages;
+        // Cât se scrie în căutare, focusul rămâne în câmp, deci numărul trebuie spus.
+        if changed && !self.query().is_empty() {
+            widgets::say(&self.window, &messages);
+        }
         self.counts.replace(Counts { messages, unread: if told { unread } else { 0 } });
         self.fit_head();
         self.list.clear.set_visible(filtered);
@@ -2579,6 +2588,7 @@ impl ListPane {
         let pick_every = gtk::Button::builder()
             .child(&every)
             .css_classes(["rm", "pick-every"])
+            .accessible_role(gtk::AccessibleRole::Checkbox)
             .tooltip_text(format!("{} (Ctrl+A)", tr!("Selectează toate")))
             .valign(gtk::Align::Center)
             .build();

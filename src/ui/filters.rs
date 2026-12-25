@@ -122,10 +122,13 @@ impl Filters {
         senders: impl Fn(&str) -> Vec<(String, String)> + 'static,
     ) -> Rc<Self> {
         let toggle = |text: &str| {
-            gtk::ToggleButton::builder()
+            let button = gtk::ToggleButton::builder()
                 .child(&widgets::label(text, &["t-ui"]))
                 .css_classes(["rm", "chip"])
-                .build()
+                .build();
+            // Un ToggleButton nu își ia numele din ce e în el.
+            button.update_property(&[gtk::accessible::Property::Label(text)]);
+            button
         };
         let widget = adw::WrapBox::builder()
             .child_spacing(6)
@@ -305,17 +308,22 @@ impl Filters {
         widgets::remove_children(menu);
         for account in self.accounts.borrow().iter() {
             let check = widgets::icon("check", 14);
-            check.set_opacity(0.0);
             let row = widgets::row(8);
             row.append(&check);
             row.append(&widgets::dot(account.color));
             row.append(&widgets::label(&account.settings.name, &["t-ui"]));
             let item = widgets::menu_item(&row);
+            item.set_accessible_role(gtk::AccessibleRole::Checkbox);
+            let show = move |item: &gtk::Button, on: bool| {
+                check.set_opacity(if on { 1.0 } else { 0.0 });
+                item.update_state(&[gtk::accessible::State::Checked(if on { gtk::AccessibleTristate::True } else { gtk::AccessibleTristate::False })]);
+            };
+            show(&item, false);
             let id = account.id;
             item.connect_clicked(glib::clone!(
                 #[weak(rename_to = this)]
                 self,
-                move |_| {
+                move |item| {
                     {
                         let mut chosen = this.chosen_accounts.borrow_mut();
                         let had = chosen.len();
@@ -324,7 +332,7 @@ impl Filters {
                         if added {
                             chosen.push(id);
                         }
-                        check.set_opacity(if added { 1.0 } else { 0.0 });
+                        show(item, added);
                     }
                     this.notify();
                 }
@@ -435,7 +443,9 @@ impl Filters {
             entry.set_max_width_chars(10);
             entry.set_text(&value);
             let column = widgets::column(4);
-            column.append(&widgets::label(title, &["t-meta", "ink-2"]));
+            let label = widgets::label(title, &["t-meta", "ink-2"]);
+            label.set_mnemonic_widget(Some(&entry));
+            column.append(&label);
             column.append(&entry);
             fields.append(&column);
             entry
@@ -465,11 +475,7 @@ impl Filters {
             move |_| {
                 let days = [&from, &to].map(|entry| {
                     let day = date::parse_day(&entry.text());
-                    if day.is_some() {
-                        entry.remove_css_class("bad");
-                    } else {
-                        entry.add_css_class("bad");
-                    }
+                    widgets::set_bad(entry, day.is_none());
                     day
                 });
                 if let [Some(a), Some(b)] = days {

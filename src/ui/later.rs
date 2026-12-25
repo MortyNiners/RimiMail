@@ -167,7 +167,7 @@ impl Window {
             let when = chosen();
             let future = when.as_ref().filter(|t| t.to_unix() > engine::now());
             alert.set_response_enabled("later", future.is_some());
-            if when.is_none() { hour.add_css_class("bad") } else { hour.remove_css_class("bad") }
+            widgets::set_bad(&hour, when.is_none());
             note.set_text(&match (&when, future) {
                 (None, _) => tr!("Scrie ora ca 08:30.").to_owned(),
                 (_, None) => tr!("Momentul ales a trecut deja.").to_owned(),

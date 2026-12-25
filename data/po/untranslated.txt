@@ -152,6 +152,7 @@ src/ui/web_view.rs	const ID={};{SCRIPT}
 src/ui/web_view.rs	mesajul cere prea multă memorie
 src/ui/web_view.rs	mesajul ține procesorul ocupat
 src/ui/web_view.rs	nu se încarcă
+src/ui/widgets.rs	GtkTestATContext
 src/ui/window.rs	RimiMail
 src/ui/window.rs	listview.messages {{ padding-top: {height}px; }}
 src/ui/window.rs	{} (Ctrl+A)

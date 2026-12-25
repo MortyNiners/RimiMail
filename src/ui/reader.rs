@@ -187,6 +187,7 @@ impl Reader {
 
         // Antetul mesajului
         let subject = selectable(&["t-subject"]);
+        subject.set_accessible_role(gtk::AccessibleRole::Heading);
         let avatar = gtk::Label::new(None);
         avatar.set_valign(gtk::Align::Center);
         let sender = widgets::label("", &["t-sender"]);
@@ -254,8 +255,13 @@ impl Reader {
         details_link.connect_clicked(glib::clone!(
             #[weak]
             details,
-            move |_| details.set_visible(!details.is_visible())
+            move |link| {
+                let open = !details.is_visible();
+                details.set_visible(open);
+                set_expanded(link, open);
+            }
         ));
+        set_expanded(&details_link, false);
 
         // Conținutul, cel mult ~72 de caractere pe rând
         let body = RichView::new(None);
@@ -278,6 +284,7 @@ impl Reader {
             move |button| {
                 let show = !quote_card.is_visible();
                 quote_card.set_visible(show);
+                set_expanded(button, show);
                 let text = if show { tr!("Ascunde textul citat") } else { tr!("Arată textul citat") };
                 let label = button.child().and_then(|c| c.last_child()).and_downcast::<gtk::Label>();
                 if let Some(label) = label {
@@ -285,6 +292,7 @@ impl Reader {
                 }
             }
         ));
+        set_expanded(&quote_button, false);
         let strip = Strip::new(ask.clone());
         let content = widgets::column(12);
         content.set_margin_top(20);
@@ -554,6 +562,7 @@ impl Reader {
             self.details.remove(&child);
         }
         self.details.set_visible(false);
+        set_expanded(&self.details_link, false);
         self.details_link.set_visible(true);
         let received = account.map_or(String::new(), |a| format!("{}, {}", a.settings.name, a.settings.email));
         let sender = if address == name { name.to_owned() } else { format!("{name}, {address}") };
@@ -758,6 +767,11 @@ impl Reader {
     }
 }
 
+/// Spune cititorului de ecran dacă partea deschisă de acest buton se vede.
+fn set_expanded(button: &gtk::Button, open: bool) {
+    button.update_state(&[gtk::accessible::State::Expanded(Some(open))]);
+}
+
 /// Locul textului care încă vine.
 fn bones() -> gtk::Box {
     let lines = widgets::column(12);
@@ -772,6 +786,8 @@ fn bones() -> gtk::Box {
         bone.set_width_request(width);
         lines.append(&bone);
     }
+    // O cutie obișnuită nu are voie să aibă nume.
+    lines.set_accessible_role(gtk::AccessibleRole::Status);
     lines.update_property(&[gtk::accessible::Property::Label(tr!("Se încarcă mesajul"))]);
     lines
 }

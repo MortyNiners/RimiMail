@@ -28,17 +28,18 @@
   --accent-bg-color: var(--accent); --accent-fg-color: var(--on-accent); --accent-color: var(--accent-ink);
 }
 
-window, popover { font-family: "Inter Variable", "Inter", sans-serif; font-size: 13px; font-weight: 450; }
+window, popover { font-family: "Inter Variable", "Inter", sans-serif; font-size: 9.75pt; font-weight: 450; }
 
 /* --- Tipografie --- */
-.t-subject { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.2px; }
-.t-title { font-size: 15px; line-height: 20px; font-weight: 650; }
-.t-sender { font-size: 13px; line-height: 18px; font-weight: 600; }
-.t-ui { font-size: 13px; line-height: 18px; font-weight: 450; }
-.t-snippet { font-size: 12px; line-height: 17px; font-weight: 400; }
-.t-meta { font-size: 11px; line-height: 14px; font-weight: 450; }
-.t-section { font-size: 11px; line-height: 14px; font-weight: 600; }
-.t-body { font-size: 14px; line-height: 22px; font-weight: 400; }
+/* În pt, nu în px: GTK mărește doar pt după „Text mare” din Setările sistemului. 1px = 0,75pt. */
+.t-subject { font-size: 15pt; line-height: 19.5pt; font-weight: 650; letter-spacing: -0.2px; }
+.t-title { font-size: 11.25pt; line-height: 15pt; font-weight: 650; }
+.t-sender { font-size: 9.75pt; line-height: 13.5pt; font-weight: 600; }
+.t-ui { font-size: 9.75pt; line-height: 13.5pt; font-weight: 450; }
+.t-snippet { font-size: 9pt; line-height: 12.75pt; font-weight: 400; }
+.t-meta { font-size: 8.25pt; line-height: 10.5pt; font-weight: 450; }
+.t-section { font-size: 8.25pt; line-height: 10.5pt; font-weight: 600; }
+.t-body { font-size: 10.5pt; line-height: 16.5pt; font-weight: 400; }
 .tnum { font-feature-settings: "tnum"; }
 .ink-2 { color: var(--ink-2); }
 .ink-3 { color: var(--ink-3); }
@@ -85,7 +86,9 @@ button.btn.tint:hover { background: var(--accent-soft); }
 button.btn.ghost { background: none; box-shadow: none; color: var(--ink-2); }
 button.btn.ghost:hover { background: var(--hover); color: var(--ink); }
 button.btn.tall { min-height: 36px; border-radius: 17px; }
-button.text-link { color: var(--accent-ink); border-radius: 4px; }
+/* Marginea negativă lasă textul la locul lui: zona de apăsat crește, rândul nu. */
+button.text-link { padding: 5px; margin: -5px; color: var(--accent-ink); border-radius: 9px; }
+button.text-link:focus-visible { outline-offset: -3px; }
 button.text-link:hover { text-decoration: underline; }
 
 /* --- Bara laterală --- */
@@ -183,7 +186,7 @@ listview.messages.cards { padding: 0 14px 20px; }
 listview.messages.cards > row.card-top { margin-top: 19px; }
 .msg.tail .msg-main { border-bottom-color: transparent; }
 .msg-group.card-head, .msg-group.card-head.compact { min-height: 46px; }
-.msg-group.card-head .t-sender { font-size: 14px; }
+.msg-group.card-head .t-sender { font-size: 10.5pt; }
 .msg-group.card-head .disc { background: none; }
 .msg-group .disc.people { color: var(--accent-ink); } .msg-group .disc.notes { color: var(--success); } .msg-group .disc.news { color: var(--warning); }
 .msg-group.all .msg-main { border-bottom-color: transparent; }
@@ -224,18 +227,20 @@ progressbar.thin > trough > progress { min-height: 6px; border-radius: 999px; ba
 
 /* --- Mesajul deschis --- */
 .reader-head { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.avatar { min-width: 40px; min-height: 40px; border-radius: 999px; color: #ffffff; font-size: 14px; font-weight: 600; }
+.avatar { min-width: 40px; min-height: 40px; border-radius: 999px; color: #ffffff; font-size: 10.5pt; font-weight: 600; }
 .avatar-0 { background: #2b6cc4; } .avatar-1 { background: #8449c2; }
 .avatar-2 { background: #a85a08; } .avatar-3 { background: #23784a; }
-button.clip { min-width: 20px; min-height: 18px; border-radius: 6px; color: var(--ink-3); }
-button.clip:hover { background: var(--hover); color: var(--ink); }
+/* Marginea transparentă duce zona de apăsat la 24 px, fără să schimbe ce se vede. */
+button.clip { min-width: 20px; min-height: 18px; border: solid transparent; border-width: 3px 2px; margin: -3px -2px; border-radius: 8px;
+  background-clip: padding-box; color: var(--ink-3); }
+button.clip:hover { background-color: var(--hover); color: var(--ink); }
 .attachments { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 button.thumb-save { min-width: 26px; min-height: 26px; border-radius: 12px; color: var(--ink-2); }
 button.thumb-save:hover { color: var(--ink); }
 button.thumb:disabled { opacity: 1; }
 .panel { background: var(--chrome); border-radius: 12px; box-shadow: none; color: var(--ink); }
 .details { padding: 12px; }
-textview.prose { font-size: 14px; font-weight: 400; background: none; color: var(--ink); }
+textview.prose { font-size: 10.5pt; font-weight: 400; background: none; color: var(--ink); }
 textview.prose text { background: none; }
 textview.prose text selection { background: var(--accent-soft); color: var(--ink); }
 textview.quote text { color: var(--ink-3); }
@@ -247,7 +252,7 @@ button.provider:hover { background: var(--hover); }
 button.provider:disabled { opacity: 1; color: var(--ink-3); }
 .glyph { min-width: 28px; min-height: 28px; border-radius: 8px; background: var(--fill); color: var(--ink-2); }
 .badge { padding: 1px 6px; border-radius: 4px; background: var(--fill); color: var(--ink-2); }
-.step { min-width: 18px; min-height: 18px; border-radius: 999px; background: var(--fill); color: var(--ink-2); font-size: 11px; font-weight: 600; }
+.step { min-width: 18px; min-height: 18px; border-radius: 999px; background: var(--fill); color: var(--ink-2); font-size: 8.25pt; font-weight: 600; }
 .medal { min-width: 56px; min-height: 56px; border-radius: 999px; }
 .medal.danger { background: var(--danger-soft); color: var(--danger); }
 .medal.success { background: var(--success-soft); color: var(--success); }
@@ -283,14 +288,14 @@ button.from { min-height: 26px; border-radius: 4px; color: var(--ink); }
 .rcpt { min-height: 24px; padding: 0 2px 0 8px; border-radius: 11px; background: var(--fill); color: var(--ink); }
 .rcpt.more { padding-right: 8px; color: var(--ink-3); }
 .rcpt.bad { background: var(--danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
-button.x20 { min-width: 20px; min-height: 20px; border-radius: 999px; color: var(--ink-3); }
-button.x20:hover { background: var(--hover); color: var(--ink); }
+button.x20 { min-width: 20px; min-height: 20px; border: 2px solid transparent; margin: -2px; border-radius: 999px; background-clip: padding-box; color: var(--ink-3); }
+button.x20:hover { background-color: var(--hover); color: var(--ink); }
 .compose-body:focus-within { box-shadow: inset 0 2px 0 var(--focus); }
 .drop-zone { border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent-ink); }
 button.thumb { min-width: 96px; min-height: 96px; border-radius: 12px; background: var(--fill); color: var(--ink-3); }
 button.thumb:hover { background: var(--selected); }
 .thumb-type { padding: 1px 4px; border-radius: 4px; background: #1f1f1f; color: #ffffff; }
-button.thumb-x { min-width: 20px; min-height: 20px; border-radius: 999px; background: var(--ink-fill); color: var(--on-ink-fill); }
+button.thumb-x { min-width: 20px; min-height: 20px; border: 2px solid transparent; margin: -2px; border-radius: 999px; background: var(--ink-fill) padding-box; color: var(--on-ink-fill); }
 .band.warning button image { color: inherit; }
 
 /* --- Setări --- */
@@ -310,8 +315,8 @@ switch.rm:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; 
 toast { background: var(--ink-fill); color: var(--on-ink-fill); margin: 12px 12px 20px; padding: 0 6px 0 16px; min-height: 40px;
   border-radius: 19px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 0.5px rgba(0,0,0,0.14), 0 8px 24px rgba(0,0,0,0.22); }
 toast > widget { margin: 0; }
-toast label { font-size: 13px; font-weight: 450; }
-toast button.text-button { min-height: 28px; padding: 0 12px; border-radius: 999px; background: none; color: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; }
+toast label { font-size: 9.75pt; font-weight: 450; }
+toast button.text-button { min-height: 28px; padding: 0 12px; border-radius: 999px; background: none; color: inherit; font-size: 9.75pt; font-weight: 600; text-decoration: underline; }
 
 scrollbar { background: none; border: none; }
 webmail > scrollbar slider { background-color: #7c7c84; } /* mesajul de sub ea e alb și în tema întunecată */
@@ -359,6 +364,12 @@ image.flip { transform: rotate(180deg); }
 @media (prefers-contrast: more) {
   switch.rm { background: var(--line-strong); }
   .scroll-bar-top.scrolled, .soft-edge { background: var(--bg); }
+  :root { --line: var(--line-strong); --ink-3: var(--ink-2); --lg-chip: var(--fill); }
+  listview.messages > row:selected { outline: 1px solid var(--ink); outline-offset: -1px; }
+}
+/* Cine cere mai puțină mișcare vede săgețile deja întoarse. */
+@media (prefers-reduced-motion: reduce) {
+  button.section-title image, button.side-more image, image.turning { transition: none; }
 }
 /* === Liste: început === */
 /* Pe tot ecranul sau lipită de margini, fereastra nu are colțuri rotunde și nici contur.
@@ -414,7 +425,7 @@ button.strip-row:focus-visible { outline-offset: -2px; }
 .field-area:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
 .field-area textview, .field-area textview text { background: none; color: var(--ink); }
 .field-area textview text selection { background: var(--accent-soft); color: var(--ink); }
-textview.source { font-family: monospace; font-size: 12px; background: none; color: var(--ink); }
+textview.source { font-family: monospace; font-size: 9pt; background: none; color: var(--ink); }
 textview.source text { background: none; }
 textview.source text selection { background: var(--accent-soft); color: var(--ink); }
 button.day, .day { min-width: 32px; min-height: 30px; border-radius: 14px; }

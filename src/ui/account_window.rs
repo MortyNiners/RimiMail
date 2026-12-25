@@ -75,6 +75,8 @@ fn page(content: &gtk::Box, width: i32, centered: bool) -> gtk::ScrolledWindow {
     content.set_valign(if centered { gtk::Align::Center } else { gtk::Align::Start });
     content.set_margin_top(28);
     content.set_margin_bottom(28);
+    content.set_margin_start(16);
+    content.set_margin_end(16);
     gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .child(content)
@@ -408,10 +410,10 @@ impl AccountWindow {
         form.submit.connect_clicked(glib::clone!(#[strong] submit, move |_| submit()));
         for entry in [&form.name, &form.email, &form.imap.0, &form.imap.1, &form.smtp.0, &form.smtp.1] {
             entry.connect_activate(glib::clone!(#[strong] submit, move |_| submit()));
-            entry.connect_changed(|entry| entry.remove_css_class("bad"));
+            entry.connect_changed(|entry| widgets::set_bad(entry, false));
         }
         form.password.connect_activate(move |_| submit());
-        form.password.connect_changed(|entry| entry.remove_css_class("bad"));
+        form.password.connect_changed(|entry| widgets::set_bad(entry, false));
 
         let help_link = form.steps.next_sibling().and_downcast::<gtk::Button>();
         if let Some(button) = help_link {
@@ -510,7 +512,7 @@ impl AccountWindow {
                 &trf!("Scrie o parolă nouă pentru {email}.", email = account.settings.email),
             );
         }
-        f.password.remove_css_class("bad");
+        widgets::set_bad(&f.password, false);
         f.password.grab_focus();
     }
 
@@ -518,7 +520,8 @@ impl AccountWindow {
         self.form.alert_title.set_text(title);
         self.form.alert_text.set_text(text);
         self.form.alert.set_visible(true);
-        self.form.password.add_css_class("bad");
+        widgets::set_bad(&self.form.password, true);
+        widgets::say(&self.window, &format!("{title}\n{text}"));
     }
 
     fn submit(&self) {
@@ -530,14 +533,14 @@ impl AccountWindow {
             None => match f.read(provider) {
                 Ok(settings) => Action::Connect { settings, password: password.clone() },
                 Err(field) => {
-                    field.add_css_class("bad");
+                    widgets::set_bad(&field, true);
                     field.grab_focus();
                     return;
                 }
             },
         };
         if password.is_empty() {
-            f.password.add_css_class("bad");
+            widgets::set_bad(&f.password, true);
             f.password.grab_focus();
             return;
         }

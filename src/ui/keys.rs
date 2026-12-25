@@ -154,6 +154,7 @@ const GROUPS: [Group; 4] = [
         ("Esc", mark!("Înapoi")),
         ("/ · Ctrl F", mark!("Caută")),
         ("Ctrl 1 … 9", mark!("Dosarele din bara laterală")),
+        ("F6", mark!("Dosare, listă, mesaj")),
         ("G", mark!("Alt fel de listă în Inbox")),
         ("F5", mark!("Verifică mesajele noi")),
         ("Ctrl W", mark!("Închide fereastra")),
@@ -191,9 +192,9 @@ const GROUPS: [Group; 4] = [
 fn group(title: &'static str, lines: &[(&'static str, &'static str)]) -> gtk::Box {
     let group = widgets::column(8);
     group.set_width_request(304);
-    group.append(&widgets::label(i18n::of(title), &["t-title"]));
+    group.append(&widgets::heading(i18n::of(title), &["t-title"]));
     for (keys, what) in lines {
-        let words = widgets::label(i18n::of(what), &["t-ui"]);
+        let words = widgets::paragraph(i18n::of(what), &["t-ui"]);
         words.set_hexpand(true);
         let line = widgets::row(4);
         line.append(&words);
@@ -431,6 +432,35 @@ impl Window {
             view.grab_focus();
         }
         self.scroll_to(at, if focus { gtk::ListScrollFlags::FOCUS } else { gtk::ListScrollFlags::NONE });
+    }
+
+    /// F6: focusul trece la bara laterală, la listă sau la mesaj, fără să ocolească prin toate dosarele.
+    pub(super) fn step_pane(&self, by: isize) {
+        if self.window.visible_dialog().is_some() || self.choice.is_open() {
+            return;
+        }
+        let all: [&gtk::Widget; 3] = [self.sidebar.widget.upcast_ref(), self.list.widget.upcast_ref(), self.pages.upcast_ref()];
+        // Sub bara laterală deschisă peste listă nu ajunge focusul, iar fără mesaj în dreapta sunt doar butoanele ferestrei.
+        let read = self.opened.get().is_some() || self.picking();
+        let open = [true, !self.shell.is_open(), !self.shell.is_open() && read];
+        let panes: Vec<_> = all.into_iter().zip(open).filter(|(pane, open)| *open && pane.is_mapped()).map(|(pane, _)| pane).collect();
+        let count = panes.len() as isize;
+        let focus = gtk::prelude::GtkWindowExt::focus(&self.window);
+        let now = focus.and_then(|focus| panes.iter().position(|pane| focus.is_ancestor(*pane))).map_or(if by > 0 { -1 } else { count }, |at| at as isize);
+        gtk::prelude::GtkWindowExt::set_focus_visible(&self.window, true);
+        // O coloană în care nu e nimic de atins se sare.
+        for step in 1..=count {
+            let pane = panes[(now + by * step).rem_euclid(count) as usize];
+            let list = self.list.scroller.child().filter(|view| *pane == self.list.widget && view.is_mapped());
+            let done = match list {
+                Some(view) => view.grab_focus(),
+                None if *pane == self.sidebar.widget => self.sidebar.focus(),
+                None => pane.child_focus(gtk::DirectionType::TabForward),
+            };
+            if done {
+                return;
+            }
+        }
     }
 
     fn extend(self: &Rc<Self>, by: i32) {

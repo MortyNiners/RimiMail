@@ -171,6 +171,8 @@ mod imp {
         type ParentType = gtk::Widget;
         fn class_init(class: &mut Self::Class) {
             class.set_css_name("webmail");
+            // Rolul obișnuit al unui widget nu are voie să aibă nume.
+            class.set_accessible_role(gtk::AccessibleRole::Article);
         }
     }
 
@@ -857,6 +859,33 @@ impl Inner {
             glib::Propagation::Stop
         }));
         flow.add_controller(wheel);
+
+        // La fel cu degetul. La marginea din stânga, spre dreapta, gestul rămâne al listei: întoarce la ea.
+        let pan = gtk::GesturePan::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .touch_only(true)
+            .propagation_phase(gtk::PropagationPhase::Capture)
+            .build();
+        let start = Rc::new(Cell::new(None::<f64>));
+        pan.connect_drag_begin(glib::clone!(#[strong] start, move |_, _, _| start.set(None)));
+        pan.connect_pan(glib::clone!(#[weak] flow, move |pan, _, _| {
+            let side = &flow.state().side;
+            let dx = pan.offset().map_or(0.0, |(dx, _)| dx);
+            let from = match start.get() {
+                Some(from) => from,
+                None if side.upper() <= side.page_size() || (dx > 0.0 && side.value() <= 0.0) => {
+                    pan.set_state(gtk::EventSequenceState::Denied);
+                    return;
+                }
+                None => {
+                    pan.set_state(gtk::EventSequenceState::Claimed);
+                    start.set(Some(side.value()));
+                    side.value()
+                }
+            };
+            side.set_value(from - dx);
+        }));
+        flow.add_controller(pan);
     }
 
     fn appeared(self: &Rc<Self>) {
@@ -1097,8 +1126,10 @@ impl Inner {
             use webkit6::ContextMenuAction as Action;
             menu.remove_all();
             let add = |action, title: &str| menu.append(&webkit6::ContextMenuItem::from_stock_action_with_label(action, title));
-            if hit.context_is_link() && hit.link_uri().is_some_and(|l| !l.starts_with("about:")) {
-                add(Action::CopyLinkToClipboard, tr!("Copiază adresa linkului"));
+            if let Some(link) = hit.link_uri().filter(|l| hit.context_is_link() && !l.starts_with("about:")) {
+                // Cu degetul, adresa adevărată se vede doar aici. Un „_” singur ar fi luat drept literă de scurtătură.
+                let address = faithful::hint(&link).replace('_', "__");
+                add(Action::CopyLinkToClipboard, &trf!("Copiază {link}", link = address));
             }
             if hit.context_is_image() {
                 add(Action::CopyImageToClipboard, tr!("Copiază imaginea"));
