@@ -1,7 +1,8 @@
 //! Motorul de sincronizare: un singur fir de execuție pentru toate conturile.
 //!
 //! Fiecare cont are o sarcină cu o singură conexiune IMAP. Când nu are de
-//! lucru, conexiunea stă în IDLE și serverul ne anunță la mesaj nou.
+//! lucru, conexiunea stă în IDLE și serverul ne anunță la mesaj nou. Doar căutarea
+//! pe server deschide, cât e nevoie, încă una (vezi `search`).
 //!
 //! Acțiunile utilizatorului (citit, stea, mutare) se scriu întâi în baza de date de
 //! interfață; motorul le duce pe server și le confirmă. O întrerupere nu pierde nimic,
@@ -22,6 +23,8 @@
 //! Conținutul mesajelor care vor fi deschise probabil se aduce din timp (vezi `ahead`), în bucăți:
 //! un clic așteaptă cel mult după una. Nimic nu se marchează citit și nimic nu se cere din internet
 //! în numele mesajului.
+
+mod search;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -44,6 +47,8 @@ use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
 use crate::text;
+use search::Seeker;
+pub use search::{Hits, Quest};
 
 const INBOX: &str = "INBOX";
 const BATCH: usize = 100;
@@ -150,6 +155,8 @@ pub enum Command {
     Source { message: i64, ticket: u64 },
     /// Creează un dosar: „Nume” sau „Părinte / Nume”. Urmează `FoldersChanged` sau `ActionFailed`.
     CreateFolder { account: i64, name: String },
+    /// Caută pe server. O înlocuiește pe cea de dinainte; fără dosare, doar o oprește.
+    Search(Quest),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -194,6 +201,9 @@ pub enum Event {
     Awake(Vec<Message>),
     /// Răspunsul la `Fetch` și `Source`: fișierele, în ordinea cerută.
     Fetched { ticket: u64, result: Result<Vec<PathBuf>> },
+    /// Răspunsul la `Search`, unul singur pentru fiecare dosar cerut. Mesajele sunt deja în baza de date.
+    /// O căutare înlocuită nu mai primește răspunsuri.
+    Found { ticket: u64, folder: i64, result: Result<Hits> },
 }
 
 /// De ce nu a plecat un mesaj, în cuvinte pentru utilizator.
@@ -439,6 +449,8 @@ struct Engine {
     signing: RefCell<Option<AbortHandle>>,
     events: Sender<Event>,
     workers: RefCell<HashMap<i64, Worker>>,
+    /// Conexiunile pentru căutare, doar cât e nevoie de ele.
+    seekers: RefCell<HashMap<i64, Seeker>>,
     started: i64,
     /// Unde se scriu atașamentele descărcate.
     cache: PathBuf,
@@ -490,6 +502,7 @@ impl Engine {
             signing: RefCell::default(),
             events,
             workers: RefCell::default(),
+            seekers: RefCell::default(),
             started: now(),
             cache,
             unreadable: RefCell::default(),
@@ -576,6 +589,7 @@ impl Engine {
                 });
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
+            self.forget_strays().await;
             tokio::time::sleep(TIDY).await;
         }
     }
@@ -693,6 +707,7 @@ impl Engine {
                 self.ask_ahead(&next, Why::Near);
             }
             Command::Thrift(on) => self.thrifty.set(on),
+            Command::Search(quest) => self.ask_search(quest),
             Command::CreateFolder { account, name } => {
                 if !self.ask(account, Request::CreateFolder(name)) {
                     self.emit(Event::ActionFailed(MailError::Refused(tr!("Contul nu mai există.").into())));
@@ -888,6 +903,7 @@ impl Engine {
         if let Some(worker) = self.workers.borrow_mut().remove(&id) {
             worker.task.abort();
         }
+        self.seekers.borrow_mut().remove(&id);
         // Atașamentele deschise pleacă și ele, chiar și ale altor conturi: se descarcă din nou.
         for folder in std::fs::read_dir(&self.cache).into_iter().flatten().flatten() {
             let _ = std::fs::remove_dir_all(folder.path());
@@ -1904,7 +1920,8 @@ impl Engine {
         Ok(())
     }
 
-    /// Aduce un dosar la zi cu serverul. `older`: și cu `DEPTH` mesaje mai în urmă.
+    /// Aduce un dosar la zi cu serverul: cele mai noi `DEPTH` mesaje și, din când în când, starea celor
+    /// mai vechi care sunt aici. `older`: și încă `DEPTH` mesaje de sub ele.
     async fn sync<S: Io>(&self, session: &mut Session<S>, work: &mut Work, id: i64, older: bool) -> Result<()> {
         let folder = self.store.borrow().folder_state(id)?.ok_or(MailError::NoFolder(Place::Folder(id)))?;
         let is_inbox = id == work.inbox;
@@ -1926,11 +1943,8 @@ impl Engine {
             mailbox = again;
         }
 
-        // Adâncimea se reține doar la reușită, ca o reîncercare să nu o crească de două ori.
-        let deeper = older && mailbox.exists > folder.depth;
-        let depth = if deeper { folder.depth.saturating_add(DEPTH) } else { folder.depth };
-        let mut remote = session.recent_flags(mailbox.exists, depth).await?;
-        let mut complete = mailbox.exists <= depth;
+        let mut remote = session.recent_flags(mailbox.exists, DEPTH).await?;
+        let mut complete = mailbox.exists <= DEPTH;
         let lines = remote.len() as u32;
         let local = self.store.borrow().flags(id)?;
         // Din când în când și cele care au ieșit din fereastră: și ele se șterg sau se citesc în
@@ -1951,6 +1965,9 @@ impl Engine {
             }
             work.checked.insert(id, Instant::now());
         }
+        if !recent && self.check_strays(session, id, &remote).await? {
+            work.checked.insert(id, Instant::now());
+        }
         let mut diff = Diff::new(&local, &remote, complete);
         // Un gol mare se umple pe rând, ca celelalte cereri să nu aștepte după el.
         let mut gap = work.gaps.remove(&id).unwrap_or_default();
@@ -1961,7 +1978,7 @@ impl Engine {
             diff.new.extend(gap.drain(..gap.len().min(DEPTH as usize)));
         }
         // Un răspuns mai scurt decât s-a anunțat nu dovedește o ștergere.
-        let short = lines < mailbox.exists.min(depth);
+        let short = lines < mailbox.exists.min(DEPTH);
         if (short || below) && !diff.removed.is_empty() {
             let there = match session.existing(&diff.removed).await {
                 Err(e) if e.is_temporary() => return Err(e),
@@ -1973,6 +1990,31 @@ impl Engine {
         if !diff.changed.is_empty() || !diff.removed.is_empty() {
             self.store.borrow_mut().apply_changes(id, &diff.changed, &diff.removed)?;
             self.emit(Event::MessagesChanged);
+        }
+        // Câte mesaje de sub fereastră lipsesc de aici, deși sunt pe server. Cele știute sunt lipite de
+        // fereastră, deci numărul spune și unde încep celelalte.
+        let beneath = {
+            let unreadable = self.unreadable.borrow();
+            let gone: HashSet<u32> = diff.removed.iter().copied().collect();
+            let mut held: HashSet<u32> = local.keys().copied().filter(|uid| !gone.contains(uid)).collect();
+            held.extend(diff.new.iter().chain(&gap));
+            held.extend(unreadable.iter().filter(|(at, _)| *at == id).map(|(_, uid)| uid));
+            held.into_iter().filter(|uid| *uid < oldest).count() as u32
+        };
+        let mut left = mailbox.exists.saturating_sub(DEPTH).saturating_sub(beneath);
+        let deeper = older && left > 0;
+        if deeper {
+            let first = left.saturating_sub(DEPTH - 1).max(1);
+            let mut found = session.flags_between(first, left).await?;
+            found.retain(|(uid, _)| !local.contains_key(uid) && !diff.new.contains(uid));
+            found.sort_unstable_by_key(|(uid, _)| std::cmp::Reverse(*uid));
+            // Nu în `remote`: ce e între ele și ce e aici ar părea șters.
+            if found.len() < (left - first + 1) as usize {
+                // Golul știut nu era doar la capăt: la sincronizarea următoare se verifică tot.
+                work.checked.remove(&id);
+            }
+            diff.new.extend(found.into_iter().map(|(uid, _)| uid));
+            left = first - 1;
         }
         let newest = local.keys().copied().max().unwrap_or(0);
         let total = diff.new.len();
@@ -2065,9 +2107,10 @@ impl Engine {
             ids.extend(missing.into_iter().map(|uid| (uid, Thread::default())));
             self.store.borrow_mut().set_ids(id, &ids)?;
         }
-        let more = mailbox.exists > depth;
+        let more = left > 0;
         if deeper {
-            self.store.borrow().deepen(id)?;
+            // Doar la reușită, ca o reîncercare să nu numere de două ori.
+            self.store.borrow().deepen(id, mailbox.exists - left)?;
         }
         if self.store.borrow().finish_sync(id, mailbox.exists, more, now())? {
             self.emit(Event::FoldersChanged);
@@ -2082,7 +2125,7 @@ impl Engine {
         }
         if self.can_glimpse(work.account) {
             // La prima descărcare toate sunt noi, dar nu toate se văd.
-            let after = if first_sync { u32::MAX } else { newest };
+            let after = if first_sync || !folder.synced { u32::MAX } else { newest };
             let missing = self.store.borrow().without_glimpse(id, after)?;
             work.glimpse_later(missing.into_iter().map(|message| (id, message)).collect(), false);
         }
@@ -2354,11 +2397,18 @@ impl Engine {
     /// Serverul spune că mesajul nu mai e. Hotărăște sincronizarea, după lista lui, nu răspunsul
     /// la o singură cerere.
     fn recheck(&self, work: &mut Work, message: i64, error: Option<&MailError>) -> Result<()> {
-        if error == Some(&MailError::Gone)
-            && let Some((_, folder, _)) = self.store.borrow().locate(message)?
-        {
-            work.forget_checked(folder);
-            work.sync_later(folder);
+        if error != Some(&MailError::Gone) {
+            return Ok(());
+        }
+        let place = self.store.borrow().locate(message)?;
+        if let Some((_, folder, _)) = place {
+            // Unul găsit prin căutare poate fi dintr-un dosar pe care nu l-a deschis nimeni.
+            if self.store.borrow_mut().drop_stray(message)? {
+                self.emit(Event::MessagesChanged);
+            } else if self.store.borrow().folder_state(folder)?.is_some_and(|f| f.synced) {
+                work.forget_checked(folder);
+                work.sync_later(folder);
+            }
         }
         Ok(())
     }
@@ -2689,6 +2739,8 @@ impl Diff {
 
 #[cfg(test)]
 mod tests {
+    mod search;
+
     use super::*;
     use crate::model::{Filter, Kind, Role, Scope};
     use crate::provider::Provider;
@@ -2812,6 +2864,12 @@ mod tests {
         speed: Option<usize>,
         /// Octeții de conținut trimiși din timp.
         sent: usize,
+        /// Refuză căutările cu alte litere decât cele simple.
+        ascii_only: bool,
+        /// Câte mesaje cercetează cel mult o comandă, de la cele mai noi în jos.
+        message_limit: Option<usize>,
+        /// Cât durează o căutare cerută de utilizator.
+        slow_search: Duration,
     }
 
     #[derive(Debug, Clone, Copy, PartialEq)]
@@ -2908,6 +2966,15 @@ mod tests {
             asked.map(|c| uids_of(c.split(' ').nth(2).unwrap())).collect()
         }
 
+        /// Cel mai mic uid la care ajunge o comandă despre acestea și răspunsul ei.
+        fn limited(&self, mut uids: Vec<u32>) -> (u32, &'static str) {
+            uids.sort_unstable_by(|a, b| b.cmp(a));
+            match self.message_limit.filter(|most| uids.len() > *most) {
+                Some(most) => (uids[most - 1], format!("OK [MESSAGELIMIT {most} {}] parțial", uids[most - 1]).leak()),
+                None => (0, "OK gata"),
+            }
+        }
+
         fn count(&self, prefix: &str) -> usize {
             self.log.iter().filter(|c| c.starts_with(prefix)).count()
         }
@@ -2965,7 +3032,8 @@ mod tests {
                 // Dovecot refuză orice interval într-un dosar gol.
                 "FETCH" if self.folders[&here].is_empty() => return (out, "BAD Invalid messageset"),
                 "FETCH" => {
-                    let first: usize = words[1].split(':').next().unwrap().parse().unwrap();
+                    let (first, last) = words[1].split_once(':').unwrap();
+                    let (first, last): (usize, usize) = (first.parse().unwrap(), last.parse().unwrap_or(usize::MAX));
                     if command.contains("HEADER.FIELDS (TO CC)") {
                         for (i, m) in self.folders[&here].iter().enumerate().skip(first - 1) {
                             let head = fields(&m.raw, "TO CC");
@@ -2973,7 +3041,7 @@ mod tests {
                         }
                         return (out, "OK gata");
                     }
-                    let mails = self.folders[&here].iter().enumerate().skip(first - 1);
+                    let mails = self.folders[&here].iter().enumerate().take(last).skip(first - 1);
                     for (i, m) in mails.filter(|(_, m)| !self.silent && !self.skipped.contains(&m.uid)) {
                         let flags: Vec<_> = m.flags.iter().cloned().collect();
                         out.push(format!("* {} FETCH (UID {} FLAGS ({}))", i + 1, m.uid, flags.join(" ")));
@@ -2991,11 +3059,17 @@ mod tests {
                     let set = words[2];
                     match words[1] {
                         "FETCH" => {
+                            let mut status = "OK gata";
+                            let mut low = 0;
+                            if command.ends_with("(UID FLAGS)") || command.ends_with("(UID)") {
+                                let asked = self.uids(&here).into_iter().filter(|uid| chosen(set, *uid)).collect();
+                                (low, status) = self.limited(asked);
+                            }
                             if command.contains("BODY[") || command.contains("RFC822.TEXT") {
                                 self.wrong.push(format!("marchează citit: {command}"));
                             }
                             for (i, m) in self.folders[&here].iter().enumerate() {
-                                if self.silent || !chosen(set, m.uid) || (self.damaged.contains(&m.uid) && command.contains("HEADER")) {
+                                if self.silent || !chosen(set, m.uid) || m.uid < low || (self.damaged.contains(&m.uid) && command.contains("HEADER")) {
                                     continue;
                                 }
                                 let n = i + 1;
@@ -3047,6 +3121,7 @@ mod tests {
                             if command.contains("HEADER") && self.damaged.iter().any(bad) {
                                 return (out, "NO Some messages could not be FETCHed (Failure)");
                             }
+                            return (out, status);
                         }
                         "STORE" => {
                             let on = words[3].starts_with('+');
@@ -3069,7 +3144,19 @@ mod tests {
                                 out.push("* 1 EXPUNGE".into());
                             }
                         }
-                        "SEARCH" if !self.gmail => return (out, "BAD Unknown argument X-GM-RAW"),
+                        "SEARCH" if !self.gmail && command.contains("X-GM-RAW") => return (out, "BAD Unknown argument X-GM-RAW"),
+                        "SEARCH" if !command.contains("category:") => {
+                            let wanted = search::tokens(command);
+                            let date = (self.year, 3, 14);
+                            let within: Vec<u32> = match wanted.iter().position(|t| t == "UID").filter(|at| wanted[at + 1].contains(':')) {
+                                Some(at) => self.uids(&here).into_iter().filter(|uid| chosen(&wanted[at + 1], *uid)).collect(),
+                                None => self.uids(&here),
+                            };
+                            let (low, status) = self.limited(within);
+                            let found = self.folders[&here].iter().filter(|m| m.uid >= low && search::matches(&wanted, m, date));
+                            out.push(format!("* SEARCH{}", found.map(|m| format!(" {}", m.uid)).collect::<String>()));
+                            return (out, status);
+                        }
                         "SEARCH" => {
                             let asked: Vec<&str> = quoted(1).split(" OR ").map(|c| c.strip_prefix("category:").expect("categorie")).filter_map(|c| self.categories.get_key_value(c)).map(|(c, _)| *c).collect();
                             assert_eq!((words[2], words[4]), ("UID", "X-GM-RAW"));
@@ -3142,11 +3229,27 @@ mod tests {
             if io.read_line(&mut line).await.unwrap_or(0) == 0 {
                 return;
             }
-            let line = line.trim_end().to_owned();
+            let mut line = line.trim_end().to_owned();
+            let refused = fake.borrow().ascii_only && line.contains("CHARSET");
+            while !line.contains(" APPEND ") && !refused && let Some(size) = search::literal(&line) {
+                io.write_all(b"+ mai departe\r\n").await.unwrap();
+                let mut text = vec![0; size];
+                tokio::io::AsyncReadExt::read_exact(&mut io, &mut text).await.unwrap();
+                let mut rest = String::new();
+                io.read_line(&mut rest).await.unwrap();
+                line += &format!("\r\n{}{}", String::from_utf8(text).unwrap(), rest.trim_end_matches("\r\n"));
+            }
             let (tag, command) = line.split_once(' ').unwrap();
             fake.borrow_mut().log.push(command.to_owned());
             let mut cut = fake.borrow().cut.filter(|(c, _)| command.starts_with(c));
             let mut refusal = fake.borrow().refuse.filter(|(c, _)| command.starts_with(c));
+            if refused {
+                refusal = Some(("", "[BADCHARSET (US-ASCII)] nu știu alte litere"));
+            }
+            if command.starts_with("UID SEARCH") && !command.contains("category:") {
+                let slow = fake.borrow().slow_search;
+                tokio::time::sleep(slow).await;
+            }
             if ["SELECT", "FETCH", "UID"].contains(&command.split(' ').next().unwrap()) {
                 let mut fake = fake.borrow_mut();
                 match fake.fault {
@@ -4302,7 +4405,7 @@ mod tests {
             assert_eq!(state(&b), (1000, 1200, 1200, true, true));
             b.visit(vec![older(casa), older(casa)]).await.unwrap();
             assert_eq!(state(&b), (1200, 1200, 1200, true, false));
-            assert_eq!(b.store().folder_state(casa).unwrap().unwrap().depth, 3 * DEPTH);
+            assert_eq!(b.store().folder_state(casa).unwrap().unwrap().depth, 1200);
 
             let inbox = b.folder("INBOX");
             b.drain();

@@ -23,7 +23,7 @@ is available in several languages and follows the system language.
   citite.
 - **Triere rapidă**: arhivare, mutare, amânare, spam, mai multe mesaje deodată, tragere pe un dosar, toate cu
   „Anulează”.
-- **Căutare și filtre** în mesajele descărcate, într-un dosar sau în toate.
+- **Căutare și filtre**, într-un dosar sau în toate, inclusiv în mesajele vechi rămase doar pe server.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
 - **Parolele stau în inelul de chei al sistemului**, iar mesajele doar pe calculatorul tău.

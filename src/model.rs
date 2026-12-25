@@ -229,6 +229,10 @@ pub struct Filter {
     pub keep: Vec<i64>,
     /// Text căutat în expeditor, subiect și conținutul descărcat.
     pub text: String,
+    /// Mesaje găsite de server după `text`: apar și dacă aici nu se vede unde se potrivesc.
+    pub found: Vec<i64>,
+    /// Câte mesaje se arată cel mult; 0 înseamnă câte se arată de obicei.
+    pub most: usize,
 }
 
 /// Ce trebuie știut despre un mesaj ca să i se poată răspunde.

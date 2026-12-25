@@ -34,6 +34,7 @@ mod reader;
 mod rich_view;
 mod row;
 mod sections;
+mod seeking;
 mod segments;
 mod sending;
 mod shell;

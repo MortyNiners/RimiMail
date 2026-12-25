@@ -429,7 +429,7 @@ fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
         let path = file.unwrap().path();
         // Mesajele inventate au textele lor, iar aici sunt doar teste.
         if path.is_dir() {
-            if !path.ends_with("src/demo") {
+            if !path.ends_with("src/demo") && !path.ends_with("tests") {
                 sources(&path, out);
             }
         } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("i18n/check.rs") && !path.ends_with("po.rs") {
