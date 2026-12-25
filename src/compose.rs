@@ -41,6 +41,8 @@ pub struct Draft {
     /// La retrimiterea unui mesaj nesigur: același Message-ID, ca destinatarul să
     /// poată recunoaște dublura.
     pub message_id: Option<String>,
+    /// Răspunsul la o invitație (iCalendar), alături de text.
+    pub calendar: Option<String>,
 }
 
 /// Mesajul gata de trimis. `raw` este exact ce pleacă prin SMTP și exact ce se
@@ -231,9 +233,13 @@ pub fn build(draft: Draft) -> Result<Outgoing, ComposeError> {
     }
     // Lăsat să aleagă, mail-builder pune textele scurte cu diacritice în base64
     // și nu le trece rândurile la CRLF. Quoted-printable rezolvă și rândurile lungi.
-    message.text_body = Some(
-        MimePart::new("text/plain", qp::BODY.encode(&body)).transfer_encoding("quoted-printable"),
-    );
+    let text = MimePart::new("text/plain", qp::BODY.encode(&body)).transfer_encoding("quoted-printable");
+    message.text_body = Some(text);
+    // Calendarul organizatorului caută răspunsul lângă text, unde stă de obicei html-ul, nu într-un atașament.
+    message.html_body = draft.calendar.map(|calendar| {
+        let kind = ContentType::new("text/calendar").attribute("method", "REPLY").attribute("charset", "utf-8");
+        MimePart::new(kind, qp::BODY.encode(&calendar)).transfer_encoding("quoted-printable")
+    });
     for a in &draft.attachments {
         let kind = ContentType::new(attachment_type(&a.mime));
         // Numai numele, niciodată calea de pe disc.
@@ -323,6 +329,25 @@ mod tests {
             m.body_text(0).unwrap().replace("\r\n", "\n"),
             "Bună, Ană!\n\n.punct la început\nCu drag,\nȘtefan\n"
         );
+    }
+
+    #[test]
+    fn an_answer_to_an_invitation_goes_beside_the_text() {
+        use crate::invite::{Answer, reply, tests::GOOGLE};
+        let calendar = reply(GOOGLE, "eu@example.com", "Ștefan Țîrlea", Answer::Yes, 0).unwrap();
+        let file = || Attachment { name: "a.pdf".into(), mime: "application/pdf".into(), data: b"%PDF".to_vec() };
+        for files in [vec![], vec![file()]] {
+            let count = files.len();
+            let o = build(Draft { calendar: Some(calendar.clone()), attachments: files, ..draft() }).unwrap();
+            assert!(o.raw.is_ascii() && text(&o).lines().all(|l| l.len() <= 78));
+            assert!(text(&o).contains("Content-Type: text/calendar; method=\"REPLY\"; charset=\"utf-8\"\r\n"), "{}", text(&o));
+            assert!(text(&o).contains("Content-Type: multipart/alternative"));
+            assert_eq!(text(&o).matches("Content-Disposition: attachment").count(), count);
+            let (content, _) = crate::imap::content(&o.raw, None);
+            assert_eq!(content.invite.as_deref(), Some(calendar.as_str()));
+            assert_eq!(content.parts.len(), 1 + count);
+            assert!(content.text.starts_with("Bună, Ană!") && content.html.is_none());
+        }
     }
 
     #[test]

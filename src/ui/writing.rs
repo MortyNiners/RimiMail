@@ -6,6 +6,7 @@ use adw::prelude::*;
 
 use super::composer::{self, Composer};
 use super::opened::{Spot, Then};
+use super::sending::Waiting;
 use super::window::{Bridge, Window, or_default};
 use super::{date, reader, row, signature};
 use crate::compose::Person;
@@ -84,7 +85,16 @@ impl Window {
         let open = self.composers.borrow().iter().find(|c| c.id() == Some(id)).cloned();
         if let Some(open) = open {
             // Cine deschide un mesaj care încă nu a plecat vrea să îl schimbe.
-            return if self.is_held(&open) { self.take_back(&open) } else { open.window.present() };
+            let what = Waiting::Composer(open.clone());
+            return if self.is_held(&what) { self.take_back(&what) } else { open.window.present() };
+        }
+        // La fel și răspunsul la o invitație: de aici îl duce mai departe fereastra de scriere.
+        if self.answering.borrow().contains_key(&id) {
+            if !self.release(&Waiting::Answer(id)) {
+                return self.toast(tr!("Mesajul tocmai se trimite."));
+            }
+            self.answering.borrow_mut().remove(&id);
+            self.refresh_invites();
         }
         let draft = or_default(self.store.borrow().draft(id));
         match draft {
@@ -218,13 +228,13 @@ impl composer::Host for Bridge {
 
     fn send(&self, composer: &Rc<Composer>) {
         if let Some(window) = self.0.upgrade() {
-            window.hold(composer);
+            window.hold(Waiting::Composer(composer.clone()), &window.toasts);
         }
     }
 
     fn take_back(&self, composer: &Rc<Composer>) {
         if let Some(window) = self.0.upgrade() {
-            window.take_back(composer);
+            window.take_back(&Waiting::Composer(composer.clone()));
         }
     }
 

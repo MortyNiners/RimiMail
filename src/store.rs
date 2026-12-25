@@ -13,7 +13,7 @@ use rusqlite::{
 
 use crate::compose::Person;
 use crate::imap::{MAX_ADDRESS, MAX_NAME, MAX_SUBJECT};
-use crate::invite::Answer;
+use crate::invite::{self, Answer};
 use crate::kinds::{self, Category, Evidence, Signals};
 use crate::login::Login;
 use crate::model::{
@@ -1926,6 +1926,10 @@ impl Store {
         let draft = self.draft(id);
         self.db.execute("DELETE FROM outbox WHERE id = ?1", [id])?;
         let Some(draft) = draft? else { return Ok(()) };
+        // Abia acum: un răspuns care nu a plecat nu are voie să apară ca trimis.
+        if let Some((event, instance, sequence, answer)) = invite::answered(&draft.calendar) {
+            self.set_reply(draft.account_id, &event, &instance, sequence, answer)?;
+        }
         let people = [&draft.to, &draft.cc, &draft.bcc];
         self.add_contacts(draft.account_id, people.into_iter().flatten().map(|p| p.email.as_str())).map(|_| ())
     }
@@ -1959,7 +1963,6 @@ impl Store {
 
     /// Ține minte răspunsul care tocmai a plecat. Unul la o formă mai veche a evenimentului nu îl
     /// înlocuiește pe cel nou.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn set_reply(&self, account_id: i64, event: &str, instance: &str, sequence: i64, answer: Answer) -> Result<()> {
         self.db.execute(
             "INSERT INTO replies (account_id, event, instance, sequence, answer) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -1971,7 +1974,6 @@ impl Store {
     }
 
     /// Ultimul răspuns trimis la acest eveniment și la ce SEQUENCE al lui.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn reply_to(&self, account_id: i64, event: &str, instance: &str) -> Result<Option<(i64, Answer)>> {
         let sql = "SELECT sequence, answer FROM replies WHERE account_id = ?1 AND event = ?2 AND instance = ?3";
         let found = self.db.query_row(sql, params![account_id, event, instance], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
@@ -3352,6 +3354,34 @@ mod tests {
         assert_eq!(s.reply_to(a, "e@x", "").unwrap(), Some((2, Answer::Maybe)));
         assert_eq!(s.reply_to(a, "e@x", "20260101").unwrap(), Some((0, Answer::No)));
         assert_eq!(s.reply_to(a, "alt@x", "").unwrap(), None);
+    }
+
+    #[test]
+    fn an_answer_is_remembered_only_after_it_left() {
+        use crate::invite::{self, tests::GOOGLE};
+        let (mut s, a, b) = sample();
+        let uid = invite::parse(GOOGLE).unwrap().uid;
+        let mut answer = |answer| {
+            let calendar = invite::reply(GOOGLE, "eu@example.com", "Eu", answer, 0).unwrap();
+            let id = s.save_draft(&Draft { account_id: a, calendar, ..Default::default() }, 1).unwrap();
+            s.begin_send(id, "m@x").unwrap();
+            s.fail_send(id, false).unwrap();
+            let before = s.reply_to(a, &uid, "").unwrap();
+            s.finish_send(id).unwrap();
+            (before, s.reply_to(a, &uid, "").unwrap())
+        };
+        assert_eq!(answer(Answer::Yes), (None, Some((1, Answer::Yes))));
+        assert_eq!(answer(Answer::No), (Some((1, Answer::Yes)), Some((1, Answer::No))));
+        assert_eq!(s.reply_to(b, &uid, "").unwrap(), None);
+        // Un mesaj obișnuit nu ține minte nimic.
+        let id = s.save_draft(&Draft { account_id: b, body: GOOGLE.into(), ..Default::default() }, 1).unwrap();
+        s.finish_send(id).unwrap();
+        assert_eq!(s.reply_to(b, &uid, "").unwrap(), None);
+        // Mesajul primește alt rând când e mutat, dar răspunsul e al evenimentului.
+        s.db.execute("DELETE FROM messages", []).unwrap();
+        assert!(s.reply_to(a, &uid, "").unwrap().is_some());
+        s.remove_account(a).unwrap();
+        assert_eq!(s.db.query_row("SELECT count(*) FROM replies", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
     }
 
     #[test]
