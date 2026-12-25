@@ -1,0 +1,46 @@
+[package]
+name = "rimimail"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+description = "Client de email mic și rapid pentru Linux"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/MortyNiners/RimiMail"
+readme = "README.md"
+publish = false
+
+[dependencies]
+gio = { version = "0.22", features = ["v2_70"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_7"] }
+async-channel = "2.5"
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+encodify = "1"
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+mail-builder = { version = "2", default-features = false }
+mail-parser = "1"
+oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
+pango = { version = "0.22", features = ["v1_56"] }
+rusqlite = "0.44"
+rustls-platform-verifier = "0.7"
+tokio = { version = "1", features = ["rt", "net", "time", "macros", "io-util", "sync"] }
+webkit6 = { version = "0.6", features = ["v2_50"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+glib-unix = "0.22.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
+
+[build-dependencies]
+glib-build-tools = "0.22"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Pentru verificări rapide, apropiat de release: cargo build --profile quick
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16

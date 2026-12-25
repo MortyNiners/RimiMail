@@ -1,0 +1,425 @@
+/* RimiMail: culorile și mărimile, tema luminoasă. */
+:root {
+  --bg: #ffffff; --sidebar: #f1f0f2; --chrome: #f7f7f8; --float: #ffffff; --field: #ffffff;
+  --hover: #ececef; --hover-row: #f5f5f7; --fill: #e9e9ec; --selected: #dcdbde; --sidebar-hover: #e6e5e9;
+  --accent: #0065e2;
+  --on-accent: #ffffff; --on-accent-2: #e8f1ff; --accent-ink: #0059c9; --accent-soft: #dfecfd;
+  --ink: #1b1b1e; --ink-2: #48484e; --ink-3: #5f5f66; --line: #e2e2e6; --line-strong: #85858d;
+  --focus: #0059c9; --ink-fill: #3c3c41; --on-ink-fill: #ffffff;
+  --star: #9c6b00; --warning: #a35200; --danger: #c4271b; --success: #1b7a38;
+  --success-soft: #e0f3e5; --warning-soft: #fbeedd; --danger-soft: #fde7e4;
+  --acct-0: #a86a00; --acct-1: #6b7a0c; --acct-2: #1f8a4c; --acct-3: #0b8585;
+  --acct-4: #8653d0; --acct-5: #b93c9e; --acct-6: #8d6248; --acct-7: #66748a;
+
+  /* Sticlă. Materialul e unul singur, în glass.rs, pentru panouri, meniuri și butoane; aici nu i se dă
+     fundal sau margine, ci doar ce stă pe el: umbra de sub mouse și alegerea. */
+  --lg-hover: rgba(0,0,0,0.06); --lg-chosen: rgba(0,0,0,0.08);
+  --lg-chip: rgba(0,0,0,0.05);
+  --lg-bar: rgba(255,255,255,0.965); --lg-bar-line: rgba(0,0,0,0.08);
+  --lg-track: rgba(60,60,67,0.42);
+
+  /* Componentele libadwaita iau aceleași culori. */
+  --window-radius: 26px;
+  --window-bg-color: var(--bg); --window-fg-color: var(--ink);
+  --view-bg-color: var(--bg); --view-fg-color: var(--ink);
+  --dialog-bg-color: var(--bg); --dialog-fg-color: var(--ink);
+  --popover-bg-color: var(--float); --popover-fg-color: var(--ink);
+  --sidebar-bg-color: var(--sidebar); --sidebar-fg-color: var(--ink);
+  --accent-bg-color: var(--accent); --accent-fg-color: var(--on-accent); --accent-color: var(--accent-ink);
+}
+
+window, popover { font-family: "Inter Variable", "Inter", sans-serif; font-size: 13px; font-weight: 450; }
+
+/* --- Tipografie --- */
+.t-subject { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -0.2px; }
+.t-title { font-size: 15px; line-height: 20px; font-weight: 650; }
+.t-sender { font-size: 13px; line-height: 18px; font-weight: 600; }
+.t-ui { font-size: 13px; line-height: 18px; font-weight: 450; }
+.t-snippet { font-size: 12px; line-height: 17px; font-weight: 400; }
+.t-meta { font-size: 11px; line-height: 14px; font-weight: 450; }
+.t-section { font-size: 11px; line-height: 14px; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 22px; font-weight: 400; }
+.tnum { font-feature-settings: "tnum"; }
+.ink-2 { color: var(--ink-2); }
+.ink-3 { color: var(--ink-3); }
+.tone-warning { color: var(--warning); }
+.tone-danger { color: var(--danger); }
+.tone-accent { color: var(--accent-ink); }
+
+/* --- Suprafețe --- */
+.scrim { background: rgba(0,0,0,0.16); }
+.side-glass { color: var(--ink); }
+.side-glass .ink-3, .side-glass .count, .side-glass button.section-title { color: var(--ink-2); }
+
+/* Mesajele trec pe sub bara listei, care se îngroașă doar atunci. */
+.scroll-bar-top { background: var(--bg); border-bottom: 1px solid transparent; transition: background-color 160ms, border-color 160ms; }
+.scroll-bar-top.scrolled { background: var(--lg-bar); border-bottom-color: var(--lg-bar-line); }
+.soft-edge { background: linear-gradient(to bottom, alpha(var(--bg), 0.80), alpha(var(--bg), 0.36) 45%, alpha(var(--bg), 0)); }
+
+/* Pe sticlă nu se pune altă sticlă: sub mouse alunecă o bulă, desenată în bubble.rs. */
+.glass-bar { padding: 4px; }
+.glass-bar button.icon, .glass-bar button.icon:hover, .glass-bar button.wc { min-width: 32px; min-height: 28px; border-radius: 999px; background: none; box-shadow: none; color: var(--ink); }
+.glass-bar button.wc { min-width: 28px; }
+.glass-bar button.icon.on { background: var(--accent); color: var(--on-accent); }
+glass:disabled .glass-bar button { opacity: 1; }
+glass:disabled .glass-bar image { opacity: 0.4; }
+
+.list-pane { background: var(--bg); color: var(--ink); border-right: 1px solid var(--line); }
+.narrow .list-pane { border-right-color: transparent; }
+.reader-pane { background: var(--bg); color: var(--ink); }
+.top-bar { min-height: 52px; }
+
+/* --- Butoane --- */
+/* O formă rotundă cu box-shadow are raza cu 1px sub jumătatea înălțimii, niciodată 999px: la jumătate fix, placa
+   video desenează de două ori rândul de pixeli din mijloc și rămâne un punct pe margine (GTK 4.22, la orice scară). */
+button.rm { all: unset; transition: background-color 120ms, color 120ms; }
+button.rm:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button.rm:disabled { opacity: 0.42; }
+
+button.icon { min-width: 32px; min-height: 28px; border-radius: 6px; color: var(--ink-2); }
+button.icon:hover { background: var(--hover); color: var(--ink); }
+button.btn { min-height: 28px; padding: 0 12px; border-radius: 13px; color: var(--ink); }
+button.btn.primary { color: var(--on-accent); }
+button.btn.tint { background: alpha(var(--accent-soft), 0.86); color: var(--accent-ink); }
+button.btn.tint:hover { background: var(--accent-soft); }
+button.btn.ghost { background: none; box-shadow: none; color: var(--ink-2); }
+button.btn.ghost:hover { background: var(--hover); color: var(--ink); }
+button.btn.tall { min-height: 36px; border-radius: 17px; }
+button.text-link { color: var(--accent-ink); border-radius: 4px; }
+button.text-link:hover { text-decoration: underline; }
+
+/* --- Bara laterală --- */
+.side-section { margin-bottom: 16px; }
+button.section-title { color: var(--ink-3); border-radius: 4px; padding: 5px 4px 5px 8px; }
+button.section-title image { transition: transform 120ms; }
+button.section-title.open image { transform: rotate(90deg); }
+button.side-item { min-height: 32px; padding: 0 10px 0 14px; border-radius: 10px; color: var(--ink); }
+button.side-item:hover { background: var(--lg-hover); }
+button.side-item:checked { background: var(--lg-chosen); }
+/* Fundalul filei alese alunecă de la una la alta: îl desenează bubble.rs. */
+.glider button.side-item:checked:not(:drop(active)) { background: none; }
+button.side-item:checked .t-ui { font-weight: 600; }
+button.side-item:focus-visible { outline-offset: -2px; }
+button.side-item image { color: var(--accent-ink); }
+button.side-item.unread .t-ui { font-weight: 600; }
+button.side-more image { color: var(--ink-2); transition: transform 120ms; }
+button.side-more.open image { transform: rotate(90deg); }
+.section-name { padding: 5px 4px 5px 8px; }
+.count { color: var(--ink-3); }
+
+.dot { min-width: 8px; min-height: 8px; border-radius: 999px; }
+.acct-0 { --dot: var(--acct-0); background: var(--dot); } .acct-1 { --dot: var(--acct-1); background: var(--dot); }
+.acct-2 { --dot: var(--acct-2); background: var(--dot); } .acct-3 { --dot: var(--acct-3); background: var(--dot); }
+.acct-4 { --dot: var(--acct-4); background: var(--dot); } .acct-5 { --dot: var(--acct-5); background: var(--dot); }
+.acct-6 { --dot: var(--acct-6); background: var(--dot); } .acct-7 { --dot: var(--acct-7); background: var(--dot); }
+
+/* --- Filtre --- */
+button.chip { min-height: 28px; padding: 0 10px; border-radius: 13px; color: var(--ink-2); }
+button.chip:hover, button.chip.open { background: var(--lg-hover); }
+button.chip.open { color: var(--ink); }
+button.chip:checked, button.chip.on { background: var(--ink-fill); color: var(--on-ink-fill); }
+
+popover.menu-pop > contents { padding: 5px; border-radius: 16px; background: none; color: var(--ink);
+  box-shadow: 0 12px 36px rgba(0,0,0,0.20); }
+.menu-pop .ink-3 { color: var(--ink-2); }
+button.menu-item { min-height: 32px; padding: 0 9px; border-radius: 11px; }
+button.menu-item:hover, button.menu-item:focus-visible, button.menu-item.on { background: var(--accent); color: var(--on-accent); }
+button.menu-item:focus-visible { outline-color: var(--on-accent); outline-offset: -2px; }
+button.menu-item:hover .ink-3, button.menu-item:focus-visible .ink-3, button.menu-item.on .ink-3 { color: var(--on-accent-2); }
+button.menu-item:hover .dot { --row-ring: var(--on-accent); }
+separator.menu-line { min-height: 1px; margin: 4px 8px; background: var(--line); }
+
+/* --- Câmpuri --- */
+entry.field { all: unset; min-height: 36px; padding: 0 12px; border-radius: 8px; background: var(--field);
+  color: var(--ink); caret-color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+entry.field:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+entry.field.bad { box-shadow: inset 0 0 0 2px var(--danger); }
+entry.field > text > placeholder { color: var(--ink-3); opacity: 1; }
+entry.field > text > selection { background: var(--accent-soft); color: var(--ink); }
+entry.field.search { border-radius: 17px; }
+entry.field.search image { color: var(--ink-3); margin-right: 8px; }
+
+/* --- Lista de mesaje --- */
+listview.messages { background: none; padding: 4px 8px 12px; }
+/* Marginile stau pe titlu, nu pe antet: grupurile fără titlu lasă doar un mic spațiu. */
+listview.messages > header { padding: 4px 0 0; background: none; color: var(--ink-3); }
+.group-title { padding: 8px 12px 4px; }
+/* Fundalul nu acoperă marginea transparentă: două rânduri vecine rămân la 2 px, dar tot rândul răspunde la mouse. */
+listview.messages > row { padding: 0; margin: 0; border: solid transparent; border-width: 1px 0; border-radius: 13px;
+  background: none; background-clip: padding-box; color: var(--ink); outline: none; transition: background-color 120ms; }
+listview.messages > row:hover { background-color: var(--hover-row); }
+listview.messages > row:selected { --row-bg: var(--selected); background-color: var(--selected); color: var(--ink); }
+/* Ce ține de focus se schimbă prin variabile puse pe rând: un selector până la conținutul lui ar pune GTK
+   să refacă stilul celor 7.000 de widgeturi din listă (60 ms) de fiecare dată când focusul intră sau iese. */
+listview.messages:focus-within > row:selected { --row-bg: var(--accent); background-color: var(--accent); color: var(--on-accent);
+  --row-soft: var(--on-accent-2); --row-star: var(--on-accent); --row-new: var(--on-accent); --row-ring: var(--on-accent);
+  --row-tag: rgba(0,0,0,0.18); --row-tag-ink: var(--on-accent); --row-tick: var(--accent); --row-tick-rim: var(--on-accent); }
+listview.messages > row:focus-visible:not(:selected) { outline: 2px solid var(--focus); outline-offset: -2px; }
+listview.messages > row:selected:focus-visible { outline: 2px solid var(--on-accent); outline-offset: -4px; }
+
+.msg { min-height: 70px; }
+.msg-main { border-bottom: 1px solid var(--line); padding: 7px 0; }
+row:hover .msg-main, row:selected .msg-main { border-bottom-color: transparent; }
+.msg .soft { color: var(--row-soft, var(--ink-3)); }
+/* Inelele mici nu sunt umbre, ci fundalul de sub punct: așa rămân rotunde de tot. */
+.msg .dot, button.menu-item .dot { padding: 1.5px; margin: -1.5px; background: image(var(--dot)) content-box, var(--row-ring, transparent) border-box; }
+.msg .new-dot { min-width: 8px; min-height: 8px; margin: 5px 0 3px; border-radius: 999px; background: var(--row-new, var(--accent-ink));
+  transition: transform 160ms ease-in, opacity 160ms ease-in; }
+.msg .new-dot.gone { transform: scale(0.1); opacity: 0; }
+.msg .folder-tag { padding: 0 6px; border-radius: 999px; background: var(--row-tag, var(--lg-chip)); color: var(--row-tag-ink, var(--ink-2)); }
+.msg .star { color: var(--row-star, var(--star)); }
+.msg.unread .subject { font-weight: 600; }
+
+/* Rândul unui grup din lista inteligentă; textul lui începe sub același fir cu al mesajelor. */
+.msg-group { min-height: 56px; }
+.msg-group.compact { min-height: 46px; }
+.msg-group.more, .msg-group.more.compact { min-height: 38px; color: var(--accent-ink); }
+.msg-group .disc { min-width: 18px; min-height: 18px; margin: 0 7px 0 3px; border-radius: 999px; background: var(--lg-chip); color: var(--ink-2); }
+.msg-group .disc.bare { background: none; color: inherit; }
+.msg-group .msg-main { padding: 0; }
+.msg-group .row-pill { padding: 3px 8px 3px 32px; }
+/* Carduri: fondul lor îl desenează motion.rs, cu 5 px în jurul rândurilor. */
+listview.messages.cards { padding: 0 14px 20px; }
+listview.messages.cards > row.card-top { margin-top: 19px; }
+.msg.tail .msg-main { border-bottom-color: transparent; }
+.msg-group.card-head, .msg-group.card-head.compact { min-height: 46px; }
+.msg-group.card-head .t-sender { font-size: 14px; }
+.msg-group.card-head .disc { background: none; }
+.msg-group .disc.people { color: var(--accent-ink); } .msg-group .disc.notes { color: var(--success); } .msg-group .disc.news { color: var(--warning); }
+.msg-group.all .msg-main { border-bottom-color: transparent; }
+button.card-check { min-width: 26px; min-height: 26px; border-radius: 12px; background: var(--lg-chip); color: var(--ink-2); }
+button.card-check:hover { background: var(--accent); color: var(--on-accent); }
+.group-new { padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+image.turning { transition: transform 160ms; }
+image.turning.open { transform: rotate(90deg); }
+
+/* „Inbox” și felul listei: titlul e buton, iar panoul lui e desenat în list_choice.rs. */
+button.head-name { margin: 0 -8px; padding: 0 8px; border-radius: 10px; color: var(--ink); }
+button.head-name:hover { background: var(--lg-hover); }
+.looks { padding: 14px; }
+.looks .ink-3 { color: var(--ink); }
+/* În cea mai îngustă fereastră. */
+.tight .looks { padding: 8px; } .tight button.look { padding: 8px 4px 6px; }
+button.look { padding: 8px 8px 6px; border-radius: 22px; color: var(--ink); }
+button.look:hover { background: var(--lg-hover); }
+/* Câteva variante într-o capsulă: bula de sub cea aleasă se desenează în bubble.rs. */
+.two-way { padding: 2px; border-radius: 13px; background: var(--lg-chip); }
+.two-way button { min-height: 24px; padding: 0 8px; border-radius: 999px; color: var(--ink-3); }
+.two-way button:hover, .two-way button:checked { color: var(--ink); }
+.two-way:disabled { opacity: 0.5; }
+.two-way button:disabled { opacity: 1; }
+
+/* --- Benzi, stări goale, progres --- */
+.band { color: var(--ink); padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--chrome); min-height: 28px; }
+.band.warning { background: var(--warning-soft); color: var(--ink); } .band.warning image { color: var(--warning); }
+.band.danger { background: var(--danger-soft); } .band.danger > image { color: var(--danger); }
+.empty { padding: 32px 24px; color: var(--ink-3); }
+.empty .t-title { color: var(--ink); }
+/* Un mesaj care se încarcă repede nu mai face să clipească pagina de așteptare. */
+@keyframes late-in { from { opacity: 0; } 45% { opacity: 0; } to { opacity: 1; } }
+.late { animation: late-in 400ms linear; }
+.bone { background: var(--fill); border-radius: 4px; min-height: 10px; }
+progressbar.thin > trough { min-height: 6px; border-radius: 999px; background: var(--fill); }
+progressbar.thin > trough > progress { min-height: 6px; border-radius: 999px; background: var(--accent); }
+
+/* --- Mesajul deschis --- */
+.reader-head { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.avatar { min-width: 40px; min-height: 40px; border-radius: 999px; color: #ffffff; font-size: 14px; font-weight: 600; }
+.avatar-0 { background: #2b6cc4; } .avatar-1 { background: #8449c2; }
+.avatar-2 { background: #a85a08; } .avatar-3 { background: #23784a; }
+button.clip { min-width: 20px; min-height: 18px; border-radius: 6px; color: var(--ink-3); }
+button.clip:hover { background: var(--hover); color: var(--ink); }
+.attachments { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+button.thumb-save { min-width: 26px; min-height: 26px; border-radius: 12px; color: var(--ink-2); }
+button.thumb-save:hover { color: var(--ink); }
+button.thumb:disabled { opacity: 1; }
+.panel { background: var(--chrome); border-radius: 12px; box-shadow: none; color: var(--ink); }
+.details { padding: 12px; }
+textview.prose { font-size: 14px; font-weight: 400; background: none; color: var(--ink); }
+textview.prose text { background: none; }
+textview.prose text selection { background: var(--accent-soft); color: var(--ink); }
+textview.quote text { color: var(--ink-3); }
+
+/* --- Cont nou --- */
+.setup-bar { min-height: 52px; background: var(--chrome); padding: 0 12px 0 16px; }
+button.provider { min-height: 52px; padding: 0 16px; border-radius: 12px; background: var(--chrome); color: var(--ink); }
+button.provider:hover { background: var(--hover); }
+button.provider:disabled { opacity: 1; color: var(--ink-3); }
+.glyph { min-width: 28px; min-height: 28px; border-radius: 8px; background: var(--fill); color: var(--ink-2); }
+.badge { padding: 1px 6px; border-radius: 4px; background: var(--fill); color: var(--ink-2); }
+.step { min-width: 18px; min-height: 18px; border-radius: 999px; background: var(--fill); color: var(--ink-2); font-size: 11px; font-weight: 600; }
+.medal { min-width: 56px; min-height: 56px; border-radius: 999px; }
+.medal.danger { background: var(--danger-soft); color: var(--danger); }
+.medal.success { background: var(--success-soft); color: var(--success); }
+button.swatch { min-width: 44px; min-height: 44px; border-radius: 21px; color: var(--bg); }
+button.swatch:checked { box-shadow: inset 0 0 0 2px var(--ink); }
+button.swatch .fill { min-width: 32px; min-height: 32px; border-radius: 999px; }
+button.swatch image { opacity: 0; }
+button.swatch:checked image { opacity: 1; }
+
+/* --- Acțiuni pe rând și selecție multiplă --- */
+.msg.compact { min-height: 46px; }
+.msg.compact .msg-main { padding: 4px 0; }
+/* Subiectul se pierde în fundalul rândului, altfel ar ieși pe jumătate de sub butoane. */
+.row-pill { padding: 3px 8px 9px 32px; border-radius: 0 13px 13px 0; background: linear-gradient(to right, alpha(var(--row-bg, var(--hover-row)), 0), var(--row-bg, var(--hover-row)) 28px); }
+.row-acts { padding: 0 2px; }
+.row-acts button.icon, .row-acts button.icon:hover { min-width: 32px; min-height: 32px; border-radius: 999px; background: none; }
+.tick { min-width: 13px; min-height: 13px; padding: 1.5px; border-radius: 999px; color: var(--on-accent);
+  background: image(var(--field)) content-box, var(--line-strong) border-box; transition: background-color 120ms, opacity 120ms; }
+.tick image { opacity: 0; }
+.tick.on image { opacity: 1; }
+.msg.ticked { background: var(--accent-soft); border-radius: 12px; }
+
+/* --- Scriere --- */
+.compose { background: var(--bg); color: var(--ink); }
+.compose-bar { background: var(--chrome); }
+.compose-row { min-height: 27px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.compose-row:focus-within { border-bottom-color: var(--focus); box-shadow: 0 1px 0 var(--focus); }
+entry.plain { all: unset; min-height: 26px; color: var(--ink); caret-color: var(--ink); }
+entry.plain > text > placeholder { color: var(--ink-3); opacity: 1; }
+entry.plain > text > selection { background: var(--accent-soft); color: var(--ink); }
+button.from { min-height: 26px; border-radius: 4px; color: var(--ink); }
+.chips > scrollbar slider { min-height: 8px; } /* altfel bara ar cere două rânduri */
+.rcpt { min-height: 24px; padding: 0 2px 0 8px; border-radius: 11px; background: var(--fill); color: var(--ink); }
+.rcpt.more { padding-right: 8px; color: var(--ink-3); }
+.rcpt.bad { background: var(--danger-soft); color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+button.x20 { min-width: 20px; min-height: 20px; border-radius: 999px; color: var(--ink-3); }
+button.x20:hover { background: var(--hover); color: var(--ink); }
+.compose-body:focus-within { box-shadow: inset 0 2px 0 var(--focus); }
+.drop-zone { border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent-ink); }
+button.thumb { min-width: 96px; min-height: 96px; border-radius: 12px; background: var(--fill); color: var(--ink-3); }
+button.thumb:hover { background: var(--selected); }
+.thumb-type { padding: 1px 4px; border-radius: 4px; background: #1f1f1f; color: #ffffff; }
+button.thumb-x { min-width: 20px; min-height: 20px; border-radius: 999px; background: var(--ink-fill); color: var(--on-ink-fill); }
+.band.warning button image { color: inherit; }
+
+/* --- Setări --- */
+.settings-nav { background: var(--sidebar); padding: 12px 8px; }
+.pref { min-height: 36px; padding: 8px 12px 8px 16px; }
+.pref.next { border-top: 1px solid var(--line); }
+.dot.big { min-width: 12px; min-height: 12px; }
+/* Ca la Apple: șină de sticlă colorată și un buton lat, lucios. Razele sunt cu 1 px sub jumătate, ca la „Butoane”. */
+switch.rm { all: unset; min-width: 44px; min-height: 26px; border-radius: 12px; background: var(--lg-track); transition: background-color 160ms; }
+switch.rm:checked { background: var(--accent); }
+/* Butonul alb îl desenează bubble.rs, ca să devină sticlă cât se mută. */
+switch.rm > slider { all: unset; min-width: 25px; min-height: 20px; margin: 3px; }
+switch.rm > image { color: transparent; }
+.knob:disabled { opacity: 0.42; }
+switch.rm:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+toast { background: var(--ink-fill); color: var(--on-ink-fill); margin: 12px 12px 20px; padding: 0 6px 0 16px; min-height: 40px;
+  border-radius: 19px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 0.5px rgba(0,0,0,0.14), 0 8px 24px rgba(0,0,0,0.22); }
+toast > widget { margin: 0; }
+toast label { font-size: 13px; font-weight: 450; }
+toast button.text-button { min-height: 28px; padding: 0 12px; border-radius: 999px; background: none; color: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; }
+
+scrollbar { background: none; border: none; }
+webmail > scrollbar slider { background-color: #7c7c84; } /* mesajul de sub ea e alb și în tema întunecată */
+
+image.flip { transform: rotate(180deg); }
+
+/* --- Tema întunecată: aceleași nume, alte valori --- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Fundalul e negru curat; adâncimea vine din trepte mici și din margini luminoase. */
+    --bg: #000000; --sidebar: #0b0c0f; --chrome: #111114; --float: #1c1c1f; --field: #161618;
+    --hover: #1f1f23; --hover-row: #111113; --fill: #1f1f23; --selected: #26262a; --sidebar-hover: #17181c;
+    --accent: #0a69e0;
+    --on-accent: #ffffff; --on-accent-2: #eaf2ff; --accent-ink: #74b4ff; --accent-soft: #16294a;
+    --ink: #f3f3f5; --ink-2: #c9c9ce; --ink-3: #aeaeb5; --line: #242428; --line-strong: #7c7c84;
+    --focus: #74b4ff; --ink-fill: #e9e9ec; --on-ink-fill: #1b1b1e;
+    --star: #ffc933; --warning: #ffae42; --danger: #ff8a80; --success: #5fd585;
+    --success-soft: #11291a; --warning-soft: #2b1f0e; --danger-soft: #331614;
+    --acct-0: #f0b23e; --acct-1: #b5c94a; --acct-2: #4fcb80; --acct-3: #3cc4c4;
+    --acct-4: #b794ff; --acct-5: #f07fd0; --acct-6: #d0a184; --acct-7: #a3b1c6;
+    --lg-hover: rgba(255,255,255,0.09); --lg-chosen: rgba(255,255,255,0.12);
+    --lg-chip: rgba(255,255,255,0.08);
+    --lg-bar: rgba(0,0,0,0.965); --lg-bar-line: rgba(255,255,255,0.10);
+    --lg-track: rgba(235,235,245,0.36);
+  }
+}
+
+/* Pe negru umbrele nu se văd: ferestrele, dialogurile și cardurile se desprind printr-o margine
+   luminoasă și printr-o suprafață a lor. */
+@media (prefers-color-scheme: dark) {
+  :root { --dialog-bg-color: #161618; }
+  floating-sheet > sheet, bottom-sheet > sheet { background-color: var(--dialog-bg-color); }
+  /* Umbra din Yaru e gri: ar deschide negrul din spatele dialogului. */
+  floating-sheet > dimming, bottom-sheet > dimming { background-color: rgba(0,0,0,0.6); }
+  floating-sheet > sheet { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.13); }
+  bottom-sheet > sheet { box-shadow: inset 0 1px 0 rgba(255,255,255,0.13); }
+  floating-sheet entry.field, bottom-sheet entry.field { background: #0b0b0d; }
+  .panel, .band, .strip { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+  .settings-nav { box-shadow: inset -1px 0 0 var(--line); }
+  listview.messages.cards { --hover-row: #1c1c20; }
+  .compose-bar, .setup-bar { box-shadow: inset 0 -1px 0 var(--line); }
+}
+
+/* Cine cere contrast mai mare primește suprafețe opace și contururi clare. */
+@media (prefers-contrast: more) {
+  switch.rm { background: var(--line-strong); }
+  .scroll-bar-top.scrolled, .soft-edge { background: var(--bg); }
+}
+/* === Liste: început === */
+/* Pe tot ecranul sau lipită de margini, fereastra nu are colțuri rotunde și nici contur.
+   Selectorul bate :root de mai sus, care altfel ar păstra raza și aici. */
+window.maximized, window.fullscreen, window.tiled, window.tiled-top, window.tiled-left, window.tiled-right, window.tiled-bottom {
+  --window-radius: 0px; border-radius: 0; outline: none; }
+window.csd.maximized, window.csd.fullscreen { box-shadow: none; }
+/* Umbra invizibilă ține zona de unde se poate redimensiona fereastra. */
+window.csd.tiled, window.csd.tiled-top, window.csd.tiled-left, window.csd.tiled-right, window.csd.tiled-bottom { box-shadow: 0 0 0 20px transparent; }
+
+/* Marginea dintre listă și mesaj */
+.split { outline: none; }
+.split-line { min-width: 3px; margin-left: 1px; background: var(--line-strong); opacity: 0; transition: opacity 120ms, background-color 120ms; }
+.split:hover .split-line { opacity: 0.55; }
+.split.dragging .split-line, .split:focus-visible .split-line { opacity: 1; background: var(--accent-ink); }
+
+/* Bifele */
+.tick.on, .tick.some { background: var(--accent); }
+.tick.some image { opacity: 1; }
+.msg .tick { opacity: 0; background: image(var(--row-tick, var(--field))) content-box, var(--row-tick-rim, var(--line-strong)) border-box; }
+.msg .tick.on { background: image(var(--accent)) content-box, var(--row-tick-rim, var(--accent)) border-box; }
+row:hover .msg .tick, .msg.picking .tick { opacity: 1; }
+.msg .lead { transition: opacity 120ms; }
+row:hover .msg .lead, .msg.picking .lead { opacity: 0; }
+.msg .tick:hover:not(.on) { background-color: var(--row-tick-rim, var(--accent-ink)); }
+button.pick-every { min-height: 28px; padding: 0 8px 0 10px; border-radius: 999px; color: var(--ink-2); }
+button.pick-every:hover { background: var(--hover); color: var(--ink); }
+
+/* Rezumatul celor bifate */
+.faces { margin-bottom: 8px; }
+.faces .avatar { margin-right: -5px; border-radius: 19px; box-shadow: 0 0 0 3px var(--bg); }
+.faces .avatar:last-child { margin-right: 0; }
+button.big-act { min-width: 108px; min-height: 68px; padding: 4px 6px; border-radius: 16px; color: var(--ink); }
+
+/* Dosarul care primește mesajele trase */
+button.side-item:drop(active) { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+button.side-item:drop(active) image, button.side-item:drop(active) .count { color: var(--on-accent); }
+.drag-card { padding: 0 14px; min-height: 36px; color: var(--ink); }
+
+/* Lista scurtăturilor */
+.keycap { min-width: 12px; padding: 2px 6px; border-radius: 6px; background: var(--fill); color: var(--ink-2); }
+/* === Liste: sfârșit === */
+
+/* --- Funcții: conversația, sursa, semnătura --- */
+.strip { margin-bottom: 4px; padding: 6px; border-radius: 14px; background: var(--chrome); }
+.strip-head { padding: 4px 8px 2px; }
+button.strip-row { min-height: 30px; padding: 0 8px; border-radius: 9px; color: var(--ink); }
+button.strip-row:hover { background: var(--hover); }
+button.strip-row.on { background: var(--selected); }
+button.strip-row:focus-visible { outline-offset: -2px; }
+.msg .back-tag { background: var(--row-tag, var(--accent-soft)); color: var(--row-tag-ink, var(--accent-ink)); }
+.field-area { border-radius: 8px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.field-area:focus-within { box-shadow: inset 0 0 0 2px var(--focus); }
+.field-area textview, .field-area textview text { background: none; color: var(--ink); }
+.field-area textview text selection { background: var(--accent-soft); color: var(--ink); }
+textview.source { font-family: monospace; font-size: 12px; background: none; color: var(--ink); }
+textview.source text { background: none; }
+textview.source text selection { background: var(--accent-soft); color: var(--ink); }
+button.day, .day { min-width: 32px; min-height: 30px; border-radius: 14px; }
+button.day { color: var(--ink); }
+button.day.today { box-shadow: inset 0 0 0 1px var(--line-strong); }
+button.day:hover { background: var(--hover); }
+button.day:checked { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+button.day:disabled { opacity: 0.35; }

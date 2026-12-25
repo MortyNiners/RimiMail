@@ -1,0 +1,13 @@
+<html><body><pre style="white-space:pre-wrap">On Tue, 8 Dec 2026 at 10:14, Tomas wrote:
+&gt; The patch looks fine to me, but the second hunk
+&gt; changes the default.
+
+Agreed. Here is the revised diff:
+
+--- a/src/queue.c
++++ b/src/queue.c
+@@ -41,7 +41,7 @@ static int queue_push(struct queue *q, void *item)
+-	if (q-&gt;len == q-&gt;cap)
++	if (q-&gt;len &gt;= q-&gt;cap)
+ 		return grow(q);
+</pre><p>Reviewed online at https://liste.example/arhiva/2026/12/0a9f8e7d6c5b4a39281706f5e4d3c2b1a0f9e8d7c6b5a49382716f5e4d3c2b1a0f9e8d7c6b5a4938271605f4e3d2c1b0a</p></body></html>

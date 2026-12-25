@@ -1,0 +1,485 @@
+//! Fereastra de setări: Conturi, Aspect, Comportament.
+
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use super::bubble::{Glider, Knob};
+use super::segments::Segments;
+use super::{account_window, keys, list_choice, widgets};
+use crate::engine::State;
+use crate::imap::MailError;
+use crate::model::Account;
+use crate::settings::{MarkRead, Reveal, Settings, Theme};
+use crate::system;
+
+/// Ce îi trebuie ferestrei de setări de la aplicație.
+pub trait Host {
+    /// Modul demo nu are voie să schimbe nimic din sistem.
+    fn demo(&self) -> bool;
+    fn accounts(&self) -> Vec<Account>;
+    fn state(&self, account: i64) -> Option<State>;
+    fn settings(&self) -> Settings;
+    fn change(&self, settings: Settings);
+    fn add_account(&self);
+    fn change_password(&self, account: i64);
+    fn set_color(&self, account: i64, color: u8);
+    fn rename(&self, account: i64, name: &str, full_name: &str);
+    fn set_signature(&self, account: i64, signature: &str);
+    fn remove(&self, account: i64, parent: &gtk::Widget);
+    /// Iconița din bara de sus are cine s-o arate?
+    fn tray_seen(&self) -> bool;
+    /// „oprite până la 14:00”, cât notificările sunt oprite din bara de sus.
+    fn quiet(&self) -> Option<String>;
+    fn end_quiet(&self);
+    fn probe_notification(&self);
+    fn quit(&self);
+}
+
+pub struct Preferences {
+    pub window: adw::Window,
+    host: Rc<dyn Host>,
+    stack: gtk::Stack,
+    pages: [gtk::Box; 3],
+    /// Contul deschis pentru editare.
+    editing: std::cell::Cell<Option<i64>>,
+    /// Erau oprite notificările în Setările sistemului?
+    blocked: std::cell::Cell<bool>,
+}
+
+fn section(title: &str) -> (gtk::Box, gtk::Box) {
+    let card = widgets::column(0);
+    card.add_css_class("panel");
+    let section = widgets::column(8);
+    section.append(&widgets::label(title, &["t-section", "ink-3"]));
+    section.append(&card);
+    (section, card)
+}
+
+/// Un rând de setare: titlu, explicație, control.
+fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) {
+    let words = widgets::column(0);
+    words.set_hexpand(true);
+    words.set_valign(gtk::Align::Center);
+    words.append(title);
+    if !note.is_empty() {
+        words.append(&widgets::paragraph(note, &["t-snippet", "ink-3"]));
+    }
+    control.set_valign(gtk::Align::Center);
+    let row = widgets::row(12);
+    row.add_css_class("pref");
+    if card.first_child().is_some() {
+        row.add_css_class("next");
+    }
+    row.append(&words);
+    row.append(control);
+    card.append(&row);
+}
+
+/// `name`: ce aude cine folosește un cititor de ecran.
+fn switch(name: &str, on: bool, changed: impl Fn(bool) + 'static) -> Knob {
+    let switch = gtk::Switch::builder().active(on).css_classes(["rm"]).build();
+    switch.update_property(&[gtk::accessible::Property::Label(name)]);
+    switch.connect_active_notify(move |s| changed(s.is_active()));
+    Knob::new(&switch)
+}
+
+/// Variante din care se alege una. `name`: pentru cititorul de ecran.
+fn choice<T: Copy + PartialEq + 'static>(name: &str, options: &[(&str, T)], now: T, changed: impl Fn(T) + 'static) -> Segments {
+    let titles: Vec<&str> = options.iter().map(|(title, _)| *title).collect();
+    let values: Vec<T> = options.iter().map(|(_, value)| *value).collect();
+    let line = Segments::new(name, &titles);
+    line.set(values.iter().position(|value| *value == now).unwrap_or(0));
+    line.connect_changed(move |at| changed(values[at]));
+    line
+}
+
+impl Preferences {
+    pub fn new(parent: &impl IsA<gtk::Window>, host: Rc<dyn Host>) -> Rc<Self> {
+        let bar = widgets::row(8);
+        bar.append(&widgets::label("Setări", &["t-title"]));
+        bar.append(&widgets::spacer());
+        bar.append(&widgets::close_button());
+        let bar = widgets::toolbar(&bar, 16, 12);
+        bar.add_css_class("compose-bar");
+
+        let stack = gtk::Stack::builder().hexpand(true).vexpand(true).build();
+        let nav = widgets::column(widgets::ITEM_GAP);
+        nav.set_width_request(144);
+        let glider = Glider::new(&nav);
+        // Fundalul coloanei e sub bulă, deci nu poate fi al celor dinăuntru.
+        glider.add_css_class("settings-nav");
+        let mut group: Option<gtk::ToggleButton> = None;
+        let pages = [("accounts", "user", "Conturi"), ("look", "image", "Aspect"), ("behaviour", "settings", "Comportament")]
+            .map(|(name, icon, title)| {
+                let page = widgets::column(20);
+                for set in [gtk::Widget::set_margin_top, gtk::Widget::set_margin_bottom,
+                            gtk::Widget::set_margin_start, gtk::Widget::set_margin_end] {
+                    set(page.upcast_ref(), 24);
+                }
+                let scroller = gtk::ScrolledWindow::builder()
+                    .hscrollbar_policy(gtk::PolicyType::Never)
+                    .child(&page)
+                    .build();
+                stack.add_named(&scroller, Some(name));
+                let line = widgets::row(8);
+                line.append(&widgets::icon(icon, 16));
+                line.append(&widgets::label(title, &["t-ui"]));
+                let button = gtk::ToggleButton::builder().child(&line).css_classes(["rm", "side-item"]).build();
+                button.set_group(group.as_ref());
+                button.set_active(group.is_none());
+                button.connect_toggled(glib::clone!(#[weak] stack, #[weak] glider, move |b| {
+                    if b.is_active() {
+                        glider.choose(b);
+                        stack.set_visible_child_name(name);
+                    }
+                }));
+                nav.append(&button);
+                if group.is_none() {
+                    glider.choose(&button);
+                }
+                group.get_or_insert(button);
+                page
+            });
+        let body = widgets::row(0);
+        body.append(&glider);
+        body.append(&stack);
+        let content = widgets::column(0);
+        content.append(&bar);
+        content.append(&body);
+        let window = adw::Window::builder()
+            .transient_for(parent)
+            .modal(true)
+            // Mai îngustă, numele setărilor s-ar tăia lângă variantele lor.
+            .width_request(620)
+            .default_width(760)
+            .default_height(600)
+            .title("Setări")
+            .content(&content)
+            .build();
+        let this = Rc::new(Self { window, host, stack, pages, editing: Default::default(), blocked: std::cell::Cell::new(system::notifications_blocked()) });
+        this.show_accounts();
+        this.show_look();
+        this.show_behaviour();
+        // Întoarsă din Setările sistemului, pagina arată ce s-a schimbat acolo.
+        this.window.connect_is_active_notify(glib::clone!(#[weak] this, move |window| {
+            if window.is_active() && this.blocked.replace(system::notifications_blocked()) != this.blocked.get() {
+                this.show_behaviour();
+            }
+        }));
+        let key = gtk::EventControllerKey::new();
+        key.connect_key_pressed(glib::clone!(
+            #[weak(rename_to = this)]
+            this,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key != gtk::gdk::Key::Escape {
+                    return glib::Propagation::Proceed;
+                }
+                this.window.close();
+                glib::Propagation::Stop
+            }
+        ));
+        this.window.add_controller(key);
+        this
+    }
+
+    /// Conturile sau starea lor s-au schimbat. Nu reface pagina în care se scrie.
+    pub fn refresh(self: &Rc<Self>) {
+        let gone = self.editing.get().is_some_and(|id| !self.host.accounts().iter().any(|a| a.id == id));
+        if self.editing.get().is_none() || gone {
+            self.show_accounts();
+        }
+        if self.stack.visible_child_name().as_deref() != Some("behaviour") {
+            self.show_behaviour();
+        }
+    }
+
+    fn show_accounts(self: &Rc<Self>) {
+        self.editing.set(None);
+        let page = &self.pages[0];
+        widgets::remove_children(page);
+        let accounts = self.host.accounts();
+        if !accounts.is_empty() {
+            let (section, card) = section("Conturile tale");
+            for account in &accounts {
+                let dot = widgets::dot(account.color);
+                dot.add_css_class("big");
+                let names = widgets::column(0);
+                names.append(&widgets::label(&account.settings.name, &["t-sender"]));
+                names.append(&widgets::label(&account.settings.email, &["t-snippet", "ink-3"]));
+                let title = widgets::row(12);
+                title.append(&dot);
+                title.append(&names);
+
+                let (icon, tone, text) = match self.host.state(account.id) {
+                    Some(State::Failed(MailError::Auth)) => ("triangle-alert", "tone-warning", "Parolă refuzată"),
+                    Some(State::Failed(_)) => ("cloud-off", "tone-warning", "Offline"),
+                    Some(State::Syncing) => ("refresh-cw", "ink-3", "Se sincronizează"),
+                    Some(State::Ready) => ("check", "ink-3", "În regulă"),
+                    None => ("check", "ink-3", ""),
+                };
+                let note = widgets::row(6);
+                note.add_css_class(tone);
+                note.set_visible(!text.is_empty());
+                note.append(&widgets::icon(icon, 14));
+                note.append(&widgets::label(text, &["t-meta"]));
+                let edit = widgets::button("Editează", None, "ghost");
+                let id = account.id;
+                edit.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.edit(id)));
+                let end = widgets::row(8);
+                end.append(&note);
+                end.append(&edit);
+                pref(&card, &title, "", &end);
+            }
+            page.append(&section);
+        }
+        let add = widgets::button("Adaugă un cont", Some("plus"), "");
+        add.set_halign(gtk::Align::Start);
+        add.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
+            this.window.close();
+            this.host.add_account();
+        }));
+        page.append(&add);
+    }
+
+    fn edit(self: &Rc<Self>, id: i64) {
+        let Some(account) = self.host.accounts().into_iter().find(|a| a.id == id) else { return };
+        self.editing.set(Some(id));
+        let page = &self.pages[0];
+        widgets::remove_children(page);
+
+        let flip = widgets::icon("chevron-right", 16);
+        flip.add_css_class("flip");
+        let back = widgets::icon_button("chevron-right", "Înapoi la conturi");
+        back.set_child(Some(&flip));
+        back.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.show_accounts()));
+        let head = widgets::row(4);
+        head.append(&back);
+        head.append(&widgets::label(&account.settings.name, &["t-title"]));
+        page.append(&head);
+
+        let field = |title: &str, value: &str| {
+            let entry = widgets::field("");
+            entry.set_text(value);
+            let column = widgets::column(4);
+            let label = widgets::label(title, &["t-ui", "ink-2"]);
+            label.set_mnemonic_widget(Some(&entry));
+            column.append(&label);
+            column.append(&entry);
+            page.append(&column);
+            entry
+        };
+        let name = field("Numele contului", &account.settings.name);
+        let full_name = field("Nume afișat la trimitere", &account.settings.full_name);
+        for entry in [&name, &full_name] {
+            entry.connect_changed(glib::clone!(
+                #[weak(rename_to = this)]
+                self,
+                #[weak]
+                name,
+                #[weak]
+                full_name,
+                move |_| {
+                    // Un cont fără nume nu s-ar mai putea recunoaște: rămâne cel dinainte.
+                    let title = Some(name.text().trim().to_owned()).filter(|t| !t.is_empty()).or_else(|| {
+                        this.host.accounts().into_iter().find(|a| a.id == id).map(|a| a.settings.name)
+                    });
+                    if let Some(title) = title {
+                        this.host.rename(id, &title, full_name.text().trim());
+                    }
+                }
+            ));
+        }
+        let signature = gtk::TextView::builder()
+            .wrap_mode(gtk::WrapMode::WordChar)
+            .accepts_tab(false)
+            .top_margin(8)
+            .bottom_margin(8)
+            .left_margin(12)
+            .right_margin(12)
+            .css_classes(["t-ui"])
+            .build();
+        signature.buffer().set_text(&account.signature);
+        let host = self.host.clone();
+        signature.buffer().connect_changed(move |buffer| {
+            host.set_signature(id, &buffer.text(&buffer.start_iter(), &buffer.end_iter(), false));
+        });
+        let area = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .min_content_height(84)
+            .max_content_height(160)
+            .propagate_natural_height(true)
+            .css_classes(["field-area"])
+            .child(&signature)
+            .build();
+        let label = widgets::label("Semnătură", &["t-ui", "ink-2"]);
+        label.set_mnemonic_widget(Some(&signature));
+        let column = widgets::column(4);
+        column.append(&label);
+        column.append(&area);
+        column.append(&widgets::paragraph("Apare sub mesajele noi, deasupra textului citat.", &["t-snippet", "ink-3"]));
+        page.append(&column);
+        let color = widgets::column(4);
+        color.append(&widgets::label("Culoare", &["t-ui", "ink-2"]));
+        let host = self.host.clone();
+        color.append(&account_window::swatches(account.color, move |c| host.set_color(id, c)));
+        page.append(&color);
+
+        let password = widgets::button("Schimbă parola", None, "");
+        password.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
+            this.window.close();
+            this.host.change_password(id);
+        }));
+        let remove = widgets::button("Șterge contul", Some("trash-2"), "ghost");
+        remove.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
+            this.host.remove(id, this.window.upcast_ref());
+        }));
+        let actions = widgets::row(8);
+        actions.append(&password);
+        actions.append(&remove);
+        page.append(&actions);
+    }
+
+    fn change(self: &Rc<Self>, run: impl FnOnce(&mut Settings)) {
+        let mut settings = self.host.settings();
+        run(&mut settings);
+        self.host.change(settings);
+    }
+
+    fn show_look(self: &Rc<Self>) {
+        let page = &self.pages[1];
+        widgets::remove_children(page);
+        let now = self.host.settings();
+        let (theme, card) = section("Temă");
+        let options = [("Sistem", Theme::System), ("Deschisă", Theme::Light), ("Întunecată", Theme::Dark)];
+        let control = choice("Tema aplicației", &options, now.theme, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.theme = v)));
+        let title = widgets::label("Tema aplicației", &["t-ui"]);
+        pref(&card, &title, "Sistem urmează setarea din GNOME.", &control);
+        let control = switch("Culori în mișcare", now.moving_colors, glib::clone!(#[weak(rename_to = this)] self, move |on| {
+            this.change(|s| s.moving_colors = on);
+        }));
+        let title = widgets::label("Culori în mișcare", &["t-ui"]);
+        pref(&card, &title, "Culorile din bara laterală plutesc încet cât folosești aplicația.", &control);
+        page.append(&theme);
+        let (list, card) = section("Listă");
+        let options = [("Normală", false), ("Compactă", true)];
+        let control = choice("Densitate", &options, now.compact, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.compact = v)));
+        let title = widgets::label("Densitate", &["t-ui"]);
+        pref(&card, &title, "Compact ascunde fragmentul din mesaj.", &control);
+        let options = list_choice::LOOKS.map(|choice| (choice.name, choice.look));
+        let control = choice("Lista din Inbox", &options, now.look, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.look = v)));
+        let title = widgets::label("Lista din Inbox", &["t-ui"]);
+        pref(&card, &title, "Cum se așază mesajele din Inbox.", &control);
+        page.append(&list);
+    }
+
+    fn show_behaviour(self: &Rc<Self>) {
+        let page = &self.pages[2];
+        widgets::remove_children(page);
+        let now = self.host.settings();
+        let label = |text: &str| widgets::label(text, &["t-ui"]);
+        let demo = self.host.demo();
+        let accounts = self.host.accounts();
+        if !accounts.is_empty() {
+            let (section, card) = section("Notificări la mesaj nou");
+            if !demo && system::notifications_blocked() {
+                let open = widgets::button("Deschide setările", None, "");
+                open.connect_clicked(|button| {
+                    if let Err(e) = system::open_notification_settings(&super::web_view::launch_context(&button.display())) {
+                        eprintln!("setările sistemului: {e}");
+                        button.set_tooltip_text(Some("Nu am găsit Setările sistemului"));
+                    }
+                });
+                let band = widgets::band("triangle-alert", "warning", "Oprite în Setările sistemului", "GNOME nu arată nicio notificare de la RimiMail.", &[&open]);
+                section.insert_child_after(&band, section.first_child().as_ref());
+            }
+            if let Some(quiet) = self.host.quiet() {
+                let resume = widgets::button("Pornește din nou", None, "");
+                resume.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
+                    this.host.end_quiet();
+                    this.show_behaviour();
+                }));
+                pref(&card, &label(&format!("Notificările sunt {quiet}")), "", &resume);
+            }
+            for account in accounts {
+                let title = widgets::row(6);
+                title.append(&widgets::dot(account.color));
+                title.append(&widgets::label(&account.settings.name, &["t-ui"]));
+                let id = account.id;
+                let name = format!("Notificări pentru {}", account.settings.name);
+                let control = switch(&name, !now.muted.contains(&id), glib::clone!(#[weak(rename_to = this)] self, move |on| {
+                    this.change(|s| {
+                        s.muted.retain(|m| *m != id);
+                        if !on {
+                            s.muted.push(id);
+                        }
+                    });
+                }));
+                pref(&card, &title, "", &control);
+            }
+            let options = [("Tot", Reveal::All), ("Doar expeditorul", Reveal::Sender), ("Fără detalii", Reveal::Nothing)];
+            let control = choice("Ce se vede", &options, now.reveal, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.reveal = v)));
+            pref(&card, &label("Ce se vede"), "Și în meniul din bara de sus.", &control);
+            let probe = widgets::button("Trimite", None, "");
+            probe.set_sensitive(!demo);
+            probe.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.host.probe_notification()));
+            pref(&card, &label("Notificare de probă"), "", &probe);
+            page.append(&section);
+        }
+
+        let (system_section, card) = section("Sistem");
+        let control = switch("Rulează în fundal", now.background, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.background = on)));
+        pref(&card, &label("Rulează în fundal"), "După închiderea ferestrei, mesajele noi te anunță în continuare.", &control);
+        let control = switch("Iconiță în bara de sus", now.tray, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.tray = on)));
+        let hidden = now.tray && !demo && !self.host.tray_seen();
+        let note = if hidden { "Acum nu are cine s-o arate. În GNOME e nevoie de extensia AppIndicator." } else { "Arată dacă ai mesaje necitite; rămâne și după închiderea ferestrei." };
+        pref(&card, &label("Iconiță în bara de sus"), note, &control);
+        let control = switch("Pornește odată cu sistemul", system::autostart(), |on| {
+            if let Err(e) = system::set_autostart(on) {
+                eprintln!("pornirea automată: {e}");
+            }
+        });
+        control.set_sensitive(!demo);
+        pref(&card, &label("Pornește odată cu sistemul"), "Fără fereastră, doar în fundal.", &control);
+        let control = widgets::button("Folosește RimiMail", None, "");
+        let done = system::is_default();
+        control.set_sensitive(!done && !demo);
+        control.connect_clicked(|button| match system::make_default() {
+            Ok(()) => button.set_sensitive(false),
+            Err(e) => {
+                eprintln!("aplicația implicită: {e}");
+                button.set_tooltip_text(Some(&e));
+            }
+        });
+        let note = if done { "RimiMail deschide adresele de email din alte aplicații." } else { "Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici." };
+        pref(&card, &label("Aplicația implicită de email"), note, &control);
+        page.append(&system_section);
+
+        let (reading, card) = section("Citire");
+        let options = [("Imediat", MarkRead::Now), ("După 2 secunde", MarkRead::After2s), ("Manual", MarkRead::Never)];
+        let control = choice("Marchează ca citit", &options, now.mark_read, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.mark_read = v)));
+        pref(&card, &label("Marchează ca citit"), "", &control);
+        let control = choice("Imagini din internet", &[("Mereu", true), ("Întreabă", false)], now.images, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.images = v)));
+        pref(&card, &label("Imagini din internet"), "În Spam se întreabă mereu.", &control);
+        page.append(&reading);
+
+        let (sending, card) = section("Trimitere");
+        let options = [("Oprit", 0), ("5 s", 5), ("10 s", 10), ("20 s", 20)];
+        let control = choice("Anulează trimiterea", &options, now.undo_send, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.undo_send = v)));
+        pref(&card, &label("Anulează trimiterea"), "Cât mai poți opri un mesaj după ce apeși Trimite.", &control);
+        page.append(&sending);
+
+        let shortcuts = widgets::button("Scurtături de la tastatură", Some("keyboard"), "");
+        shortcuts.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| keys::show_shortcuts(&this.window)));
+        let quit = widgets::button("Oprește RimiMail", None, "ghost");
+        quit.set_tooltip_text(Some("Închide de tot, și din fundal (Ctrl+Q)"));
+        quit.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.host.quit()));
+        let foot = widgets::row(8);
+        foot.append(&shortcuts);
+        foot.append(&quit);
+        page.append(&foot);
+    }
+}

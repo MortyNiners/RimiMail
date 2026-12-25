@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=RimiMail
+GenericName=Client de email
+Comment=Toate adresele tale de email, într-un singur loc liniștit
+Keywords=email;e-mail;mail;posta;inbox;
+Exec=rimimail %u
+Icon=org.rimimail.RimiMail
+Terminal=false
+Categories=Network;Email;GTK;GNOME;
+MimeType=x-scheme-handler/mailto;
+StartupNotify=true
+DBusActivatable=true
+X-GNOME-UsesNotifications=true
+Actions=compose;
+
+[Desktop Action compose]
+Name=Mesaj nou
+Exec=rimimail mailto:

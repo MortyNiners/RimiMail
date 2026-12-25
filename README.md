@@ -1,0 +1,116 @@
+<p align="center">
+  <img src="data/icons/png/rimimail-128.png" width="96" alt="">
+</p>
+
+<h1 align="center">RimiMail</h1>
+
+<p align="center">Client de email mic și rapid pentru Linux: toate adresele tale, într-un singur loc liniștit.</p>
+
+![RimiMail, tema întunecată: panoul din care se alege felul listei](screenshots/intunecat.png)
+
+RimiMail is a small, fast email client for Linux, written in Rust with GTK 4 and libadwaita. The interface is in
+Romanian.
+
+## Ce face
+
+- **Mai multe conturi**: Gmail, iCloud, Yahoo sau orice server IMAP, împreună sau pe rând.
+- **Inbox în trei feluri**: simplu, pe zile; în carduri; sau inteligent, cu mesajele de la oameni întâi, iar
+  notificările și newsletterele strânse în grupuri.
+- **Mesaje HTML așa cum au fost trimise**, fără cod și fără cookie-uri; pixelii de urmărire cunoscuți nu se încarcă.
+  Celelalte imagini din internet vin singure și îi pot arăta expeditorului că ai deschis mesajul; în Setări,
+  Comportament se poate alege să fie cerute de fiecare dată.
+- **Deschidere imediată**: mesajele noi și vecinele celui citit sunt descărcate înainte de clic, fără să fie marcate
+  citite.
+- **Triere rapidă**: arhivare, mutare, amânare, spam, mai multe mesaje deodată, tragere pe un dosar, toate cu
+  „Anulează”.
+- **Căutare și filtre** în mesajele descărcate, într-un dosar sau în toate.
+- **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
+- **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
+- **Parolele stau în inelul de chei al sistemului**, iar mesajele doar pe calculatorul tău.
+
+![RimiMail, tema luminoasă: inboxul în carduri](screenshots/luminos.png)
+
+## Instalare
+
+Este nevoie de libadwaita 1.7, WebKitGTK 6.0 (2.50) și Pango 1.56 sau mai noi: Ubuntu 26.04, Arch Linux sau o altă
+distribuție la fel de nouă.
+
+### Ubuntu
+
+```bash
+sudo apt install build-essential cmake pkg-config python3 libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev libsqlite3-dev
+packaging/ubuntu/build.sh
+sudo apt install ./dist/rimimail_*.deb
+```
+
+Compilarea cere [Rust](https://rustup.rs) 1.98 sau mai nou.
+
+### Arch Linux
+
+```bash
+packaging/arch/build.sh
+sudo pacman -U dist/arch/rimimail-*.pkg.tar.zst
+```
+
+Pe altă distribuție, același script construiește pachetul într-un container Docker.
+
+### Fără pachet
+
+```bash
+cargo run --release            # aplicația
+cargo run --release -- --demo  # conturi și mesaje inventate, fără internet
+```
+
+Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utilizatorul curent. Dacă muți programul, rulează
+`--install` din locul nou. Dacă treci la pachet, închide copia veche cu `Ctrl+Q` și rulează o dată
+`rimimail --install`: intrarea din meniu trece la pachet.
+
+## Conturi
+
+Gmail, iCloud și Yahoo cer o **parolă de aplicație**, nu parola obișnuită; fereastra de adăugare a contului arată unde
+se creează. Alte servere au nevoie de IMAP prin TLS și de SMTP cu TLS sau STARTTLS. Outlook nu merge încă.
+
+## Taste
+
+Lista completă se deschide cu `?`.
+
+| Tastă | | Tastă | |
+|---|---|---|---|
+| `J` `K` sau `↓` `↑` | următorul, cel dinainte | `E` | arhivează |
+| `Enter` | deschide în fereastra lui | `Delete` | șterge |
+| `/` sau `Ctrl+F` | caută | `U` | citit sau necitit |
+| `N` | mesaj nou | `S` | stea |
+| `R` `A` `F` | răspunde, tuturor, redirecționează | `M` | mută în… |
+| `Ctrl+Enter` | trimite | `B` | amână |
+| `X` | bifează | `!` | spam |
+| `G` | alt fel de listă în Inbox | `Ctrl+Z` | anulează |
+| `Ctrl+W` | închide fereastra | `Ctrl+Q` | oprește aplicația |
+
+## Unde stau datele
+
+| Loc | Ce conține |
+|---|---|
+| `~/.local/share/rimimail/` | mesajele descărcate și ciornele |
+| `~/.config/rimimail/` | setările |
+| `~/.cache/rimimail/` | fonturile și atașamentele deschise |
+| inelul de chei al sistemului | parolele |
+
+## Pentru cine vrea să schimbe ceva
+
+`cargo test` rulează testele; niciunul nu are nevoie de internet sau de un cont.
+
+| Fișier | Rol |
+|---|---|
+| `src/engine.rs`, `src/imap.rs`, `src/smtp.rs` | sincronizarea și protocoalele |
+| `src/store.rs`, `src/schema*.sql` | baza de date SQLite și căutarea |
+| `src/faithful.rs`, `src/rich.rs` | mesajele HTML, curățate de tot ce rulează sau urmărește |
+| `src/kinds.rs` | de la cine e un mesaj: om, notificare sau newsletter |
+| `src/ui/` | interfața; citește din baza de date și trimite comenzi motorului |
+| `src/ui/glass.rs` | sticla: un singur material pentru panouri, meniuri și butoane |
+| `data/style.css` | culorile și mărimile, pe ambele teme |
+
+## Licență
+
+RimiMail este software liber, sub [GPL-3.0 sau mai nouă](LICENSE). Include fontul
+[Inter](https://github.com/rsms/inter) (SIL OFL 1.1) și iconițele [Lucide](https://github.com/lucide-icons/lucide)
+(ISC); textele licențelor sunt în `data/licenses/`.

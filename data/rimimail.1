@@ -1,0 +1,51 @@
+.TH RIMIMAIL 1 "2026-12-25" "RimiMail 0.1.0" "User Commands"
+.SH NAME
+rimimail \- small and fast email client
+.SH SYNOPSIS
+.B rimimail
+.RB [ \-\-background ]
+.RB [ \-\-demo " [" \-\-tray ]]
+.RI [ mailto:address ]
+.br
+.B rimimail \-\-install
+.SH DESCRIPTION
+RimiMail reads and sends email from several accounts (Gmail, iCloud, Yahoo or
+any IMAP server). The interface is in Romanian. Only one copy runs at a time:
+starting it again shows the window that is already open.
+.SH OPTIONS
+.TP
+.BR \-b ", " \-\-background
+Start without a window. New messages are announced by notifications.
+.TP
+.B \-\-demo
+Invented accounts and messages, without the network. Nothing is kept.
+.TP
+.B \-\-tray
+With
+.BR \-\-demo ,
+also show the icon in the top bar.
+.TP
+.B \-\-install
+Write the menu entry, the icons and the D\-Bus service for the current user.
+Needed only for a copy that was built by hand and then moved; a package brings
+its own.
+.TP
+.BR \-h ", " \-\-help
+Show the options of the program and of GTK.
+.SH ENVIRONMENT
+.TP
+.B GSK_RENDERER=cairo
+Draw without the graphics card.
+.TP
+.B RIMIMAIL_FRAMES=1
+Print how many frames per second reach the screen while something moves.
+.SH FILES
+.TP
+.I ~/.local/share/rimimail/
+Messages kept on this computer. Passwords are in the keyring of the system.
+.TP
+.I ~/.config/rimimail/
+Settings.
+.TP
+.I ~/.cache/rimimail/
+Fonts and opened attachments.

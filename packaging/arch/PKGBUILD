@@ -1,0 +1,59 @@
+# Maintainer: RimiMail <94748118+MortyNiners@users.noreply.github.com>
+pkgname=rimimail
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Small and fast email client, with several accounts in one place'
+arch=(x86_64 aarch64)
+url='https://github.com/MortyNiners/RimiMail'
+license=(GPL-3.0-or-later)
+depends=(
+  ca-certificates
+  cairo
+  gdk-pixbuf2
+  glib2
+  glibc
+  graphene
+  gtk4
+  hicolor-icon-theme
+  libadwaita
+  libgcc
+  libsoup3
+  pango
+  sqlite
+  webkitgtk-6.0
+)
+makedepends=(cargo cmake python)
+optdepends=(
+  'org.freedesktop.secrets: keeps the passwords (gnome-keyring, kwallet, keepassxc)'
+  'vulkan-driver: smooth drawing on the graphics card'
+  'gnome-shell-extension-appindicator: the icon in the top bar of GNOME'
+)
+# Codul C din bibliotecile Rust nu se leagă cu opțiunile LTO ale lui makepkg; Rust își face singur LTO.
+options=(!lto !debug)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "RimiMail-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "RimiMail-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR="$PWD/target" CARGO_ARGS=--offline
+  packaging/build-release.sh
+  packaging/licenses.py > THIRD-PARTY.txt
+}
+
+check() {
+  cd "RimiMail-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR="$PWD/target"
+  cargo test --offline --locked
+}
+
+package() {
+  cd "RimiMail-$pkgver"
+  DESTDIR="$pkgdir" PREFIX=/usr packaging/install.sh target/release/rimimail
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD-PARTY.txt data/licenses/*.txt
+}

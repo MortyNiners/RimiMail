@@ -1,0 +1,388 @@
+//! Piesele mici ale interfeței, după componentele din design system.
+
+use adw::prelude::*;
+use gtk::glib;
+
+use super::glass::{Dye, Glass, GlassButton, Optics};
+use super::motion::{self, Capsule, Icon, Menu};
+
+/// Fundalul rândului ales nu se lipește de cel de sub mouse.
+pub const ITEM_GAP: i32 = 4;
+
+pub fn icon(name: &str, size: i32) -> gtk::Image {
+    gtk::Image::builder()
+        .icon_name(format!("rm-{name}-symbolic"))
+        .pixel_size(size)
+        .build()
+}
+
+/// Etichetă pe un rând, tăiată cu „…”.
+pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .xalign(0.0)
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .css_classes(classes)
+        .build()
+}
+
+/// Etichetă care trece pe rândul următor.
+pub fn paragraph(text: &str, classes: &[&str]) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .xalign(0.0)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .css_classes(classes)
+        .build()
+}
+
+pub fn row(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Horizontal, spacing)
+}
+
+pub fn column(spacing: i32) -> gtk::Box {
+    gtk::Box::new(gtk::Orientation::Vertical, spacing)
+}
+
+pub fn spacer() -> gtk::Box {
+    gtk::Box::builder().hexpand(true).build()
+}
+
+pub fn dot(color: u8) -> gtk::Box {
+    gtk::Box::builder()
+        .css_classes(["dot".to_owned(), format!("acct-{color}")])
+        .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
+        .build()
+}
+
+pub fn icon_button(name: &str, tooltip: &str) -> gtk::Button {
+    let icon = Icon::new(name, 16);
+    let button = gtk::Button::builder()
+        .child(&icon)
+        .tooltip_text(tooltip)
+        .css_classes(["rm", "icon"])
+        .valign(gtk::Align::Center)
+        // După un clic, săgețile și Spațiu merg mai departe prin mesaje, nu pe buton.
+        .focus_on_click(false)
+        .build();
+    motion::lively(&button, &icon);
+    button.update_property(&[gtk::accessible::Property::Label(tooltip)]);
+    button
+}
+
+/// Schimbă rostul unui buton făcut cu `icon_button`.
+pub fn set_icon_button(button: &gtk::Button, name: &str, tooltip: &str) {
+    if button.tooltip_text().as_deref() == Some(tooltip) {
+        return;
+    }
+    if let Some(icon) = button.child().and_downcast::<Icon>() {
+        icon.set_name(name);
+    }
+    button.set_tooltip_text(Some(tooltip));
+    button.update_property(&[gtk::accessible::Property::Label(tooltip)]);
+}
+
+pub fn button(text: &str, icon_name: Option<&str>, variant: &str) -> gtk::Button {
+    let content = row(6);
+    content.set_halign(gtk::Align::Center);
+    let icon = icon_name.map(|name| Icon::new(name, 16));
+    if let Some(icon) = &icon {
+        content.append(icon);
+    }
+    let title = label(text, &["t-ui"]);
+    title.set_ellipsize(gtk::pango::EllipsizeMode::None);
+    content.append(&title);
+    // Cele discrete n-au fundal; restul sunt din aceeași sticlă ca panourile.
+    let button = match variant {
+        "ghost" => gtk::Button::builder().child(&content).build(),
+        "tint" => GlassButton::new(Optics::BUTTON, Dye::Bare, &content).upcast(),
+        _ => GlassButton::new(Optics::BUTTON, if variant == "primary" { Dye::Accent } else { Dye::Clear }, &content).upcast(),
+    };
+    button.set_css_classes(&["rm", "btn"]);
+    button.set_valign(gtk::Align::Center);
+    if !variant.is_empty() {
+        button.add_css_class(variant);
+    }
+    if let Some(icon) = &icon {
+        motion::lively(&button, icon);
+    }
+    button
+}
+
+pub fn link(text: &str, class: &str) -> gtk::Button {
+    gtk::Button::builder()
+        .child(&label(text, &[class]))
+        .css_classes(["rm", "text-link"])
+        .valign(gtk::Align::Center)
+        .build()
+}
+
+/// Butoanele unei bucăți de sticlă, cu o singură bulă care le urmează.
+pub fn capsule(buttons: &[gtk::Button]) -> gtk::Box {
+    let line = Capsule::new(2);
+    line.add_css_class("glass-bar");
+    for button in buttons {
+        line.append(button);
+    }
+    line.upcast()
+}
+
+/// Butoanele ferestrei. Minimizarea și maximizarea apar doar dacă sistemul le afișează.
+pub fn window_controls() -> Glass {
+    let controls = Capsule::new(4);
+    controls.add_css_class("glass-bar");
+    controls.set_valign(gtk::Align::Center);
+    let layout = gtk::Settings::default()
+        .and_then(|s| s.gtk_decoration_layout())
+        .unwrap_or_default();
+    for (key, name, tooltip, action) in [
+        ("minimize", "minus", "Minimizează", "window.minimize"),
+        ("maximize", "square", "Maximizează", "window.toggle-maximized"),
+        ("close", "x", "Închide", "window.close"),
+    ] {
+        if key == "close" || layout.contains(key) {
+            controls.append(&window_button(name, tooltip, action));
+        }
+    }
+    let glass = Glass::new(Optics::CAPSULE, &controls);
+    glass.set_valign(gtk::Align::Center);
+    glass
+}
+
+/// Doar închiderea, pe bucata ei de sticlă.
+pub fn close_button() -> Glass {
+    let glass = Glass::new(Optics::CAPSULE, &capsule(&[window_button("x", "Închide", "window.close")]));
+    glass.set_valign(gtk::Align::Center);
+    glass
+}
+
+fn window_button(name: &str, tooltip: &str, action: &str) -> gtk::Button {
+    let icon = Icon::new(name, 14);
+    let button = gtk::Button::builder()
+        .child(&icon)
+        .tooltip_text(tooltip)
+        .action_name(action)
+        .css_classes(["rm", "wc"])
+        .valign(gtk::Align::Center)
+        .focus_on_click(false)
+        .build();
+    motion::lively(&button, &icon);
+    button
+}
+
+/// Bara de sus a unei coloane; se poate trage fereastra de ea.
+pub fn toolbar(content: &gtk::Box, start: i32, end: i32) -> gtk::WindowHandle {
+    content.set_margin_start(start);
+    content.set_margin_end(end);
+    gtk::WindowHandle::builder()
+        .child(content)
+        .css_classes(["top-bar"])
+        .build()
+}
+
+/// Stare goală: iconiță, titlu, o propoziție și un buton opțional.
+pub fn empty(icon_name: &str, title: &str, text: &str, action: Option<&gtk::Button>) -> gtk::Box {
+    let content = column(8);
+    content.add_css_class("empty");
+    content.set_valign(gtk::Align::Center);
+    content.set_vexpand(true);
+    content.append(&icon(icon_name, 28));
+    for (text, class) in [(title, "t-title"), (text, "t-ui")] {
+        if !text.is_empty() {
+            let label = paragraph(text, &[class]);
+            label.set_xalign(0.5);
+            label.set_justify(gtk::Justification::Center);
+            content.append(&label);
+        }
+    }
+    if let Some(button) = action {
+        button.set_margin_top(8);
+        button.set_halign(gtk::Align::Center);
+        content.append(button);
+    }
+    content
+}
+
+/// Coloana unui meniu. Elementul cu focus și cel de sub mouse au același fundal, deci nu se ating.
+pub fn menu() -> gtk::Box {
+    column(2)
+}
+
+/// Meniu plutitor legat de un buton.
+pub fn popover(parent: &impl IsA<gtk::Widget>, content: &impl IsA<gtk::Widget>) -> gtk::Popover {
+    let popover = Menu::new().upcast::<gtk::Popover>();
+    popover.set_child(Some(content));
+    popover.set_has_arrow(false);
+    popover.set_position(gtk::PositionType::Bottom);
+    popover.set_halign(gtk::Align::Start);
+    popover.add_css_class("menu-pop");
+    popover.set_offset(0, 6);
+    popover.set_parent(parent);
+    parent.connect_destroy(glib::clone!(
+        #[weak]
+        popover,
+        move |_| popover.unparent()
+    ));
+    popover
+}
+
+pub fn menu_item(content: &impl IsA<gtk::Widget>) -> gtk::Button {
+    gtk::Button::builder()
+        .child(content)
+        .css_classes(["rm", "menu-item"])
+        .build()
+}
+
+pub fn field(placeholder: &str) -> gtk::Entry {
+    gtk::Entry::builder()
+        .placeholder_text(placeholder)
+        .css_classes(["field", "t-ui"])
+        .hexpand(true)
+        .build()
+}
+
+pub fn search_field(placeholder: &str) -> gtk::Entry {
+    let entry = field(placeholder);
+    entry.add_css_class("search");
+    entry.set_primary_icon_name(Some("rm-search-symbolic"));
+    entry.set_primary_icon_activatable(false);
+    entry
+}
+
+pub fn remove_children(parent: &gtk::Box) {
+    while let Some(child) = parent.first_child() {
+        parent.remove(&child);
+    }
+}
+
+/// Bandă cu iconiță, titlu, explicație și butoane. Coboară la loc când apare prima dată.
+pub fn band(icon_name: &str, tone: &str, title: &str, text: &str, buttons: &[&gtk::Button]) -> gtk::Box {
+    let band = row(12);
+    band.set_hexpand(true);
+    band.set_css_classes(&["band", tone]);
+    band.append(&icon(icon_name, 16));
+    let words = column(0);
+    words.set_valign(gtk::Align::Center);
+    words.set_hexpand(true);
+    if text.is_empty() {
+        words.append(&paragraph(title, &["t-ui"]));
+    } else {
+        words.append(&paragraph(title, &["t-sender"]));
+        words.append(&paragraph(text, &["t-snippet"]));
+    }
+    band.append(&words);
+    let actions = row(4);
+    for button in buttons {
+        actions.append(*button);
+    }
+    band.append(&actions);
+    let arriving = row(0);
+    arriving.append(&motion::arrive(&band, &format!("{title}\n{text}")));
+    arriving
+}
+
+/// Element de meniu cu iconiță și scurtătură.
+pub fn menu_action(icon_name: &str, text: &str, shortcut: &str) -> gtk::Button {
+    let icon = Icon::new(icon_name, 16);
+    let line = row(8);
+    line.append(&icon);
+    let title = label(text, &["t-ui"]);
+    title.set_hexpand(true);
+    title.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    line.append(&title);
+    line.append(&label(shortcut, &["t-meta", "ink-3"]));
+    let item = menu_item(&line);
+    motion::lively(&item, &icon);
+    item
+}
+
+/// Element de meniu dintre care unul e ales, cu bifă.
+pub fn menu_choice(text: &str, chosen: bool) -> gtk::Button {
+    let check = icon("check", 14);
+    check.set_opacity(if chosen { 1.0 } else { 0.0 });
+    let line = row(8);
+    line.append(&check);
+    line.append(&label(text, &["t-ui"]));
+    let item = menu_item(&line);
+    if chosen {
+        item.update_property(&[gtk::accessible::Property::Description("Ales acum")]);
+    }
+    item
+}
+
+/// Deschide un meniu creat pentru o singură folosire și îl eliberează la închidere.
+pub fn popup_once(popover: &gtk::Popover) {
+    let window = popover.root().and_downcast::<gtk::Window>();
+    let before = window.as_ref().and_then(gtk::prelude::GtkWindowExt::focus).map(|w| w.downgrade());
+    popover.connect_closed(move |popover| {
+        // Întâi rulează acțiunea aleasă, apoi dispare meniul.
+        let (popover, window, before) = (popover.clone(), window.clone(), before.clone());
+        glib::idle_add_local_once(move || {
+            let button = popover.parent();
+            popover.unparent();
+            // Cine folosește tastatura rămâne unde era, dacă acțiunea nu a mutat focusul. GTK îl
+            // lasă pe butonul meniului, chiar dacă meniul s-a deschis cu o tastă.
+            let now = window.as_ref().and_then(gtk::prelude::GtkWindowExt::focus);
+            let lost = now.is_none() || now == button;
+            match before.and_then(|w| w.upgrade()).filter(|w| w.is_mapped()) {
+                Some(before) if lost => {
+                    before.grab_focus();
+                }
+                // Cine a deschis meniul cu mouse-ul nu avea focus nicăieri; altfel Spațiu ar
+                // apăsa butonul meniului în loc să deruleze mesajul.
+                None if lost && now.is_some() => {
+                    if let Some(window) = &window {
+                        gtk::prelude::GtkWindowExt::set_focus(window, None::<&gtk::Widget>);
+                    }
+                }
+                _ => {}
+            }
+        });
+    });
+    popover.popup();
+}
+
+/// Deschide un link în aplicația potrivită: browserul, sau fereastra de scriere.
+pub fn open_link(widget: &impl IsA<gtk::Widget>, target: &str) {
+    if target.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("mailto:")) {
+        let _ = widget.activate_action("app.compose-to", Some(&target.to_variant()));
+        return;
+    }
+    launch(widget, target);
+}
+
+pub fn open_file(window: &impl IsA<gtk::Window>, file: &gtk::gio::File) {
+    launch(window.upcast_ref::<gtk::Window>(), &file.uri());
+}
+
+/// Nu `UriLauncher` sau `FileLauncher`: programul pornit ar moșteni variabilele făcute pentru WebKit.
+fn launch(widget: &impl IsA<gtk::Widget>, uri: &str) {
+    let context = super::web_view::launch_context(&widget.display());
+    gtk::gio::AppInfo::launch_default_for_uri_async(uri, Some(&context), gtk::gio::Cancellable::NONE, |result| {
+        if let Err(e) = result {
+            eprintln!("deschiderea adresei: {e}");
+        }
+    });
+}
+
+/// O culoare din temă, pentru locurile unde CSS nu ajunge (etichete de text).
+pub fn theme_color(name: &str) -> gtk::gdk::RGBA {
+    let dark = adw::StyleManager::default().is_dark();
+    let value = match (name, dark) {
+        ("accent-ink", true) => "#74b4ff",
+        ("accent-ink", false) => "#0059c9",
+        ("accent-soft", true) => "#16294a",
+        ("accent-soft", false) => "#dfecfd",
+        ("bg", true) => "#000000",
+        ("bg", false) => "#ffffff",
+        ("card", true) => "#0f0f11",
+        ("card", false) => "#ffffff",
+        ("card-line", true) => "#29292e",
+        ("card-line", false) => "#dfdfe4",
+        (_, true) => "#f3f3f5",
+        (_, false) => "#1b1b1e",
+    };
+    gtk::gdk::RGBA::parse(value).unwrap_or(gtk::gdk::RGBA::BLACK)
+}

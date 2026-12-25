@@ -1,0 +1,311 @@
+//! Interfața GTK. Citește din baza de date și trimite comenzi motorului.
+
+mod account_window;
+mod attachments;
+mod aurora;
+mod bubble;
+mod composer;
+mod conversation;
+mod date;
+mod drag;
+mod filters;
+mod folder_menu;
+mod frames;
+mod glass;
+mod group_row;
+mod keys;
+mod later;
+mod left_clamp;
+mod list_choice;
+mod logo;
+mod menus;
+mod month;
+mod motion;
+mod notices;
+mod opened;
+mod output;
+mod own_window;
+mod paper;
+mod picking;
+mod places;
+mod preferences;
+mod previews;
+mod reader;
+mod rich_view;
+mod row;
+mod sections;
+mod segments;
+mod sending;
+mod shell;
+mod sidebar;
+mod signature;
+mod smart;
+mod split;
+mod topbar;
+mod triage;
+mod tiles;
+mod web_scale;
+mod web_view;
+mod widgets;
+mod window;
+mod writing;
+
+pub use web_view::ENVIRONMENT as WEB_ENVIRONMENT;
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+
+use crate::engine::{self, Command};
+use crate::settings::Settings;
+use crate::store::Store;
+use crate::{APP_ID, demo, system};
+
+const SIGHUP: i32 = 1;
+const SIGINT: i32 = 2;
+const SIGTERM: i32 = 15;
+
+const FONTS: [&str; 3] = ["Inter-latin.woff2", "Inter-latin-ext.woff2", "Inter-cyrillic.woff2"];
+
+/// Ce ține aplicația în viață cât rulează.
+#[derive(Default)]
+struct Running {
+    window: Option<Rc<window::Window>>,
+    /// Fără el aplicația s-ar opri când nu mai are ferestre.
+    _hold: Option<gio::ApplicationHoldGuard>,
+}
+
+pub fn run(demo: bool) -> glib::ExitCode {
+    // Stilul, tema întunecată și iconițele se găsesc singure după calea resurselor.
+    gio::resources_register_include!("rimimail.gresource").expect("resurse incluse la compilare");
+    let mut flags = gio::ApplicationFlags::HANDLES_OPEN;
+    if demo {
+        flags |= gio::ApplicationFlags::NON_UNIQUE;
+    }
+    let app = adw::Application::builder().application_id(APP_ID).flags(flags).build();
+    app.add_main_option(
+        "background",
+        b'b'.into(),
+        glib::OptionFlags::NONE,
+        glib::OptionArg::None,
+        "Pornește fără fereastră",
+        None,
+    );
+    app.add_main_option("demo", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, "Mesaje inventate, fără internet", None);
+    app.add_main_option("tray", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, "Cu --demo: și iconița din bara de sus", None);
+    let hidden = Rc::new(Cell::new(false));
+    app.connect_handle_local_options(glib::clone!(#[strong] hidden, move |app, options| {
+        hidden.set(options.contains("background"));
+        // Pornită deja: nu e nimic de arătat, iar activarea i-ar deschide fereastra.
+        let alone = std::env::args().skip(1).all(|a| a.starts_with('-'));
+        if hidden.get() && alone && app.register(gio::Cancellable::NONE).is_ok() && app.is_remote() {
+            return std::ops::ControlFlow::Break(glib::ExitCode::SUCCESS);
+        }
+        std::ops::ControlFlow::Continue(())
+    }));
+
+    let running = Rc::new(RefCell::new(Running::default()));
+    // `startup` rulează doar în primul proces, deci baza de date nu se deschide de două ori.
+    app.connect_startup(glib::clone!(#[strong] running, move |app| {
+        gtk::Window::set_default_icon_name(APP_ID);
+        if let Err(e) = load_fonts() {
+            eprintln!("fontul Inter nu s-a încărcat, rămâne cel al sistemului: {e}");
+        }
+        start(app, demo, &running);
+    }));
+    let window = {
+        let running = running.clone();
+        move || running.borrow().window.clone()
+    };
+    app.connect_activate(glib::clone!(#[strong] window, #[strong] running, #[strong] hidden, move |app| {
+        // Ce a oprit prima pornire (o versiune veche încă deschisă) poate să fi dispărut.
+        if window().is_none() {
+            start(app, demo, &running);
+        }
+        if let Some(window) = window()
+            && !hidden.replace(false)
+        {
+            window.present();
+        }
+    }));
+    app.connect_open(glib::clone!(#[strong] window, move |_, files, _| {
+        // De aici încolo un clic pe iconiță arată fereastra.
+        hidden.set(false);
+        let Some(window) = window() else { return };
+        for uri in files.iter().map(|f| f.uri()) {
+            window.compose_mailto(&uri);
+        }
+    }));
+    // Delogare, oprirea calculatorului sau închiderea terminalului: ciornele se salvează întâi.
+    for signal in [SIGHUP, SIGINT, SIGTERM] {
+        glib_unix::unix_signal_add_local(signal, glib::clone!(#[weak] app, #[strong] window, #[upgrade_or] glib::ControlFlow::Break, move || {
+            match window() {
+                Some(window) => window.stop_now(),
+                None => app.quit(),
+            }
+            glib::ControlFlow::Continue
+        }));
+    }
+    add_actions(&app, window);
+    app.connect_shutdown(move |_| {
+        if let Some(window) = running.take().window {
+            window.withdraw_notices();
+            window.remove_tray();
+        }
+    });
+    app.run()
+}
+
+/// Deschide datele și fereastra. După un eșec se poate chema din nou.
+fn start(app: &adw::Application, demo: bool, running: &RefCell<Running>) {
+    let failures = app.windows();
+    match open(app, demo) {
+        Ok(window) => {
+            let hold = Some(app.hold());
+            running.replace(Running { window: Some(window), _hold: hold });
+            failures.iter().for_each(|w| w.close());
+        }
+        Err(message) => match failures.first() {
+            Some(window) => window.present(),
+            None => show_failure(app, &message),
+        },
+    }
+}
+
+fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String> {
+    if demo {
+        demo::clean_stale();
+    }
+    let path = if demo { demo::path() } else { data_path()? };
+    let mut store = Store::open(&path).map_err(|e| format!("Nu pot deschide {}.\n{e}", path.display()))?;
+    if demo {
+        demo::fill(&mut store).map_err(|e| e.to_string())?;
+    }
+    let (commands, events) = if demo {
+        (async_channel::unbounded().0, async_channel::unbounded().1)
+    } else {
+        engine::start(path)
+    };
+    if !demo {
+        match store.kept_files() {
+            Ok(used) => attachments::tidy(&attachments::kept_folder(), &used),
+            Err(e) => eprintln!("fișierele ciornelor: {e}"),
+        }
+        system::install_once();
+        system::watch_connectivity(glib::clone!(#[strong] commands, move || {
+            let _ = commands.try_send(Command::Reconnect);
+        }));
+        previews::watch_thrift(glib::clone!(#[strong] commands, move |on| {
+            let _ = commands.try_send(Command::Thrift(on));
+        }));
+    }
+    // Modul demo nu lasă nimic în bara de sus, decât dacă i se cere.
+    let shown = std::env::args().any(|a| a == "--tray");
+    let settings = if demo { Settings { background: shown, tray: shown, ..Default::default() } } else { Settings::load() };
+    Ok(window::Window::new(app, store, settings, commands, events, demo))
+}
+
+fn show_failure(app: &adw::Application, message: &str) {
+    eprintln!("{message}");
+    let window = adw::ApplicationWindow::builder().application(app).default_width(420).default_height(220).title("RimiMail").build();
+    let quit = widgets::button("Închide", None, "");
+    quit.set_action_name(Some("app.quit"));
+    window.set_content(Some(&widgets::empty("triangle-alert", "RimiMail nu poate porni", message, Some(&quit))));
+    window.present();
+}
+
+fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Window>> + Clone + 'static) {
+    let plain = |name: &str, run: fn(&Rc<window::Window>)| {
+        let action = gio::SimpleAction::new(name, None);
+        let window = window.clone();
+        action.connect_activate(move |_, _| {
+            if let Some(window) = window() {
+                run(&window);
+            }
+        });
+        app.add_action(&action);
+    };
+    plain("activate", |w| w.present());
+    // „Mesaj nou” din meniul iconiței ajunge aici, nu la `Exec`.
+    plain("compose", |w| w.compose_new());
+    plain("refresh", |w| w.refresh());
+    plain("preferences", |w| w.show_preferences());
+    // Acțiuni din notificări: poartă id-ul mesajului.
+    let on_message = |name: &str, run: fn(&Rc<window::Window>, i64)| {
+        let action = gio::SimpleAction::new(name, Some(glib::VariantTy::INT64));
+        let window = window.clone();
+        action.connect_activate(move |_, id| {
+            if let (Some(window), Some(id)) = (window(), id.and_then(|v| v.get())) {
+                run(&window, id);
+            }
+        });
+        app.add_action(&action);
+    };
+    on_message("open-message", |w, id| w.show_message(id));
+    on_message("mark-read", |w, id| w.act_from_notification(id, false));
+    on_message("archive", |w, id| w.act_from_notification(id, true));
+    // Aici e id-ul contului.
+    on_message("show-inbox", |w, id| w.show_inbox(id));
+
+    let pause = gio::SimpleAction::new("pause", Some(glib::VariantTy::STRING));
+    let quiet = window.clone();
+    pause.connect_activate(move |_, what| {
+        if let (Some(window), Some(what)) = (quiet(), what.and_then(|v| v.str())) {
+            window.pause_notifications(what);
+        }
+    });
+    app.add_action(&pause);
+
+    let compose = gio::SimpleAction::new("compose-to", Some(glib::VariantTy::STRING));
+    let to = window.clone();
+    compose.connect_activate(move |_, uri| {
+        if let (Some(window), Some(uri)) = (to(), uri.and_then(|v| v.str())) {
+            window.compose_mailto(uri);
+        }
+    });
+    app.add_action(&compose);
+    let quit = gio::SimpleAction::new("quit", None);
+    quit.connect_activate(glib::clone!(#[weak] app, move |_, _| match window() {
+        Some(window) => window.quit(),
+        None => app.quit(),
+    }));
+    app.add_action(&quit);
+}
+
+/// `~/.local/share/rimimail/rimimail.db`, într-un dosar vizibil doar utilizatorului.
+fn data_path() -> Result<PathBuf, String> {
+    use std::os::unix::fs::DirBuilderExt;
+    let dir = glib::user_data_dir().join("rimimail");
+    let path = dir.join("rimimail.db");
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|e| format!("Nu pot crea {}.\n{e}", dir.display()))?;
+    Ok(path)
+}
+
+/// Pango citește fonturile doar din fișiere, deci le punem în cache.
+fn load_fonts() -> Result<(), glib::Error> {
+    let io = |e: std::io::Error| glib::Error::new(gio::IOErrorEnum::Failed, &e.to_string());
+    let dir = glib::user_cache_dir().join("rimimail/fonts");
+    std::fs::create_dir_all(&dir).map_err(io)?;
+    let map = gtk::Label::new(None).pango_context().font_map();
+    for name in FONTS {
+        let data = gio::resources_lookup_data(
+            &format!("/org/rimimail/RimiMail/fonts/{name}"),
+            gio::ResourceLookupFlags::NONE,
+        )?;
+        let path = dir.join(name);
+        if std::fs::metadata(&path).map_or(true, |m| m.len() != data.len() as u64) {
+            std::fs::write(&path, &data).map_err(io)?;
+        }
+        if let Some(map) = &map {
+            map.add_font_file(&path)?;
+        }
+    }
+    Ok(())
+}
