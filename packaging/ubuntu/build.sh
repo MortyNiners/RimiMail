@@ -93,11 +93,12 @@ Section: mail
 Priority: optional
 Description: small and fast email client
  RimiMail keeps several email accounts (Gmail, iCloud, Yahoo or any IMAP
- server) in one calm place, together or one by one. It has three kinds of
- inbox, search, filters, snoozing, notifications and an icon in the top bar.
+ server) in one calm place, together or one by one. It has three inbox
+ layouts, search, filters, snoozing, notifications and an icon in the top bar.
  .
  HTML messages are shown as they were sent, without scripts or cookies.
- Passwords stay in the keyring of the system.
+ Passwords stay in the system keyring. The interface follows the language of
+ the system, and another one can be chosen in the settings.
 EOF
 (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 
