@@ -13,6 +13,7 @@ mod folder_menu;
 mod frames;
 mod glass;
 mod group_row;
+mod invite;
 mod keys;
 mod later;
 mod left_clamp;

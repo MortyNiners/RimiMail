@@ -8,7 +8,12 @@ pub(super) fn item(list: &'static str, at: i32) -> &'static str {
 }
 
 fn weekday(date: &DateTime) -> &'static str {
-    item(tr!("luni|marți|miercuri|joi|vineri|sâmbătă|duminică"), date.day_of_week())
+    weekday_name(date.day_of_week())
+}
+
+/// 1 = luni.
+pub(super) fn weekday_name(day: i32) -> &'static str {
+    item(tr!("luni|marți|miercuri|joi|vineri|sâmbătă|duminică"), day)
 }
 
 /// „mar.”
@@ -22,7 +27,7 @@ fn day_month(date: &DateTime) -> String {
 }
 
 /// „14 mar. 2025”
-fn day_month_year(date: &DateTime) -> String {
+pub(super) fn day_month_year(date: &DateTime) -> String {
     trf!("{day} {month} {year}", day = date.day_of_month(), month = month(date), year = date.year())
 }
 
@@ -147,6 +152,18 @@ pub fn long(unix: i64) -> String {
     trf!("{weekday}, {date}, {time}", weekday = weekday(&d), date = day_month_year(&d), time = time(&d))
 }
 
+/// „joi, 17 dec. 2026, 14:00–15:00”, „joi, 17 dec. 2026, 22:00 – vineri, 18 dec. 2026, 02:00”; fără
+/// ore, „joi, 17 dec. 2026 – vineri, 18 dec. 2026”.
+pub fn span(from: &DateTime, to: Option<&DateTime>, hours: bool) -> String {
+    let whole = |d: &DateTime| trf!("{weekday}, {date}", weekday = weekday(d), date = day_month_year(d));
+    let with = |d: &DateTime, time: String| if hours { trf!("{date}, {time}", date = whole(d), time = time) } else { whole(d) };
+    match to.filter(|to| *to > from) {
+        None => with(from, time(from)),
+        Some(to) if from.ymd() == to.ymd() => with(from, format!("{}–{}", time(from), time(to))),
+        Some(to) => trf!("{from} – {to}", from = with(from, time(from)), to = with(to, time(to))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,6 +211,18 @@ mod tests {
         assert_eq!(range(&day("28.11.2026"), &day("3.12.2026")), "28 nov. – 3 dec.");
         assert_eq!(numeric(&day("3.2.2026")), "03.02.2026");
         assert!(parse_day("31.02.2026").is_none() && parse_day("azi").is_none());
+    }
+
+    #[test]
+    fn spans_of_events() {
+        let at = |d, h, m| DateTime::from_local(2026, 12, d, h, m, 0.0).unwrap();
+        let (from, day) = (at(17, 14, 0), at(17, 0, 0));
+        assert_eq!(span(&from, None, true), "joi, 17 dec. 2026, 14:00");
+        assert_eq!(span(&from, Some(&at(17, 15, 30)), true), "joi, 17 dec. 2026, 14:00–15:30");
+        assert_eq!(span(&from, Some(&at(18, 2, 0)), true), "joi, 17 dec. 2026, 14:00 – vineri, 18 dec. 2026, 02:00");
+        assert_eq!(span(&from, Some(&from), true), "joi, 17 dec. 2026, 14:00");
+        assert_eq!(span(&day, None, false), "joi, 17 dec. 2026");
+        assert_eq!(span(&day, Some(&at(19, 0, 0)), false), "joi, 17 dec. 2026 – sâmbătă, 19 dec. 2026");
     }
 
     #[test]

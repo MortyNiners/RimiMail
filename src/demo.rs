@@ -29,6 +29,8 @@ struct Set {
     trip: &'static str,
     /// Atașamentele primului mesaj.
     files: [&'static str; 2],
+    /// Invitația din mesajul echipei: titlul și locul.
+    meeting: (&'static str, &'static str),
     samples: [Sample; 7],
     folders: [FolderRow; 14],
     others: [Other; 22],
@@ -250,6 +252,12 @@ fn content(set: &Set, i: usize) -> Content {
             ],
             ..Default::default()
         },
+        3 => Content {
+            text,
+            parts: vec![part(0, "Document.pdf", "application/pdf", 96_000), part(1, "invite.ics", "text/calendar", 640)],
+            invite: invitation(set),
+            ..Default::default()
+        },
         4 => Content {
             text,
             html: Some(set.order.html.into()),
@@ -266,6 +274,21 @@ fn content(set: &Set, i: usize) -> Content {
         }
         _ => Content { text, ..Default::default() },
     }
+}
+
+/// O ședință de peste 9 zile, la 14:00, ținută de patru ori.
+fn invitation(set: &Set) -> Option<String> {
+    let day = glib::DateTime::now_local().ok()?.add_days(9).ok()?;
+    let start = glib::DateTime::from_local(day.year(), day.month(), day.day_of_month(), 14, 0, 0.0).ok()?;
+    let utc = |d: glib::DateTime| Some(d.to_utc().ok()?.format("%Y%m%dT%H%M%SZ").ok()?.to_string());
+    let (from, to) = (utc(start.clone())?, utc(start.add_hours(1).ok()?)?);
+    let ((title, place), (name, address)) = (set.meeting, set.samples[3].from);
+    let (title, place, me) = (title.replace(',', "\\,"), place.replace(',', "\\,"), set.accounts[set.samples[3].account].1);
+    Some(format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:lansare@demo.example\r\nDTSTART:{from}\r\nDTEND:{to}\r\n\
+         RRULE:FREQ=WEEKLY;COUNT=4\r\nSUMMARY:{title}\r\nLOCATION:{place}\r\nORGANIZER;CN=\"{name}\":mailto:{address}\r\n\
+         ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:{me}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    ))
 }
 
 /// Newsletterele vin ca html, anunțurile ca text.
@@ -404,6 +427,10 @@ mod tests {
             let order = set.samples[4].subject;
             let html = inbox.iter().find(|m| m.header.subject == order && store.content(m.id).unwrap().unwrap().html.is_some()).unwrap();
             assert_eq!(store.inline_images(html.id).unwrap().len(), 1);
+            let meetings: Vec<_> = inbox.iter().filter_map(|m| store.content(m.id).unwrap().unwrap().invite).collect();
+            let [meeting] = &meetings[..] else { panic!("{}", meetings.len()) };
+            let meeting = crate::invite::parse(meeting).unwrap();
+            assert!((meeting.title.as_str(), meeting.place.as_str()) == set.meeting && meeting.attendee(set.accounts[1].1).is_some());
             // Copiile din „Toate mesajele” nu dublează lista comună.
             let all = store.messages(&Filter { scope: Scope::Everywhere, ..Default::default() }).unwrap();
             let hidden = set.others.iter().filter(|o| matches!(set.folders[o.folder].1, Role::Junk | Role::Trash)).count();

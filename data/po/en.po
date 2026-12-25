@@ -66,7 +66,7 @@ msgstr "The message has no recipients."
 msgid "Adresa „{address}” nu e corectă."
 msgstr "The address “{address}” is not valid."
 
-#: src/engine.rs
+#: src/engine.rs src/ui/writing.rs
 msgid "Mesajul tocmai se trimite."
 msgstr "The message is being sent right now."
 
@@ -307,6 +307,11 @@ msgstr "message"
 msgctxt "fișier"
 msgid "imagine"
 msgstr "image"
+
+#: src/imap.rs
+msgctxt "fișier"
+msgid "invitație"
+msgstr "invitation"
 
 #: src/main.rs
 #, python-brace-format
@@ -630,7 +635,7 @@ msgstr "Open the inbox"
 msgid "Deschide {name}"
 msgstr "Open {name}"
 
-#: src/ui/attachments.rs src/ui/folder_menu.rs src/ui/group_row.rs src/ui/picking.rs src/ui/window.rs
+#: src/ui/attachments.rs src/ui/folder_menu.rs src/ui/group_row.rs src/ui/invite.rs src/ui/picking.rs src/ui/window.rs
 #, python-brace-format
 msgid "{first}, {second}"
 msgstr "{first}, {second}"
@@ -708,6 +713,14 @@ msgstr "No app can open this file"
 #, python-brace-format
 msgid "„{name}” se poate salva și deschide mai târziu."
 msgstr "“{name}” can be saved and opened later."
+
+#: src/ui/attachments.rs
+msgid "Nicio aplicație de calendar"
+msgstr "No calendar app"
+
+#: src/ui/attachments.rs
+msgid "Evenimentul se poate salva și deschide mai târziu."
+msgstr "You can save the event and open it later."
 
 #: src/ui/attachments.rs
 #, python-brace-format
@@ -1054,6 +1067,11 @@ msgstr "{from} – {to}"
 msgid "{weekday}, {date}, {time}"
 msgstr "{weekday}, {date}, {time}"
 
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{weekday}, {date}"
+msgstr "{weekday}, {date}"
+
 #: src/ui/filters.rs
 msgid "azi"
 msgstr "today"
@@ -1328,6 +1346,205 @@ msgstr "group expanded"
 #: src/ui/group_row.rs
 msgid "grup închis"
 msgstr "group collapsed"
+
+#. butoanele cu care se răspunde la o invitație
+#: src/ui/invite.rs
+msgid "Particip"
+msgstr "Going"
+
+#: src/ui/invite.rs
+msgid "Poate"
+msgstr "Maybe"
+
+#: src/ui/invite.rs
+msgid "Nu particip"
+msgstr "Not going"
+
+#: src/ui/invite.rs
+msgid "Deschide în calendar"
+msgstr "Open in calendar"
+
+#: src/ui/invite.rs
+msgid "Invitație"
+msgstr "Invitation"
+
+#: src/ui/invite.rs src/ui/widgets.rs
+msgid "Ales acum"
+msgstr "Currently selected"
+
+#: src/ui/invite.rs
+msgid "Unele date diferă."
+msgstr "Some dates are different."
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Organizator: {name}"
+msgstr "Organizer: {name}"
+
+#: src/ui/invite.rs
+msgid "Eveniment fără titlu"
+msgstr "Untitled event"
+
+#: src/ui/invite.rs
+msgid "Eveniment anulat"
+msgstr "Event canceled"
+
+#: src/ui/invite.rs
+msgid "Există o invitație mai nouă"
+msgstr "There is a newer invitation"
+
+#: src/ui/invite.rs
+msgid "Adresa contului nu e printre invitați"
+msgstr "This account’s address is not on the guest list"
+
+#: src/ui/invite.rs
+msgid "A trecut"
+msgstr "This event is over"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Răspunsul merge la {address}"
+msgstr "Your reply goes to {address}"
+
+#: src/ui/invite.rs
+msgid "Răspunsul se trimite…"
+msgstr "Sending your reply…"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Ai răspuns: {answer}"
+msgstr "You replied: {answer}"
+
+#: src/ui/invite.rs
+msgid "S-a schimbat de când ai răspuns"
+msgstr "This has changed since you replied"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} participă"
+msgstr "{name} is going"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} poate participă"
+msgstr "{name} might go"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} nu participă"
+msgstr "{name} is not going"
+
+#. ora și fusul orar, când fusul nu e cunoscut
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{when} ({zone})"
+msgstr "{when} ({zone})"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "În fiecare zi"
+msgid_plural "La fiecare {n} de zile"
+msgstr[0] "Every day"
+msgstr[1] "Every {n} days"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "În fiecare săptămână"
+msgid_plural "La fiecare {n} de săptămâni"
+msgstr[0] "Every week"
+msgstr[1] "Every {n} weeks"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "În fiecare lună"
+msgid_plural "La fiecare {n} de luni"
+msgstr[0] "Every month"
+msgstr[1] "Every {n} months"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "În fiecare an"
+msgid_plural "La fiecare {n} de ani"
+msgstr[0] "Every year"
+msgstr[1] "Every {n} years"
+
+#: src/ui/invite.rs
+msgid "Se repetă"
+msgstr "Repeats"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{first} și {last}"
+msgstr "{first} and {last}"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{every}, până pe {date}"
+msgstr "{every}, until {date}"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{every}, o singură dată"
+msgid_plural "{every}, de {n} de ori"
+msgstr[0] "{every}, once"
+msgstr[1] "{every}, {n} times"
+
+#. subiectul răspunsului la o invitație
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Particip: {title}"
+msgstr "Accepted: {title}"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Poate particip: {title}"
+msgstr "Maybe: {title}"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Nu particip: {title}"
+msgstr "Declined: {title}"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} participă la „{title}”, {when}."
+msgstr "{name} is going to “{title}”, {when}."
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} poate participă la „{title}”, {when}."
+msgstr "{name} might go to “{title}”, {when}."
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "{name} nu participă la „{title}”, {when}."
+msgstr "{name} is not going to “{title}”, {when}."
+
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
+msgstr "You can’t reply to this invitation from here"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Răspunsul nu s-a putut salva: {error}"
+msgstr "Your reply couldn’t be saved: {error}"
+
+#: src/ui/invite.rs
+msgid "Răspuns trimis"
+msgstr "Reply sent"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Răspunsul a rămas în Ciorne. {reason}"
+msgstr "Your reply is still in Drafts. {reason}"
+
+#: src/ui/invite.rs
+msgid "Invitația nu s-a putut pregăti"
+msgstr "The invitation couldn’t be prepared"
+
+#: src/ui/invite.rs src/ui/rich_view.rs
+msgid "Mesajul nu poate fi citit."
+msgstr "The message can’t be read."
 
 #: src/ui/keys.rs
 msgid "Prin mesaje"
@@ -2306,10 +2523,6 @@ msgstr "Open anyway"
 msgid "Pagina nu s-a putut pregăti"
 msgstr "Couldn’t prepare the page"
 
-#: src/ui/rich_view.rs
-msgid "Mesajul nu poate fi citit."
-msgstr "The message can’t be read."
-
 #: src/ui/row.rs
 msgid "Amânat"
 msgstr "Snoozed"
@@ -2350,6 +2563,11 @@ msgstr "Seen"
 #: src/ui/sections.rs
 msgid "Citite"
 msgstr "Read"
+
+#: src/ui/sending.rs
+#, python-brace-format
+msgid "Răspunsul pleacă în {seconds} s"
+msgstr "Sending your reply in {seconds} s"
 
 #: src/ui/sending.rs
 #, python-brace-format
@@ -2681,10 +2899,6 @@ msgstr "Minimize"
 #: src/ui/widgets.rs
 msgid "Maximizează"
 msgstr "Maximize"
-
-#: src/ui/widgets.rs
-msgid "Ales acum"
-msgstr "Currently selected"
 
 #: src/ui/window.rs
 msgid "Cele mai noi"

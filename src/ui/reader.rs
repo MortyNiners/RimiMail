@@ -11,6 +11,7 @@ use gtk::{gdk, glib, graphene};
 use super::attachments::Attachments;
 use super::conversation::Strip;
 use super::glass::{Glass, GlassHost, Optics};
+use super::invite::{self, InviteCard};
 use super::logo::Logo;
 use super::frames::What;
 use super::motion::{self, Icon, Rise};
@@ -18,6 +19,7 @@ use super::rich_view::{self, PROSE_WIDTH, RichView};
 use super::web_view::{Images, Mail, WebMail};
 use super::{date, left_clamp, row, widgets};
 use crate::imap::MailError;
+use crate::invite::Answer;
 use crate::model::{Account, Content, Message, Part, Role};
 use crate::{rich, text};
 
@@ -57,6 +59,10 @@ pub enum Ask {
     SaveMessage,
     /// Mesajul așa cum a venit, ca text.
     Source,
+    /// Răspunsul la invitația din mesaj.
+    Answer(Answer),
+    /// Evenimentul din invitație, în aplicația de calendar.
+    OpenInvite,
 }
 
 pub struct Reader {
@@ -97,6 +103,7 @@ pub struct Reader {
     images_band: gtk::Box,
     /// Desenul nu a mers: se vede varianta simplă.
     plain_band: gtk::Box,
+    pub invite: InviteCard,
     body: RichView,
     quote_button: gtk::Button,
     quote: RichView,
@@ -312,6 +319,8 @@ impl Reader {
             content.append(band);
         }
         images_band.set_margin_bottom(12);
+        let invite = InviteCard::new(ask.clone());
+        content.append(&invite.widget);
         content.append(&body);
         content.append(&quote_button);
         content.append(&quote_card);
@@ -410,7 +419,7 @@ impl Reader {
 
         Self {
             widget, more, star, back, controls, close, back_glass, groups, page, rise, stack, error, subject, avatar, sender, address,
-            to, clip, date, account, details_link, details, unsubscribe, strip, draft_band, web_band, long_band, long_web_band, web, images_band, plain_band, body, quote_button, quote,
+            to, clip, date, account, details_link, details, unsubscribe, strip, draft_band, web_band, long_band, long_web_band, web, images_band, plain_band, invite, body, quote_button, quote,
             attachments, waiting, wait_timer: Rc::default(), placed: RefCell::default(), scroller, archive, trash, role: Cell::new(Role::Inbox), shown: Cell::default(), shown_id: Cell::default(),
             starred: Cell::default(),
         }
@@ -482,6 +491,7 @@ impl Reader {
         self.web.widget.set_visible(false);
         self.images_band.set_visible(false);
         self.plain_band.set_visible(false);
+        self.invite.hide();
         self.unsubscribe.set_visible(false);
         self.body.clear();
         self.quote.clear();
@@ -623,7 +633,7 @@ impl Reader {
         let mut print = DefaultHasher::new();
         (message.id, &content.text, &content.html, images.len(), &content.unsubscribe).hash(&mut print);
         let mut files = DefaultHasher::new();
-        content.partial.hash(&mut files);
+        (content.partial, content.invite.is_some()).hash(&mut files);
         for part in &content.parts {
             (part.index, &part.name, part.size).hash(&mut files);
         }
@@ -646,7 +656,9 @@ impl Reader {
         let drawn = content.html.as_deref().zip(doc.as_ref()).filter(|_| message.role != Role::Drafts);
         self.web.widget.set_visible(drawn.is_some());
         self.body.set_visible(drawn.is_none());
-        self.strip.widget.set_margin_bottom(if drawn.is_some() { 12 } else { 0 });
+        for above in [self.strip.widget.upcast_ref::<gtk::Widget>(), self.invite.widget.upcast_ref()] {
+            above.set_margin_bottom(if drawn.is_some() { 12 } else { 0 });
+        }
         if let Some((html, doc)) = drawn {
             self.body.clear();
             self.quote.clear();
@@ -688,6 +700,8 @@ impl Reader {
                 let (body, quote) = text::split_quote(&shown);
                 let empty = body.trim().is_empty() && quote.is_none();
                 self.body.show_text(if empty { tr!("(mesaj fără text)") } else { body });
+                // O invitație spune singură totul.
+                self.body.set_visible(!(empty && content.invite.is_some()));
                 self.quote.show_text(quote.unwrap_or_default());
                 quote.is_some()
             }
@@ -732,7 +746,8 @@ impl Reader {
         // O imagine care se vede deja în text nu mai e și atașament.
         let placed = self.placed.borrow();
         let seen = |p: &Part| p.inline && placed.iter().any(|id| rich_view::same_id(id, &p.cid));
-        let parts: Vec<&Part> = content.parts.iter().filter(|p| !seen(p)).collect();
+        let covered = invite::covers(content);
+        let parts: Vec<&Part> = content.parts.iter().filter(|p| !seen(p) && !covered(p)).collect();
         self.attachments.show(&parts, content.partial);
         self.clip.set_visible(!self.attachments.is_empty());
     }
@@ -793,7 +808,7 @@ fn resting() -> gtk::Box {
 }
 
 /// Numele pretinde că e altă adresă decât cea de la care a venit mesajul?
-fn false_address(name: &str, address: &str) -> bool {
+pub(super) fn false_address(name: &str, address: &str) -> bool {
     let name = name.trim_matches(['\'', '"', '<', '>', ' ']);
     !address.is_empty() && name.contains('@') && !name.eq_ignore_ascii_case(address)
 }

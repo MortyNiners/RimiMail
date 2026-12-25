@@ -71,7 +71,7 @@ impl Window {
     }
 
     /// Mesajul din acest loc, cu starea lui de acum.
-    fn message_in(&self, spot: &Spot) -> Option<Message> {
+    pub(super) fn message_in(&self, spot: &Spot) -> Option<Message> {
         match spot {
             Spot::Main => self.opened.get().and_then(|id| self.find(id)),
             Spot::Own(own) => self.stored(own.id.get()),
@@ -124,6 +124,8 @@ impl Window {
             Ask::Print => self.print(spot, &message),
             Ask::SaveMessage => self.fetch(spot, message.id, Vec::new(), Then::SaveMessage),
             Ask::Source => self.fetch(spot, message.id, Vec::new(), Then::ShowSource),
+            Ask::Answer(answer) => self.answer_invite(spot, &message, answer),
+            Ask::OpenInvite => self.open_invite(spot, &message),
         }
     }
 
@@ -231,6 +233,7 @@ impl Window {
                 let images = or_default(self.store.borrow().inline_images(message.id));
                 let allow = Images::for_mail(self.settings.borrow().images, message.role);
                 reader.show_content(message, &content, images, allow);
+                self.show_invite(spot, message, &content);
                 if content.partial {
                     // Un mesaj adus din timp doar în parte: deschiderea cere și restul.
                     let online = self.states.borrow().get(&message.account_id).is_some_and(|s| !matches!(s, State::Failed(_)));

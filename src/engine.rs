@@ -2347,6 +2347,7 @@ impl Engine {
             in_reply_to: (!draft.in_reply_to.is_empty()).then_some(draft.in_reply_to),
             references: draft.references.split_whitespace().map(str::to_owned).collect(),
             message_id: draft.message_id,
+            calendar: (!draft.calendar.is_empty()).then_some(draft.calendar),
         })
         .map_err(|e| match e {
             ComposeError::NoRecipients => tr!("Mesajul nu are niciun destinatar.").to_owned(),
@@ -3740,6 +3741,39 @@ mod tests {
             assert!(failure.unsure && failure.text.contains("nu a răspuns"), "{failure:?}");
             let back = b.store().draft(id).unwrap().unwrap();
             assert!(back.unsure && back.message_id.as_deref() == Some("m1@x"));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_invitation_comes_whole_and_a_failed_answer_is_not_remembered() {
+        use crate::invite::{self, Answer, tests::GOOGLE};
+        local(async {
+            let fake = Fake::new();
+            fake.borrow_mut().add(10, &[], format!("From: Ana <ana@firma.example>\r\nSubject: invitatie\r\nMessage-ID: <i@x>\r\nContent-Type: multipart/alternative; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nTe invit\r\n--x\r\nContent-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n{GOOGLE}--x--\r\n"));
+            let b = Bench::new(fake);
+            b.visit(Vec::new()).await.unwrap();
+            assert!(b.has("invitatie") == Held::Whole);
+            let id = b.id("invitatie");
+            let ics = b.store().content(id).unwrap().unwrap().invite.unwrap();
+            let event = invite::parse(&ics).unwrap();
+            assert_eq!(event.title, "Ședință de proiect");
+
+            // Un port local pe care sigur nu ascultă nimeni.
+            let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            let mut settings = b.account.settings.clone();
+            settings.email = "eu@example.com".into();
+            (settings.smtp_host, settings.smtp_port) = ("127.0.0.1".into(), port);
+            let account_id = b.store().add_account(&settings).unwrap();
+            b.engine.secrets.set("eu@example.com", "secret").await.unwrap();
+            let calendar = invite::reply(&ics, "eu@example.com", "", Answer::Yes, 0).unwrap();
+            let to = vec![crate::compose::Person { name: String::new(), email: event.organizer.email }];
+            let draft = crate::model::Draft { account_id, to, calendar: calendar.clone(), answers: Some(id), ..Default::default() };
+            let draft = b.store().save_draft(&draft, 1).unwrap();
+            assert!(!b.engine.send(draft).await.unwrap_err().unsure);
+            assert_eq!(b.store().reply_to(account_id, &event.uid, "").unwrap(), None);
+            assert_eq!(b.store().draft(draft).unwrap().unwrap().calendar, calendar);
+            assert!(!b.store().message(id).unwrap().unwrap().header.flags.answered);
         })
         .await;
     }

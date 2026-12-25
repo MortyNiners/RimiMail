@@ -35,6 +35,7 @@ use super::triage::Undo;
 use super::{attachments, date, row, widgets};
 use crate::engine::{self, Command, Event, State};
 use crate::imap::MailError;
+use crate::invite::Answer;
 use crate::model::{Account, Filter, Folder, Kind, Mark, Message, Role, Scope, Sort};
 use crate::provider::Provider;
 use crate::settings::{ListLook, Settings, Theme};
@@ -145,6 +146,8 @@ pub struct Window {
     pub(super) own: RefCell<Vec<Rc<OwnWindow>>>,
     /// Mesajele trimise care încă se pot opri.
     pub(super) held: RefCell<Vec<Held>>,
+    /// Răspunsurile la invitații care încă nu au ajuns: ciorna, apoi mesajul cu invitația.
+    pub(super) answering: RefCell<HashMap<i64, (i64, Answer)>>,
     /// Dosarul cerut serverului: contul și numele.
     pub(super) new_folder: RefCell<Option<(i64, String)>>,
     /// Mesajele pentru care s-a cerut deja rândul de sub subiect.
@@ -407,6 +410,7 @@ impl Window {
                 guest: RefCell::default(),
                 own: RefCell::default(),
                 held: RefCell::default(),
+                answering: RefCell::default(),
                 new_folder: RefCell::default(),
                 previewed: RefCell::default(),
                 rest_timer: RefCell::default(),
@@ -857,8 +861,8 @@ impl Window {
         }
     }
 
-    fn finish_quit(self: &Rc<Self>) {
-        if !self.quitting.get() || !self.composers.borrow().is_empty() {
+    pub(super) fn finish_quit(self: &Rc<Self>) {
+        if !self.quitting.get() || !self.composers.borrow().is_empty() || !self.answering.borrow().is_empty() {
             return;
         }
         if self.copies.get() == 0 {
@@ -971,6 +975,9 @@ impl Window {
                 self.schedule_reload();
             }
             Event::Sent { draft, result } => {
+                if self.answer_sent(draft, &result) {
+                    return;
+                }
                 let composer = self.composers.borrow().iter().find(|c| c.id() == Some(draft)).cloned();
                 match (result, composer) {
                     (Ok(()), composer) => {

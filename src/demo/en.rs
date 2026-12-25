@@ -15,6 +15,7 @@ pub static SET: Set = Set {
     colleague: "colleague",
     trip: "Weekend in the mountains",
     files: ["December invoice 2026.pdf", "Hours worked.xlsx"],
+    meeting: ("Launch meeting", "Room 2, first floor"),
     samples: SAMPLES,
     folders: FOLDERS,
     others: OTHERS,

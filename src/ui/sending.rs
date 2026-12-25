@@ -11,9 +11,36 @@ use super::composer::Composer;
 use super::window::Window;
 use crate::engine::Command;
 
+/// Ce așteaptă să plece.
+#[derive(Clone)]
+pub(super) enum Waiting {
+    Composer(Rc<Composer>),
+    /// Răspunsul la o invitație: ciorna lui.
+    Answer(i64),
+}
+
+impl PartialEq for Waiting {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Composer(a), Self::Composer(b)) => Rc::ptr_eq(a, b),
+            (Self::Answer(a), Self::Answer(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+impl Waiting {
+    fn words(&self, seconds: u64) -> String {
+        match self {
+            Self::Composer(_) => words(seconds),
+            Self::Answer(_) => trf!("Răspunsul pleacă în {seconds} s", seconds = seconds),
+        }
+    }
+}
+
 /// Un mesaj care așteaptă.
 pub(super) struct Held {
-    composer: Rc<Composer>,
+    what: Waiting,
     made: Instant,
     /// Lipsește când fereastra principală nu se vede: atunci numără chiar fereastra de scriere.
     toast: Option<adw::Toast>,
@@ -30,51 +57,56 @@ fn left(until: Instant, now: Instant) -> u64 {
 }
 
 impl Window {
-    /// Mesajul e gata și salvat. Pleacă acum sau după timpul ales în setări.
-    pub(super) fn hold(self: &Rc<Self>, composer: &Rc<Composer>) {
+    /// Mesajul e gata și salvat. Pleacă acum sau după timpul ales în setări; până atunci se poate opri
+    /// din `toasts`.
+    pub(super) fn hold(self: &Rc<Self>, what: Waiting, toasts: &adw::ToastOverlay) {
         let seconds = u64::from(self.settings.borrow().undo_send);
         if seconds == 0 {
-            return self.dispatch(composer);
+            return self.dispatch(&what);
         }
-        let toast = (self.window.is_mapped() && !self.window.is_suspended()).then(|| {
+        let seen = matches!(what, Waiting::Answer(_)) || (self.window.is_mapped() && !self.window.is_suspended());
+        let toast = seen.then(|| {
             // Stă cât numără, și înaintea altor mesaje: în spatele lor nu s-ar mai putea opri nimic.
             let toast = adw::Toast::builder()
-                .title(words(seconds))
+                .title(what.words(seconds))
                 .use_markup(false)
                 .button_label(tr!("Anulează"))
                 .timeout(0)
                 .priority(adw::ToastPriority::High)
                 .build();
-            toast.connect_button_clicked(glib::clone!(#[weak(rename_to = this)] self, #[weak] composer, move |_| this.take_back(&composer)));
-            self.toasts.add_toast(toast.clone());
+            toast.connect_button_clicked(glib::clone!(#[weak(rename_to = this)] self, #[strong] what, move |_| this.take_back(&what)));
+            toasts.add_toast(toast.clone());
             toast
         });
-        match &toast {
-            Some(_) => composer.window.set_visible(false),
-            None => composer.count_down(&words(seconds)),
+        if let Waiting::Composer(composer) = &what {
+            match &toast {
+                Some(_) => composer.window.set_visible(false),
+                None => composer.count_down(&words(seconds)),
+            }
         }
         let made = Instant::now();
         let until = made + Duration::from_secs(seconds);
         let timer = glib::timeout_add_local(Duration::from_secs(1), glib::clone!(
-            #[weak(rename_to = this)] self, #[weak] composer, #[strong] toast, #[upgrade_or] glib::ControlFlow::Break,
+            #[weak(rename_to = this)] self, #[strong] what, #[strong] toast, #[upgrade_or] glib::ControlFlow::Break,
             move || {
-                match (left(until, Instant::now()), &toast) {
-                    (0, _) => {
-                        this.dispatch(&composer);
+                match (left(until, Instant::now()), &toast, &what) {
+                    (0, ..) => {
+                        this.dispatch(&what);
                         return glib::ControlFlow::Break;
                     }
-                    (seconds, Some(toast)) => toast.set_title(&words(seconds)),
-                    (seconds, None) => composer.count_down(&words(seconds)),
+                    (seconds, Some(toast), _) => toast.set_title(&what.words(seconds)),
+                    (seconds, None, Waiting::Composer(composer)) => composer.count_down(&words(seconds)),
+                    (_, None, Waiting::Answer(_)) => {}
                 }
                 glib::ControlFlow::Continue
             }
         ));
-        self.held.borrow_mut().push(Held { composer: composer.clone(), made, toast, timer });
+        self.held.borrow_mut().push(Held { what, made, toast, timer });
     }
 
     /// Nu mai așteaptă. Întoarce false dacă nici nu aștepta.
-    fn release(&self, composer: &Rc<Composer>) -> bool {
-        let at = self.held.borrow().iter().position(|h| Rc::ptr_eq(&h.composer, composer));
+    pub(super) fn release(&self, what: &Waiting) -> bool {
+        let at = self.held.borrow().iter().position(|h| h.what == *what);
         let Some(Held { toast, timer, .. }) = at.map(|at| self.held.borrow_mut().remove(at)) else { return false };
         if let Some(toast) = toast {
             toast.dismiss();
@@ -84,42 +116,55 @@ impl Window {
     }
 
     /// Îl dă motorului; de aici nu mai e cale întoarsă.
-    fn dispatch(self: &Rc<Self>, composer: &Rc<Composer>) {
-        self.release(composer);
-        let sent = composer.id().is_some_and(|id| self.send(Command::Send(id)));
-        if sent {
-            composer.on_its_way();
-        } else {
-            composer.failed(&tr!("Modul demo nu trimite mesaje.").to_owned().into());
-            composer.window.present();
+    fn dispatch(self: &Rc<Self>, what: &Waiting) {
+        self.release(what);
+        match what {
+            Waiting::Composer(composer) => {
+                let sent = composer.id().is_some_and(|id| self.send(Command::Send(id)));
+                if sent {
+                    composer.on_its_way();
+                } else {
+                    composer.failed(&tr!("Modul demo nu trimite mesaje.").to_owned().into());
+                    composer.window.present();
+                }
+            }
+            Waiting::Answer(draft) => {
+                if !self.send(Command::Send(*draft)) {
+                    self.forget_answer(*draft);
+                    self.toast(tr!("Modul demo nu trimite mesaje."));
+                }
+            }
         }
     }
 
-    /// „Anulează”: fereastra de scriere revine exact cum era.
-    pub(super) fn take_back(self: &Rc<Self>, composer: &Rc<Composer>) {
-        if self.release(composer) {
-            composer.resume();
+    /// „Anulează”: fereastra de scriere sau butoanele invitației revin exact cum erau.
+    pub(super) fn take_back(self: &Rc<Self>, what: &Waiting) {
+        if self.release(what) {
+            match what {
+                Waiting::Composer(composer) => composer.resume(),
+                Waiting::Answer(draft) => self.forget_answer(*draft),
+            }
         }
     }
 
     /// Ctrl+Z, când ultimul lucru făcut e o trimitere care încă așteaptă.
     pub(super) fn take_back_last(self: &Rc<Self>, other: Option<Instant>) -> bool {
-        let last = self.held.borrow().last().filter(|h| other.is_none_or(|at| at < h.made)).map(|h| h.composer.clone());
-        if let Some(composer) = &last {
-            self.take_back(composer);
+        let last = self.held.borrow().last().filter(|h| other.is_none_or(|at| at < h.made)).map(|h| h.what.clone());
+        if let Some(what) = &last {
+            self.take_back(what);
         }
         last.is_some()
     }
 
     /// Ciorna deschisă din „Ciorne” cât încă așteaptă: cine o deschide vrea să o schimbe.
-    pub(super) fn is_held(&self, composer: &Rc<Composer>) -> bool {
-        self.held.borrow().iter().any(|h| Rc::ptr_eq(&h.composer, composer))
+    pub(super) fn is_held(&self, what: &Waiting) -> bool {
+        self.held.borrow().iter().any(|h| h.what == *what)
     }
 
     /// Utilizatorul oprește aplicația: ce a trimis pleacă întâi.
     pub(super) fn send_held(self: &Rc<Self>) {
-        let waiting: Vec<_> = self.held.borrow().iter().map(|h| h.composer.clone()).collect();
-        waiting.iter().for_each(|composer| self.dispatch(composer));
+        let waiting: Vec<_> = self.held.borrow().iter().map(|h| h.what.clone()).collect();
+        waiting.iter().for_each(|what| self.dispatch(what));
     }
 }
 

@@ -344,9 +344,37 @@ pub fn launch(parent: &gtk::Window, path: PathBuf, web: bool) {
         );
         return offer_save(&alert, parent, path);
     };
+    start(parent, &app, path);
+}
+
+/// Un eveniment se deschide doar într-un calendar: când nu e niciunul, sistemul ar alege editorul de text.
+pub fn open_calendar(parent: &gtk::Window, path: PathBuf) {
+    let none = |parent: &gtk::Window, path| {
+        let alert = adw::AlertDialog::new(Some(tr!("Nicio aplicație de calendar")), Some(tr!("Evenimentul se poate salva și deschide mai târziu.")));
+        offer_save(&alert, parent, path);
+    };
+    // Din Flatpak nu se văd aplicațiile sistemului; alege portalul.
+    if Path::new("/.flatpak-info").exists() {
+        glib::spawn_future_local(glib::clone!(#[weak] parent, async move {
+            if open_by_portal(&path).await.is_err() {
+                none(&parent, path);
+            }
+        }));
+        return;
+    }
+    let known = gio::AppInfo::recommended_for_type("text/calendar");
+    let usual = gio::AppInfo::default_for_type("text/calendar", false);
+    let app = known.iter().find(|app| usual.as_ref().is_some_and(|usual| usual.equal(*app))).or(known.first());
+    match app {
+        Some(app) => start(parent, app, path),
+        None => none(parent, path),
+    }
+}
+
+fn start(parent: &gtk::Window, app: &gio::AppInfo, path: PathBuf) {
     // Aplicațiile snap nu văd dosarele ascunse, deci nici ~/.cache. Portalul le dă acces la fișier.
     let snap = app.commandline().is_some_and(|c| c.to_string_lossy().contains("/snap/bin/"));
-    glib::spawn_future_local(glib::clone!(#[weak] parent, async move {
+    glib::spawn_future_local(glib::clone!(#[weak] parent, #[strong] app, async move {
         if snap && open_by_portal(&path).await.is_ok() {
             return;
         }

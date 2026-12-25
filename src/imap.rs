@@ -1477,6 +1477,7 @@ pub fn content(raw: &[u8], cut: Option<usize>) -> (Content, Images) {
     // O parte ascunsă din listă fiindcă pare din text trebuie să chiar apară în text.
     let shown = out.html.as_deref().map(shown_ids).unwrap_or_default();
     let mut room = MAX_IMAGES;
+    let mut best = 0;
     for (index, part) in attachments(&msg).enumerate() {
         let cid = part.content_id().map(|id| text::header_line(id, MAX_ADDRESS)).unwrap_or_default();
         let cid = cid.trim_matches(['<', '>']).to_owned();
@@ -1495,9 +1496,33 @@ pub fn content(raw: &[u8], cut: Option<usize>) -> (Content, Images) {
             size += if part.encoding() == Encoding::Base64 { rest / 4 * 3 } else { rest };
         }
         let name = part_name(&part, &mime);
+        // Partea făcută pentru programe are întâietate față de fișierul atașat.
+        let rank = match mime.as_str() {
+            "text/calendar" => 2,
+            _ if is_calendar(&mime, &name) => 1,
+            _ => 0,
+        };
+        if ended && rank > best && size <= crate::invite::MAX {
+            let text = clean(&calendar_text(&part));
+            if crate::invite::parse(&text).is_some() {
+                (best, out.invite) = (rank, Some(text));
+            }
+        }
         out.parts.push(Part { index, name, mime, size: size as u64, inline, cid });
     }
     (out, images)
+}
+
+/// Un fișier de calendar, orice tip i-a dat expeditorul.
+pub fn is_calendar(mime: &str, name: &str) -> bool {
+    matches!(mime, "text/calendar" | "application/ics") || name.to_lowercase().ends_with(".ics")
+}
+
+fn calendar_text(part: &MessagePart) -> String {
+    let raw = part.decoded();
+    let text = part.text().map_or_else(|| String::from_utf8_lossy(&raw).into_owned(), |text| text.into_owned());
+    // O literă tăiată de îndoitura rândului se vede doar după ce se lipesc la loc bucățile.
+    if text.contains('\u{FFFD}') { String::from_utf8(crate::invite::unfolded(&raw)).unwrap_or(text) } else { text }
 }
 
 /// Părțile care nu sunt textul mesajului, în ordinea din el. Cele dintr-un mesaj atașat
@@ -1616,6 +1641,13 @@ pub fn save_source(raw: &[u8], dir: &Path) -> std::io::Result<PathBuf> {
     Ok(path)
 }
 
+/// Scrie invitația într-un fișier pe care îl poate deschide un calendar.
+pub fn save_calendar(ics: &str, dir: &Path) -> std::io::Result<PathBuf> {
+    let path = private_dir(dir)?.join(safe_name(&format!("{}.ics", tr!("fișier" => "invitație"))));
+    write_private(&path, ics.as_bytes())?;
+    Ok(path)
+}
+
 /// Scrie atașamentele cerute (fără listă: toate, în afară de cele din text) într-un dosar nou
 /// din `dir`, pe care îl vede doar utilizatorul. Întoarce fișierele în ordinea cerută.
 pub fn save_parts(raw: &[u8], known: &[Part], wanted: &[usize], dir: &Path) -> std::io::Result<Vec<PathBuf>> {
@@ -1673,7 +1705,7 @@ pub mod tests {
 
     #[test]
     fn names_given_to_files_are_safe_in_every_language() {
-        for key in [mark!("fișier" => "mesaj"), mark!("fișier" => "imagine"), mark!("fișier" => "atașament")] {
+        for key in [mark!("fișier" => "mesaj"), mark!("fișier" => "imagine"), mark!("fișier" => "atașament"), mark!("fișier" => "invitație")] {
             for name in crate::i18n::every(key) {
                 assert_eq!(safe_name(&format!("{name}.eml")), format!("{name}.eml"));
             }
@@ -1992,6 +2024,59 @@ pub mod tests {
         );
         assert_eq!((images.len(), images[0].0), (1, 0));
         assert!(!c.partial);
+    }
+
+    #[test]
+    fn invitations_in_every_shape() {
+        use crate::invite::{MAX, tests::GOOGLE};
+        let part = |kind: &str, rest: &str| format!("Content-Type: {kind}\r\n{rest}\r\n{GOOGLE}");
+        let (own, file) = (part("text/calendar; charset=UTF-8; method=REQUEST", ""), part("application/ics; name=\"invite.ics\"", "Content-Disposition: attachment; filename=\"invite.ics\"\r\n"));
+        let plain = "Content-Type: text/plain\r\n\r\nTe invit";
+        let both = |parts: &[&str]| mixed(parts).replace("multipart/mixed", "multipart/alternative");
+        let inner = format!("Content-Type: multipart/alternative; boundary=y\r\n\r\n--y\r\n{plain}\r\n--y\r\n{own}\r\n--y--");
+        for (raw, text, parts) in [
+            (mixed(&[&inner, &file]), "Te invit", 2),
+            (both(&[plain, "Content-Type: text/html\r\n\r\n<p>Te invit</p>", &own]), "Te invit", 1),
+            (both(&[plain, &own]), "Te invit", 1),
+            (format!("Subject: s\r\n{own}"), "", 1),
+            (mixed(&[plain, &part("text/calendar; name=a.ics", "Content-Disposition: inline\r\n")]), "Te invit", 1),
+            (mixed(&[plain, &file]), "Te invit", 1),
+            (mixed(&[plain, &part("application/octet-stream; name=a.ICS", "")]), "Te invit", 1),
+        ] {
+            let (c, _) = content(raw.as_bytes(), None);
+            assert_eq!((c.text.as_str(), c.parts.len()), (text, parts), "{raw}");
+            assert_eq!(c.invite.map(|i| i.trim_end().to_owned()).as_deref(), Some(GOOGLE.trim_end()), "{raw}");
+        }
+        // Tăiată, prea mare sau fără eveniment: rămâne doar atașament.
+        let raw = mixed(&[plain, &own]);
+        let (c, _) = content(&raw.as_bytes()[..raw.len() - 60], Some(raw.len()));
+        assert_eq!((c.invite, c.parts.len()), (None, 1));
+        for text in [GOOGLE.replace("SEQUENCE:1", &format!("X-A:{}", "a".repeat(MAX))), GOOGLE.replace("VEVENT", "VTODO")] {
+            let (c, _) = content(mixed(&[plain, &format!("Content-Type: text/calendar\r\n\r\n{text}")]).as_bytes(), None);
+            assert_eq!((c.invite, c.parts.len()), (None, 1));
+        }
+        // O literă tăiată de îndoitură și un alt set de caractere.
+        let cut = [b"Content-Type: text/calendar; charset=utf-8\r\n\r\n", GOOGLE.replace("Ședință", "\u{1}").as_bytes()].concat();
+        let at = cut.iter().position(|b| *b == 1).unwrap();
+        let cut = [&cut[..at], b"\xC8\r\n \x98edin\xC8\x9B\xC4\x83", &cut[at + 1..]].concat();
+        let old = [b"Content-Type: text/calendar; charset=iso-8859-2\r\n\r\n", GOOGLE.replace("Ședință", "\u{1}").replace("Bună", "Buna").as_bytes()].concat();
+        let old: Vec<u8> = old.into_iter().flat_map(|b| if b == 1 { b"\xAAedin\xFE\xE3".to_vec() } else { vec![b] }).collect();
+        for (raw, title) in [(cut, "Ședință de proiect"), (old, "Şedinţă de proiect")] {
+            let invite = content(&raw, None).0.invite.unwrap();
+            assert_eq!(crate::invite::parse(&invite).unwrap().title, title);
+        }
+    }
+
+    #[test]
+    fn an_invitation_is_saved_only_for_the_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = std::env::temp_dir().join(format!("rimimail-ics-{}", crate::compose::random_name()));
+        let path = save_calendar("BEGIN:VCALENDAR\r\n", &base).unwrap();
+        assert_eq!(path.file_name().unwrap(), "invitație.ics");
+        assert_eq!(std::fs::read(&path).unwrap(), b"BEGIN:VCALENDAR\r\n");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&path), mode(path.parent().unwrap())), (0o600, 0o700));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]
