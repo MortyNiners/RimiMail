@@ -11,1430 +11,1430 @@ msgstr ""
 #: src/compose.rs src/imap.rs src/ui/attachments.rs
 msgctxt "fișier"
 msgid "atașament"
-msgstr ""
+msgstr "вкладення"
 
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
-msgstr ""
+msgstr "Цього облікового запису більше немає."
 
 #. en: A message is being sent right now. Try again in a minute.
 #: src/engine.rs
 msgid "Un mesaj tocmai se trimite. Încearcă peste un minut."
-msgstr ""
+msgstr "Зараз надсилається лист. Спробуйте за хвилину."
 
 #. en: The rest of the message will download the next time you open it.
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
-msgstr ""
+msgstr "Решта листа завантажиться, коли ви відкриєте його знову."
 
 #. en: The folder changed on the server in the meantime. Try again.
 #: src/engine.rs
 msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
-msgstr ""
+msgstr "Папка на сервері тим часом змінилася. Спробуйте ще раз."
 
 #. en: The folder is not open.
 #: src/engine.rs
 msgid "Dosarul nu e deschis."
-msgstr ""
+msgstr "Папку не відкрито."
 
 #. en: The connection dropped twice while moving the message. It stayed here, and the chosen folder may already have a copy.
 #: src/engine.rs
 msgid "Legătura s-a întrerupt de două ori în timpul mutării. Mesajul a rămas aici și poate are deja o copie în dosarul ales."
-msgstr ""
+msgstr "Під час переміщення листа зв’язок перервався двічі. Лист залишився тут, але у вибраній папці вже може бути його копія."
 
 #. en: the server does not allow moving messages
 #: src/engine.rs
 msgid "serverul nu permite mutarea mesajelor"
-msgstr ""
+msgstr "сервер не дозволяє переміщувати листи"
 
 #. en: The server cannot permanently delete only the chosen messages.
 #: src/engine.rs
 msgid "Serverul nu poate șterge definitiv doar mesajele alese."
-msgstr ""
+msgstr "Сервер не може назавжди видалити лише вибрані листи."
 
 #. en: There is no disk space left for this message.
 #: src/engine.rs
 msgid "Nu mai e loc pe disc pentru mesaj."
-msgstr ""
+msgstr "На диску бракує місця для листа."
 
 #. en: Couldn’t save the message: {error}
 #: src/engine.rs
 #, python-brace-format
 msgid "Mesajul nu s-a putut salva: {error}"
-msgstr ""
+msgstr "Не вдалося зберегти лист: {error}"
 
 #. en: This draft no longer exists.
 #: src/engine.rs
 msgid "Ciorna nu mai există."
-msgstr ""
+msgstr "Цієї чернетки більше немає."
 
 #. en: The message has no recipients.
 #: src/engine.rs
 msgid "Mesajul nu are niciun destinatar."
-msgstr ""
+msgstr "У листі не вказано жодного одержувача."
 
 #. en: The address “{address}” is not valid.
 #: src/engine.rs
 #, python-brace-format
 msgid "Adresa „{address}” nu e corectă."
-msgstr ""
+msgstr "Неправильна адреса: «{address}»."
 
 #. en: The message is being sent right now.
 #: src/engine.rs src/ui/writing.rs
 msgid "Mesajul tocmai se trimite."
-msgstr ""
+msgstr "Лист уже надсилається."
 
 #. en: The attachment is no longer in the message.
 #: src/engine.rs
 msgid "Atașamentul nu mai există în mesaj."
-msgstr ""
+msgstr "Цього вкладення більше немає в листі."
 
 #. en: There is no disk space left for the attachments.
 #: src/engine.rs
 msgid "Nu mai e loc pe disc pentru atașamente."
-msgstr ""
+msgstr "На диску бракує місця для вкладень."
 
 #. en: Couldn’t save the attachments: {error}
 #: src/engine.rs
 #, python-brace-format
 msgid "Atașamentele nu s-au putut salva: {error}"
-msgstr ""
+msgstr "Не вдалося зберегти вкладення: {error}"
 
 #. en: The file “{name}” can no longer be read.
 #: src/engine.rs
 #, python-brace-format
 msgid "Fișierul „{name}” nu mai poate fi citit."
-msgstr ""
+msgstr "Файл «{name}» більше не вдається прочитати."
 
 #. en: The attachments are larger than 25 MB.
 #: src/engine.rs
 msgid "Atașamentele depășesc 25 MB."
-msgstr ""
+msgstr "Вкладення більші за 25 МБ."
 
 #. en: The file “{name}” can’t be read.
 #: src/engine.rs
 #, python-brace-format
 msgid "Fișierul „{name}” nu poate fi citit."
-msgstr ""
+msgstr "Не вдається прочитати файл «{name}»."
 
 #. en: This copy of the app can’t sign in through the browser.
 #: src/engine.rs
 msgid "Această copie a aplicației nu se poate conecta prin browser."
-msgstr ""
+msgstr "Ця копія застосунку не підтримує вхід через браузер."
 
 #. en: Your organization doesn’t let apps send from this account. Ask the administrator to turn on “Authenticated SMTP” for your mailbox.
 #: src/engine.rs
 msgid "Organizația ta nu lasă aplicațiile să trimită din acest cont. Cere administratorului să pornească „Authenticated SMTP” pentru căsuța ta."
-msgstr ""
+msgstr "Ваша організація не дозволяє застосункам надсилати пошту з цього облікового запису. Попросіть адміністратора ввімкнути «Authenticated SMTP» для вашої скриньки."
 
 #. en: The server doesn’t accept the account for sending: {reply}
 #: src/engine.rs
 #, python-brace-format
 msgid "Serverul nu acceptă contul pentru trimitere: {reply}"
-msgstr ""
+msgstr "Сервер не дозволяє надсилати з цього облікового запису: {reply}"
 
 #. en: The server doesn’t accept the account’s password for sending.
 #: src/engine.rs
 msgid "Serverul nu acceptă parola contului pentru trimitere."
-msgstr ""
+msgstr "Під час надсилання сервер не приймає пароль облікового запису."
 
 #. en: The server didn’t respond. Your text is kept in Drafts.
 #: src/engine.rs
 msgid "Serverul nu a răspuns. Textul e păstrat în Ciorne."
-msgstr ""
+msgstr "Сервер не відповів. Текст збережено в чернетках."
 
 #. en: The server doesn’t offer a secure connection, so nothing was sent.
 #: src/engine.rs
 msgid "Serverul nu oferă o conexiune sigură, deci nu am trimis nimic."
-msgstr ""
+msgstr "Сервер не підтримує захищеного з’єднання, тому нічого не надіслано."
 
 #. en: The server rejected: {addresses}. Nobody received the message.
 #. una sau mai multe adrese, despărțite prin virgule
 #: src/engine.rs
 #, python-brace-format
 msgid "Serverul nu acceptă adresa: {addresses}. Nu a primit nimeni mesajul."
-msgstr ""
+msgstr "Сервер не приймає адресу: {addresses}. Листа ніхто не отримав."
 
 #. en: The message is too large. This provider allows up to {size} MB of attachments.
 #: src/engine.rs
 #, python-brace-format
 msgid "Mesajul e prea mare. Atașamentele pot avea cel mult {size} MB la acest furnizor."
-msgstr ""
+msgstr "Лист завеликий. Цей поштовий сервіс приймає вкладення до {size} МБ."
 
 #. en: The message is too large for this server.
 #: src/engine.rs
 msgid "Mesajul e prea mare pentru acest server."
-msgstr ""
+msgstr "Лист завеликий для цього сервера."
 
 #. en: Server reply: {reply}
 #: src/engine.rs
 #, python-brace-format
 msgid "Răspunsul serverului: {reply}"
-msgstr ""
+msgstr "Відповідь сервера: {reply}"
 
 #. en: Email client
 #: src/i18n.rs
 msgid "Client de email"
-msgstr ""
+msgstr "Поштовий клієнт"
 
 #. en: All your email addresses, in one calm place
 #: src/i18n.rs
 msgid "Toate adresele tale de email, într-un singur loc liniștit"
-msgstr ""
+msgstr "Уся ваша пошта в одному спокійному місці"
 
 #. en: email;e-mail;mail;post;inbox;
 #. cuvinte de căutare, despărțite și încheiate cu „;”
 #: src/i18n.rs
 msgid "email;e-mail;mail;posta;inbox;"
-msgstr ""
+msgstr "пошта;листи;імейл;email;e-mail;mail;вхідні;"
 
 #. en: New message
 #: src/i18n.rs src/ui/composer.rs src/ui/keys.rs src/ui/notices.rs src/ui/sidebar.rs src/ui/topbar.rs
 msgid "Mesaj nou"
-msgstr ""
+msgstr "Новий лист"
 
 #. en: Small and fast email client
 #: src/i18n.rs
 msgid "Client de email mic și rapid"
-msgstr ""
+msgstr "Невеликий і швидкий поштовий клієнт"
 
 #. en: RimiMail keeps all your email addresses in one calm place.
 #: src/i18n.rs
 msgid "RimiMail ține toate adresele tale de email într-un singur loc liniștit."
-msgstr ""
+msgstr "RimiMail збирає всю вашу пошту в одному спокійному місці."
 
 #. en: Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one
 #: src/i18n.rs
 msgid "Mai multe conturi (Gmail, iCloud, Yahoo sau orice server IMAP), împreună sau pe rând"
-msgstr ""
+msgstr "Кілька облікових записів (Gmail, iCloud, Yahoo або будь-який сервер IMAP), разом або окремо"
 
 #. en: Three inbox layouts: simple, cards, or smart, with people first
 #: src/i18n.rs
 msgid "Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi"
-msgstr ""
+msgstr "Три вигляди вхідних: простий список, картки або розумний список, де спершу люди"
 
 #. en: HTML messages shown as they were sent, without scripts or cookies
 #: src/i18n.rs
 msgid "Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri"
-msgstr ""
+msgstr "HTML-листи такими, якими їх надіслали, без скриптів і файлів cookie"
 
 #. en: Search, filters, snoozing, several messages at once and undo
 #: src/i18n.rs
 msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
-msgstr ""
+msgstr "Пошук, фільтри, відкладання, дії відразу з кількома листами та скасування"
 
 #. en: Passwords stay in the system keyring
 #: src/i18n.rs
 msgid "Parolele stau în inelul de chei al sistemului"
-msgstr ""
+msgstr "Паролі зберігаються в системній в’язці ключів"
 
 #. en: Choosing the inbox layout
 #: src/i18n.rs
 msgid "Alegerea felului de inbox"
-msgstr ""
+msgstr "Вибір вигляду списку"
 
 #. en: The inbox in cards
 #: src/i18n.rs
 msgid "Inboxul în carduri"
-msgstr ""
+msgstr "Вхідні у вигляді карток"
 
 #. en: The server doesn’t accept the address or the password.
 #: src/imap.rs
 msgid "Serverul nu acceptă adresa sau parola."
-msgstr ""
+msgstr "Сервер не приймає адресу або пароль."
 
 #. en: The account needs you to sign in again.
 #: src/imap.rs
 msgid "Contul cere să te conectezi din nou."
-msgstr ""
+msgstr "У цей обліковий запис потрібно ввійти знову."
 
 #. en: Microsoft recognizes your account but won’t open the mailbox. Check that IMAP is on in Outlook.com, under Settings, Mail, Forwarding and IMAP. If it already is, the problem is at Microsoft: try again later.
 #: src/imap.rs
 msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
-msgstr ""
+msgstr "Microsoft упізнає ваш обліковий запис, але не відкриває поштової скриньки. Перевірте, чи ввімкнено IMAP на Outlook.com: «Параметри», «Пошта», «Пересилання та IMAP». Якщо його вже ввімкнено, проблема на боці Microsoft: спробуйте пізніше."
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
-msgstr ""
+msgstr "Сервер не відповідає. Перевірте інтернет і адресу сервера."
 
 #. en: The connection isn’t secure: the server’s certificate is not valid.
 #: src/imap.rs
 msgid "Conexiunea nu e sigură: certificatul serverului nu e valid."
-msgstr ""
+msgstr "З’єднання не захищене: сертифікат сервера недійсний."
 
 #. en: The server replied with an error: {error}
 #: src/imap.rs
 #, python-brace-format
 msgid "Serverul a răspuns cu o eroare: {error}"
-msgstr ""
+msgstr "Сервер відповів помилкою: {error}"
 
 #. en: The system keyring is not available: {error}
 #: src/imap.rs
 #, python-brace-format
 msgid "Keyring-ul sistemului nu e disponibil: {error}"
-msgstr ""
+msgstr "Системна в’язка ключів недоступна: {error}"
 
 #. en: The system keyring is locked.
 #: src/imap.rs
 msgid "Keyring-ul sistemului e blocat."
-msgstr ""
+msgstr "Системну в’язку ключів заблоковано."
 
 #. en: Local database error: {error}
 #: src/imap.rs
 #, python-brace-format
 msgid "Eroare la baza de date locală: {error}"
-msgstr ""
+msgstr "Помилка локальної бази даних: {error}"
 
 #. en: This account has already been added.
 #: src/imap.rs
 msgid "Acest cont este deja adăugat."
-msgstr ""
+msgstr "Цей обліковий запис уже додано."
 
 #. en: The message is no longer on the server.
 #: src/imap.rs
 msgid "Mesajul nu mai există pe server."
-msgstr ""
+msgstr "Цього листа більше немає на сервері."
 
 #. en: This account has no archive folder.
 #: src/imap.rs
 msgid "Contul nu are un dosar de arhivă."
-msgstr ""
+msgstr "У цьому обліковому записі немає папки архіву."
 
 #. en: This account has no trash folder.
 #: src/imap.rs
 msgid "Contul nu are un coș de gunoi."
-msgstr ""
+msgstr "У цьому обліковому записі немає кошика."
 
 #. en: This account has no junk folder.
 #: src/imap.rs
 msgid "Contul nu are un dosar pentru spam."
-msgstr ""
+msgstr "У цьому обліковому записі немає папки для спаму."
 
 #. en: This account has no inbox.
 #: src/imap.rs
 msgid "Contul nu are un Inbox."
-msgstr ""
+msgstr "У цьому обліковому записі немає папки «Вхідні»."
 
 #. en: The chosen folder no longer exists.
 #: src/imap.rs
 msgid "Dosarul ales nu mai există."
-msgstr ""
+msgstr "Вибраної папки більше немає."
 
 #. en: The message can’t be permanently deleted.
 #: src/imap.rs
 msgid "Mesajul nu se poate șterge definitiv."
-msgstr ""
+msgstr "Цей лист не можна видалити назавжди."
 
 #. en: no explanation
 #: src/imap.rs
 msgid "fără explicații"
-msgstr ""
+msgstr "без пояснень"
 
 #. en: Enter a name for the folder.
 #: src/imap.rs
 msgid "Scrie un nume pentru dosar."
-msgstr ""
+msgstr "Введіть назву папки."
 
 #. en: This account can’t have folders inside other folders.
 #: src/imap.rs
 msgid "Acest cont nu poate avea dosare în alte dosare."
-msgstr ""
+msgstr "У цьому обліковому записі папки не можна вкладати одна в одну."
 
 #. en: A folder name can’t contain “{sign}”.
 #: src/imap.rs
 #, python-brace-format
 msgid "Numele dosarului nu poate conține „{sign}”."
-msgstr ""
+msgstr "У назві папки не може бути знака «{sign}»."
 
 #. en: This name is reserved by the server. Choose another one.
 #: src/imap.rs
 msgid "Acest nume e păstrat de server. Alege altul."
-msgstr ""
+msgstr "Цю назву зарезервовано сервером. Виберіть іншу."
 
 #. en: The folder name is too long.
 #: src/imap.rs
 msgid "Numele dosarului e prea lung."
-msgstr ""
+msgstr "Назва папки задовга."
 
 #. en: A folder with this name already exists.
 #: src/imap.rs
 msgid "Există deja un dosar cu acest nume."
-msgstr ""
+msgstr "Папка з такою назвою вже є."
 
 #. en: command refused
 #: src/imap.rs
 msgid "comandă refuzată"
-msgstr ""
+msgstr "команду відхилено"
 
 #. en: the search got no answer
 #: src/imap.rs
 msgid "căutare fără răspuns"
-msgstr ""
+msgstr "пошук залишився без відповіді"
 
 #. en: This account’s server can’t search for words with these letters.
 #: src/imap.rs
 msgid "Serverul acestui cont nu poate căuta cuvinte cu astfel de litere."
-msgstr ""
+msgstr "Сервер цього облікового запису не вміє шукати слова з такими літерами."
 
 #. en: The server sent the message without its content. Try again later.
 #: src/imap.rs
 msgid "Serverul a trimis mesajul fără conținut. Încearcă mai târziu."
-msgstr ""
+msgstr "Сервер надіслав лист без вмісту. Спробуйте пізніше."
 
 #. en: The message is larger than 60 MB and can’t be downloaded here.
 #: src/imap.rs
 msgid "Mesajul are peste 60 MB și nu se poate descărca aici."
-msgstr ""
+msgstr "Лист більший за 60 МБ, завантажити його тут не можна."
 
 #. en: saving was refused
 #: src/imap.rs
 msgid "salvare refuzată"
-msgstr ""
+msgstr "збереження відхилено"
 
 #. en: invalid folder name
 #: src/imap.rs
 msgid "nume de dosar nevalid"
-msgstr ""
+msgstr "неприпустима назва папки"
 
 #. en: incomplete answer
 #: src/imap.rs
 msgid "răspuns incomplet"
-msgstr ""
+msgstr "неповна відповідь"
 
 #. en: message
 #: src/imap.rs src/ui/rich_view.rs
 msgctxt "fișier"
 msgid "mesaj"
-msgstr ""
+msgstr "лист"
 
 #. en: image
 #: src/imap.rs
 msgctxt "fișier"
 msgid "imagine"
-msgstr ""
+msgstr "зображення"
 
 #. en: invitation
 #: src/imap.rs
 msgctxt "fișier"
 msgid "invitație"
-msgstr ""
+msgstr "запрошення"
 
 #. en: RimiMail is installed as a package: {program}. A copy that is still running must be closed (Ctrl+Q).
 #: src/main.rs
 #, python-brace-format
 msgid "RimiMail e instalat ca pachet: {program}. O copie pornită dinainte trebuie închisă (Ctrl+Q)."
-msgstr ""
+msgstr "RimiMail установлено як пакет: {program}. Копію, запущену раніше, потрібно закрити (Ctrl+Q)."
 
 #. en: The sign-in was refused. For a work or school account, the administrator must approve RimiMail first.
 #: src/oauth.rs
 msgid "Conectarea a fost refuzată. La un cont de serviciu sau de școală, administratorul trebuie întâi să aprobe RimiMail."
-msgstr ""
+msgstr "У вході відмовлено. Для робочого або навчального облікового запису адміністратор спершу має схвалити RimiMail."
 
 #. en: The sign-in was refused in the browser.
 #: src/oauth.rs
 msgid "Conectarea a fost refuzată în browser."
-msgstr ""
+msgstr "У вході відмовлено в браузері."
 
 #. en: The sign-in wasn’t finished in the browser. For a work or school account, the administrator must approve RimiMail first.
 #: src/oauth.rs
 msgid "Conectarea nu s-a încheiat în browser. La un cont de serviciu sau de școală, administratorul trebuie întâi să aprobe RimiMail."
-msgstr ""
+msgstr "Вхід у браузері не завершено. Для робочого або навчального облікового запису адміністратор спершу має схвалити RimiMail."
 
 #. en: The sign-in wasn’t finished in the browser. Try again.
 #: src/oauth.rs
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
-msgstr ""
+msgstr "Вхід у браузері не завершено. Спробуйте ще раз."
 
 #. en: The reply made no sense.
 #: src/oauth.rs src/smtp.rs
 msgid "Răspuns de neînțeles."
-msgstr ""
+msgstr "Незрозуміла відповідь."
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
 msgid "Te poți întoarce la RimiMail."
-msgstr ""
+msgstr "Можна повернутися до RimiMail."
 
 #. en: Other provider
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
-msgstr ""
+msgstr "Інший сервіс"
 
 #. en: Invalid command.
 #: src/smtp.rs
 msgid "Comandă nevalidă."
-msgstr ""
+msgstr "Неприпустима команда."
 
 #. en: The server doesn’t accept signing in through the browser.
 #: src/smtp.rs
 msgid "Serverul nu acceptă conectarea prin browser."
-msgstr ""
+msgstr "Сервер не підтримує вхід через браузер."
 
 #. en: The server doesn’t accept signing in with a password.
 #: src/smtp.rs
 msgid "Serverul nu acceptă autentificarea cu parolă."
-msgstr ""
+msgstr "Сервер не підтримує вхід за паролем."
 
 #. en: No recipient
 #: src/store.rs src/ui/row.rs
 msgid "Fără destinatar"
-msgstr ""
+msgstr "Без одержувача"
 
 #. en: the entry in the applications menu was not found
 #: src/system.rs
 msgid "intrarea din meniul de aplicații nu a fost găsită"
-msgstr ""
+msgstr "запис у меню застосунків не знайдено"
 
 #. en: 1 message | {n} messages
 #: src/text.rs
 #, python-brace-format
 msgid "1 mesaj"
 msgid_plural "{n} de mesaje"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист"
+msgstr[1] "{n} листи"
+msgstr[2] "{n} листів"
 
 #. en: 1 attachment | {n} attachments
 #: src/text.rs
 #, python-brace-format
 msgid "1 atașament"
 msgid_plural "{n} de atașamente"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} вкладення"
+msgstr[1] "{n} вкладення"
+msgstr[2] "{n} вкладень"
 
 #. en: 1 unread | {n} unread
 #: src/text.rs
 #, python-brace-format
 msgid "1 necitit"
 msgid_plural "{n} necitite"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} непрочитаний"
+msgstr[1] "{n} непрочитані"
+msgstr[2] "{n} непрочитаних"
 
 #. en: To: {who}
 #: src/text.rs
 #, python-brace-format
 msgid "Către: {who}"
-msgstr ""
+msgstr "Кому: {who}"
 
 #. en: The connection dropped before the server confirmed.
 #: src/text.rs
 msgid "Legătura s-a întrerupt înainte de confirmare."
-msgstr ""
+msgstr "Зв’язок перервався до підтвердження."
 
 #. en: attach enclos
 #. începuturi de cuvinte care anunță un atașament, cu litere mici, fără semne pe literele latine, despărțite prin spațiu
 #: src/text.rs
 msgctxt "cuvinte"
 msgid "atasa atase anexa anexe"
-msgstr ""
+msgstr "вкладен вкладаю прикріп долучен долучаю долучив долучила додатку атач"
 
 #. en: {size} B
 #: src/text.rs
 #, python-brace-format
 msgid "{size} B"
-msgstr ""
+msgstr "{size} Б"
 
 #. en: {size} KB
 #: src/text.rs
 #, python-brace-format
 msgid "{size} KB"
-msgstr ""
+msgstr "{size} КБ"
 
 #. en: {size} MB
 #: src/text.rs
 #, python-brace-format
 msgid "{size} MB"
-msgstr ""
+msgstr "{size} МБ"
 
 #. en: (this message is too long; the rest is not shown)
 #: src/text.rs
 msgid "(mesajul e prea lung; restul nu se afișează)"
-msgstr ""
+msgstr "(лист задовгий, решту не показано)"
 
 #. en: Amber
 #: src/ui/account_window.rs
 msgid "Chihlimbar"
-msgstr ""
+msgstr "Бурштиновий"
 
 #. en: Olive
 #: src/ui/account_window.rs
 msgid "Măsliniu"
-msgstr ""
+msgstr "Оливковий"
 
 #. en: Green
 #: src/ui/account_window.rs
 msgid "Verde"
-msgstr ""
+msgstr "Зелений"
 
 #. en: Teal
 #: src/ui/account_window.rs
 msgid "Turcoaz"
-msgstr ""
+msgstr "Бірюзовий"
 
 #. en: Violet
 #: src/ui/account_window.rs
 msgid "Violet"
-msgstr ""
+msgstr "Фіолетовий"
 
 #. en: Magenta
 #: src/ui/account_window.rs
 msgid "Magenta"
-msgstr ""
+msgstr "Пурпуровий"
 
 #. en: Copper
 #: src/ui/account_window.rs
 msgid "Cupru"
-msgstr ""
+msgstr "Мідний"
 
 #. en: Slate
 #: src/ui/account_window.rs
 msgid "Ardezie"
-msgstr ""
+msgstr "Сланцевий"
 
 #. en: Turn on 2-Step Verification in your Google account.
 #: src/ui/account_window.rs
 msgid "Pornește verificarea în doi pași în contul Google."
-msgstr ""
+msgstr "Увімкніть двохетапну перевірку в обліковому записі Google."
 
 #. en: Create an app password and name it RimiMail.
 #: src/ui/account_window.rs
 msgid "Creează o parolă de aplicație și numește-o RimiMail."
-msgstr ""
+msgstr "Створіть пароль застосунку й назвіть його RimiMail."
 
 #. en: Copy the 16 letters and paste them below.
 #: src/ui/account_window.rs
 msgid "Copiază cele 16 litere și lipește-le mai jos."
-msgstr ""
+msgstr "Скопіюйте 16 літер і вставте їх нижче."
 
 #. en: In your Apple account, go to Sign-In and Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Apple, la Conectare și securitate."
-msgstr ""
+msgstr "В обліковому записі Apple відкрийте розділ «Вхід і безпека»."
 
 #. en: Choose App-Specific Passwords and create one for RimiMail.
 #: src/ui/account_window.rs
 msgid "Alege Parole specifice aplicațiilor și creează una pentru RimiMail."
-msgstr ""
+msgstr "Виберіть «Паролі для програм» і створіть пароль для RimiMail."
 
 #. en: Copy it and paste it below.
 #: src/ui/account_window.rs
 msgid "Copiaz-o și lipește-o mai jos."
-msgstr ""
+msgstr "Скопіюйте його та вставте нижче."
 
 #. en: In your Yahoo account, go to Security.
 #: src/ui/account_window.rs
 msgid "Intră în contul Yahoo, la Securitate."
-msgstr ""
+msgstr "В обліковому записі Yahoo відкрийте розділ безпеки (Security)."
 
 #. en: Generate an app password and name it RimiMail.
 #: src/ui/account_window.rs
 msgid "Generează o parolă de aplicație și numește-o RimiMail."
-msgstr ""
+msgstr "Згенеруйте пароль застосунку й назвіть його RimiMail."
 
 #. en: {name} requires a special password, made just for RimiMail. Your regular password won’t work here.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "{name} cere o parolă specială, făcută doar pentru RimiMail. Parola ta obișnuită nu merge aici."
-msgstr ""
+msgstr "{name} вимагає особливого пароля, створеного лише для RimiMail. Звичайний пароль тут не підійде."
 
 #. en: Create an app password
 #: src/ui/account_window.rs
 msgid "Creează o parolă de aplicație"
-msgstr ""
+msgstr "Створити пароль застосунку"
 
 #. en: Display name
 #: src/ui/account_window.rs
 msgid "Nume afișat"
-msgstr ""
+msgstr "Відображуване ім’я"
 
 #. en: Email address
 #: src/ui/account_window.rs
 msgid "Adresa de email"
-msgstr ""
+msgstr "Адреса пошти"
 
 #. en: Password
 #: src/ui/account_window.rs
 msgid "Parola"
-msgstr ""
+msgstr "Пароль"
 
 #. en: Port
 #: src/ui/account_window.rs
 msgid "Port"
-msgstr ""
+msgstr "Порт"
 
 #. en: IMAP server
 #: src/ui/account_window.rs
 msgid "Server IMAP"
-msgstr ""
+msgstr "Сервер IMAP"
 
 #. en: SMTP server
 #: src/ui/account_window.rs
 msgid "Server SMTP"
-msgstr ""
+msgstr "Сервер SMTP"
 
 #. en: The connection is always encrypted (SSL/TLS).
 #: src/ui/account_window.rs
 msgid "Conexiunea este mereu criptată (SSL/TLS)."
-msgstr ""
+msgstr "З’єднання завжди шифрується (SSL/TLS)."
 
 #. en: Connect
 #: src/ui/account_window.rs
 msgid "Conectează"
-msgstr ""
+msgstr "Підключити"
 
 #. en: Back
 #: src/ui/account_window.rs src/ui/keys.rs
 msgid "Înapoi"
-msgstr ""
+msgstr "Назад"
 
 #. en: New account
 #: src/ui/account_window.rs
 msgid "Cont nou"
-msgstr ""
+msgstr "Новий обліковий запис"
 
 #. en: Welcome to RimiMail
 #: src/ui/account_window.rs
 msgid "Bun venit în RimiMail"
-msgstr ""
+msgstr "Вітаємо в RimiMail"
 
 #. en: All your email addresses, in one calm place.
 #: src/ui/account_window.rs
 msgid "Toate adresele tale de email, într-un singur loc liniștit."
-msgstr ""
+msgstr "Уся ваша пошта в одному спокійному місці."
 
 #. en: Connect {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Conectează {name}"
-msgstr ""
+msgstr "Підключити {name}"
 
 #. en: App password
 #: src/ui/account_window.rs
 msgid "Parola de aplicație"
-msgstr ""
+msgstr "Пароль застосунку"
 
 #. en: For Outlook.com, Hotmail and Live addresses, IMAP is off to begin with. Turn it on first, in Outlook.com, under Settings, Mail, Forwarding and IMAP.
 #: src/ui/account_window.rs
 msgid "La adresele Outlook.com, Hotmail și Live, IMAP e oprit la început. Pornește-l înainte, în Outlook.com, la Setări, E-mail, Redirecționare și IMAP."
-msgstr ""
+msgstr "Для адрес Outlook.com, Hotmail і Live протокол IMAP спочатку вимкнено. Спершу ввімкніть його на Outlook.com: «Параметри», «Пошта», «Пересилання та IMAP»."
 
 #. en: You sign in on the provider’s page; RimiMail never sees your password.
 #: src/ui/account_window.rs
 msgid "Te conectezi pe pagina furnizorului; RimiMail nu îți vede parola."
-msgstr ""
+msgstr "Ви входите на сторінці поштового сервісу; RimiMail не бачить вашого пароля."
 
 #. en: The password is kept in the system keyring.
 #: src/ui/account_window.rs
 msgid "Parola se păstrează în keyring-ul sistemului."
-msgstr ""
+msgstr "Пароль зберігається в системній в’язці ключів."
 
 #. en: Sign in with Microsoft
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Microsoft"
-msgstr ""
+msgstr "Увійти через Microsoft"
 
 #. en: Sign in with Google
 #: src/ui/account_window.rs
 msgid "Conectează-te cu Google"
-msgstr ""
+msgstr "Увійти через Google"
 
 #. en: Use an app password
 #: src/ui/account_window.rs
 msgid "Folosesc o parolă de aplicație"
-msgstr ""
+msgstr "Використати пароль застосунку"
 
 #. en: Sign in to {name} again
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Conectează din nou {name}"
-msgstr ""
+msgstr "Увійти знову: {name}"
 
 #. en: Change password for {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Schimbă parola, {name}"
-msgstr ""
+msgstr "Змінити пароль: {name}"
 
 #. en: Update password for {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Actualizează {name}"
-msgstr ""
+msgstr "Оновити пароль: {name}"
 
 #. en: {name} needs you to sign in again
 #: src/ui/account_window.rs src/ui/window.rs
 #, python-brace-format
 msgid "{name} cere să te conectezi din nou"
-msgstr ""
+msgstr "{name}: потрібно ввійти знову"
 
 #. en: Choose the {email} account in the browser.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Alege în browser contul {email}."
-msgstr ""
+msgstr "Виберіть у браузері обліковий запис {email}."
 
 #. en: {name} no longer accepts the password
 #: src/ui/account_window.rs src/ui/window.rs
 #, python-brace-format
 msgid "{name} nu mai acceptă parola"
-msgstr ""
+msgstr "{name}: пароль більше не підходить"
 
 #. en: Enter a new password for {email}.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Scrie o parolă nouă pentru {email}."
-msgstr ""
+msgstr "Введіть новий пароль для {email}."
 
 #. en: Continue in the browser
 #: src/ui/account_window.rs
 msgid "Continuă în browser"
-msgstr ""
+msgstr "Продовжте в браузері"
 
 #. en: Choose the {email} account there, then come back here.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Alege acolo contul {email}, apoi întoarce-te aici."
-msgstr ""
+msgstr "Виберіть там обліковий запис {email} і поверніться сюди."
 
 #. en: For a work or school account, the administrator may have to approve RimiMail first.
 #: src/ui/account_window.rs
 msgid "La un cont de serviciu sau de școală, administratorul trebuie uneori să aprobe întâi RimiMail."
-msgstr ""
+msgstr "Для робочого або навчального облікового запису адміністратор іноді має спершу схвалити RimiMail."
 
 #. en: Open the page again
 #: src/ui/account_window.rs
 msgid "Deschide din nou pagina"
-msgstr ""
+msgstr "Відкрити сторінку ще раз"
 
 #. en: Cancel
 #: src/ui/account_window.rs src/ui/attachments.rs src/ui/filters.rs src/ui/folder_menu.rs src/ui/later.rs src/ui/output.rs src/ui/rich_view.rs src/ui/rules.rs src/ui/smart.rs src/ui/triage.rs
 msgid "Renunță"
-msgstr ""
+msgstr "Скасувати"
 
 #. en: Checking the account
 #: src/ui/account_window.rs
 msgid "Verificăm contul"
-msgstr ""
+msgstr "Перевіряємо обліковий запис"
 
 #. en: Connecting to {name}. This takes a few seconds.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Ne conectăm la {name}. Durează câteva secunde."
-msgstr ""
+msgstr "Підключаємося до {name}. Це триватиме кілька секунд."
 
 #. en: The server doesn’t accept {email}. Choose the same account in the browser.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Serverul nu acceptă {email}. Alege în browser același cont."
-msgstr ""
+msgstr "Сервер не приймає {email}. Виберіть у браузері той самий обліковий запис."
 
 #. en: Also check that IMAP is on in Outlook.com.
 #: src/ui/account_window.rs
 msgid "Verifică și dacă IMAP e pornit în Outlook.com."
-msgstr ""
+msgstr "Перевірте також, чи ввімкнено IMAP на Outlook.com."
 
 #. en: Did you sign in with another account?
 #: src/ui/account_window.rs
 msgid "Ai intrat cu alt cont?"
-msgstr ""
+msgstr "Ви ввійшли в інший обліковий запис?"
 
 #. en: The server didn’t accept the password
 #: src/ui/account_window.rs
 msgid "Serverul nu a acceptat parola"
-msgstr ""
+msgstr "Сервер не прийняв пароль"
 
 #. en: Check the address and the password.
 #: src/ui/account_window.rs
 msgid "Verifică adresa și parola."
-msgstr ""
+msgstr "Перевірте адресу й пароль."
 
 #. en: {name} didn’t accept the password
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "{name} nu a acceptat parola"
-msgstr ""
+msgstr "{name} не приймає пароль"
 
 #. en: Make sure you copied the app password, not your regular one.
 #: src/ui/account_window.rs
 msgid "Verifică dacă ai copiat parola de aplicație, nu parola obișnuită."
-msgstr ""
+msgstr "Переконайтеся, що скопіювали пароль застосунку, а не звичайний пароль."
 
 #. en: You’re not connected to the internet
 #: src/ui/account_window.rs
 msgid "Nu ești conectat la internet"
-msgstr ""
+msgstr "Немає з’єднання з інтернетом"
 
 #. en: What you entered is kept. Continue when the connection is back.
 #: src/ui/account_window.rs
 msgid "Datele tale rămân completate. Continuă după ce revine conexiunea."
-msgstr ""
+msgstr "Введені дані збережуться. Продовжте, коли зв’язок відновиться."
 
 #. en: Can’t find the server
 #: src/ui/account_window.rs
 msgid "Nu găsim serverul"
-msgstr ""
+msgstr "Не вдається знайти сервер"
 
 #. en: {host} isn’t responding. Check the address and the port, or try again in a few minutes.
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "{host} nu răspunde. Verifică adresa și portul sau încearcă peste câteva minute."
-msgstr ""
+msgstr "{host} не відповідає. Перевірте адресу й порт або спробуйте за кілька хвилин."
 
 #. en: The account already exists
 #: src/ui/account_window.rs
 msgid "Contul există deja"
-msgstr ""
+msgstr "Такий обліковий запис уже є"
 
 #. en: Couldn’t connect the account
 #: src/ui/account_window.rs
 msgid "Contul nu s-a putut conecta"
-msgstr ""
+msgstr "Не вдалося підключити обліковий запис"
 
 #. en: Try again
 #: src/ui/account_window.rs src/ui/composer.rs
 msgid "Încearcă din nou"
-msgstr ""
+msgstr "Повторити"
 
 #. en: Change details
 #: src/ui/account_window.rs
 msgid "Schimbă datele"
-msgstr ""
+msgstr "Змінити дані"
 
 #. en: The account is ready
 #: src/ui/account_window.rs
 msgid "Contul e gata"
-msgstr ""
+msgstr "Обліковий запис готовий"
 
 #. en: Choose a color, so you can recognize it in the shared list.
 #: src/ui/account_window.rs
 msgid "Alege o culoare, ca să-l recunoști în lista comună."
-msgstr ""
+msgstr "Виберіть колір, щоб упізнавати обліковий запис у спільному списку."
 
 #. en: Add another account
 #: src/ui/account_window.rs
 msgid "Adaugă alt cont"
-msgstr ""
+msgstr "Додати інший обліковий запис"
 
 #. en: Open the inbox
 #: src/ui/account_window.rs
 msgid "Deschide inboxul"
-msgstr ""
+msgstr "Відкрити вхідні"
 
 #. en: Open {name}
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "Deschide {name}"
-msgstr ""
+msgstr "Відкрити {name}"
 
 #. en: {first}, {second}
 #: src/ui/attachments.rs src/ui/folder_menu.rs src/ui/group_row.rs src/ui/invite.rs src/ui/picking.rs src/ui/window.rs
 #, python-brace-format
 msgid "{first}, {second}"
-msgstr ""
+msgstr "{first}, {second}"
 
 #. en: Save all
 #: src/ui/attachments.rs
 msgid "Salvează toate"
-msgstr ""
+msgstr "Зберегти всі"
 
 #. en: Show all attachments
 #: src/ui/attachments.rs
 msgid "Arată toate atașamentele"
-msgstr ""
+msgstr "Показати всі вкладення"
 
 #. en: Attachment
 #: src/ui/attachments.rs
 msgid "Atașament"
-msgstr ""
+msgstr "Вкладення"
 
 #. en: Save {name}
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "Salvează {name}"
-msgstr ""
+msgstr "Зберегти {name}"
 
 #. en: Couldn’t download the attachment
 #: src/ui/attachments.rs
 msgid "Atașamentul nu s-a putut descărca"
-msgstr ""
+msgstr "Не вдалося завантажити вкладення"
 
 #. en: The message is large and was only partly downloaded
 #: src/ui/attachments.rs
 msgid "Mesajul e mare și s-a descărcat doar în parte"
-msgstr ""
+msgstr "Лист великий і завантажений лише частково"
 
 #. en: {count}, {size}. Showing the first {shown}.
 #. „80 de atașamente, 12 MB. Apar primele 60.”
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "{count}, {size}. Apar primele {shown}."
-msgstr ""
+msgstr "{count}, {size}. Показано перші {shown}."
 
 #. en: “{name}” can’t be read
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "„{name}” nu se poate citi"
-msgstr ""
+msgstr "Не вдається прочитати «{name}»"
 
 #. en: This file can only be saved
 #: src/ui/attachments.rs
 msgid "Fișierul se poate doar salva"
-msgstr ""
+msgstr "Цей файл можна лише зберегти"
 
 #. en: “{name}” could run programs or show a fake page, so RimiMail won’t open it. Save it only if you trust the sender.
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "„{name}” poate rula programe sau arăta o pagină falsă, așa că RimiMail nu îl deschide. Salvează-l doar dacă ai încredere în cine l-a trimis."
-msgstr ""
+msgstr "Файл «{name}» може запускати програми або показувати підроблену сторінку, тому RimiMail його не відкриває. Зберігайте його, лише якщо довіряєте відправнику."
 
 #. en: Save…
 #: src/ui/attachments.rs src/ui/output.rs
 msgid "Salvează…"
-msgstr ""
+msgstr "Зберегти…"
 
 #. en: OK
 #: src/ui/attachments.rs src/ui/window.rs
 msgid "Am înțeles"
-msgstr ""
+msgstr "Зрозуміло"
 
 #. en: No browser found
 #: src/ui/attachments.rs
 msgid "Nu găsesc niciun browser"
-msgstr ""
+msgstr "Браузер не знайдено"
 
 #. en: Choose a default browser in the system settings.
 #: src/ui/attachments.rs
 msgid "Alege un browser implicit în setările sistemului."
-msgstr ""
+msgstr "Виберіть типовий браузер у налаштуваннях системи."
 
 #. en: No app can open this file
 #: src/ui/attachments.rs
 msgid "Nicio aplicație nu deschide acest fișier"
-msgstr ""
+msgstr "Немає застосунку для відкриття цього файлу"
 
 #. en: “{name}” can be saved and opened later.
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "„{name}” se poate salva și deschide mai târziu."
-msgstr ""
+msgstr "Файл «{name}» можна зберегти й відкрити пізніше."
 
 #. en: No calendar app
 #: src/ui/attachments.rs
 msgid "Nicio aplicație de calendar"
-msgstr ""
+msgstr "Немає застосунку для календаря"
 
 #. en: You can save the event and open it later.
 #: src/ui/attachments.rs
 msgid "Evenimentul se poate salva și deschide mai târziu."
-msgstr ""
+msgstr "Подію можна зберегти й відкрити пізніше."
 
 #. en: Couldn’t open “{name}”
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "„{name}” nu s-a putut deschide"
-msgstr ""
+msgstr "Не вдалося відкрити «{name}»"
 
 #. en: Save attachment
 #: src/ui/attachments.rs
 msgid "Salvează atașamentul"
-msgstr ""
+msgstr "Зберегти вкладення"
 
 #. en: Save
 #: src/ui/attachments.rs
 msgid "Salvează"
-msgstr ""
+msgstr "Зберегти"
 
 #. en: Choose a folder for the attachments
 #: src/ui/attachments.rs
 msgid "Alege dosarul pentru atașamente"
-msgstr ""
+msgstr "Виберіть папку для вкладень"
 
 #. en: Saving failed
 #: src/ui/attachments.rs
 msgid "Salvarea nu a reușit"
-msgstr ""
+msgstr "Не вдалося зберегти"
 
 #. en: Send
 #: src/ui/composer.rs src/ui/preferences.rs
 msgid "Trimite"
-msgstr ""
+msgstr "Надіслати"
 
 #. en: Attach
 #: src/ui/composer.rs
 msgid "Atașează"
-msgstr ""
+msgstr "Прикріпити"
 
 #. en: Discard
 #: src/ui/composer.rs
 msgctxt "ciornă"
 msgid "Renunță"
-msgstr ""
+msgstr "Видалити"
 
 #. en: Cc/Bcc
 #: src/ui/composer.rs
 msgid "Cc/Bcc"
-msgstr ""
+msgstr "Копії"
 
 #. en: Message text
 #: src/ui/composer.rs src/ui/reader.rs
 msgid "Textul mesajului"
-msgstr ""
+msgstr "Текст листа"
 
 #. en: Write your message
 #: src/ui/composer.rs
 msgid "Scrie mesajul"
-msgstr ""
+msgstr "Напишіть лист"
 
 #. en: Drop the file here
 #: src/ui/composer.rs
 msgid "Lasă fișierul aici"
-msgstr ""
+msgstr "Відпустіть файл тут"
 
 #. en: It will be attached to the message
 #: src/ui/composer.rs
 msgid "Îl atașăm la mesaj"
-msgstr ""
+msgstr "Його буде прикріплено до листа"
 
 #. en: To
 #: src/ui/composer.rs src/ui/output.rs src/ui/reader.rs
 msgid "Către"
-msgstr ""
+msgstr "Кому"
 
 #. en: Cc
 #: src/ui/composer.rs
 msgid "Cc"
-msgstr ""
+msgstr "Копія"
 
 #. en: Bcc
 #: src/ui/composer.rs
 msgid "Bcc"
-msgstr ""
+msgstr "Прихована копія"
 
 #. en: From
 #: src/ui/composer.rs src/ui/output.rs src/ui/reader.rs src/ui/rules.rs
 msgid "De la"
-msgstr ""
+msgstr "Від"
 
 #. en: Subject
 #: src/ui/composer.rs src/ui/window.rs
 msgid "Subiect"
-msgstr ""
+msgstr "Тема"
 
 #. en: Saved at {time}
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "Salvat la {time}"
-msgstr ""
+msgstr "Збережено о {time}"
 
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr ""
+msgstr "Не вдалося зберегти чернетку"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "Adresa „{bad}” nu e completă. Corecteaz-o ca să poți trimite."
-msgstr ""
+msgstr "Адреса «{bad}» неповна. Виправте її, щоб надіслати лист."
 
 #. en: Attachments too large for this account
 #: src/ui/composer.rs
 msgid "Atașamente prea mari pentru acest cont"
-msgstr ""
+msgstr "Вкладення завеликі для цього облікового запису"
 
 #. en: Attach files
 #: src/ui/composer.rs
 msgid "Atașează fișiere"
-msgstr ""
+msgstr "Прикріпити файли"
 
 #. en: The file is not on this computer. Copy it here first.
 #: src/ui/composer.rs
 msgid "Fișierul nu e pe acest calculator. Copiază-l întâi aici."
-msgstr ""
+msgstr "Цього файлу немає на комп’ютері. Спершу скопіюйте його сюди."
 
 #. en: Only files can be attached, not folders.
 #: src/ui/composer.rs
 msgid "Se pot atașa doar fișiere, nu dosare."
-msgstr ""
+msgstr "Прикріпити можна лише файли, не папки."
 
 #. en: The file was not attached
 #: src/ui/composer.rs
 msgid "Fișierul nu s-a atașat"
-msgstr ""
+msgstr "Файл не прикріплено"
 
 #. en: The files couldn’t be kept.
 #: src/ui/composer.rs
 msgid "Fișierele nu s-au putut păstra."
-msgstr ""
+msgstr "Не вдалося зберегти файли."
 
 #. en: The original attachments are missing
 #: src/ui/composer.rs
 msgid "Atașamentele originale lipsesc"
-msgstr ""
+msgstr "Немає оригінальних вкладень"
 
 #. en: {reason}. The message can be sent without them.
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "{reason}. Mesajul poate pleca și fără ele."
-msgstr ""
+msgstr "{reason}. Лист можна надіслати й без них."
 
 #. en: Getting the attachments…
 #: src/ui/composer.rs
 msgid "Se aduc atașamentele…"
-msgstr ""
+msgstr "Завантажуємо вкладення…"
 
 #. en: Close without them
 #: src/ui/composer.rs
 msgid "Închide fără ele"
-msgstr ""
+msgstr "Закрити без них"
 
 #. en: Keep waiting
 #: src/ui/composer.rs
 msgid "Mai aștept"
-msgstr ""
+msgstr "Зачекати"
 
 #. en: The attachments are still downloading
 #: src/ui/composer.rs
 msgid "Atașamentele încă se aduc"
-msgstr ""
+msgstr "Вкладення ще завантажуються"
 
 #. en: If you close now, the draft will be saved without them.
 #: src/ui/composer.rs
 msgid "Dacă închizi acum, ciorna rămâne fără ele."
-msgstr ""
+msgstr "Якщо закрити зараз, чернетка залишиться без них."
 
 #. en: Remove {name}
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "Scoate {name}"
-msgstr ""
+msgstr "Прибрати {name}"
 
 #. en: Missing
 #: src/ui/composer.rs
 msgid "Lipsește"
-msgstr ""
+msgstr "Файл не знайдено"
 
 #. en: Close without saving
 #: src/ui/composer.rs
 msgid "Închide fără salvare"
-msgstr ""
+msgstr "Закрити без збереження"
 
 #. en: Your text is only in this window. Copy it before you close.
 #: src/ui/composer.rs
 msgid "Textul e doar în această fereastră. Copiază-l înainte să închizi."
-msgstr ""
+msgstr "Текст є лише в цьому вікні. Скопіюйте його, перш ніж закривати."
 
 #. en: It was sent
 #: src/ui/composer.rs
 msgid "A fost trimis"
-msgstr ""
+msgstr "Уже надіслано"
 
 #. en: Send again
 #: src/ui/composer.rs
 msgid "Trimite din nou"
-msgstr ""
+msgstr "Надіслати знову"
 
 #. en: We don’t know if the message was sent
 #: src/ui/composer.rs
 msgid "Nu știm dacă mesajul a plecat"
-msgstr ""
+msgstr "Невідомо, чи надіслано лист"
 
 #. en: Check Sent before you send it again.
 #: src/ui/composer.rs
 msgid "Verifică în Trimise înainte să-l trimiți din nou."
-msgstr ""
+msgstr "Перевірте папку «Надіслані», перш ніж надсилати його знову."
 
 #. en: Add a subject
 #: src/ui/composer.rs
 msgid "Adaugă subiect"
-msgstr ""
+msgstr "Додати тему"
 
 #. en: Send anyway
 #: src/ui/composer.rs
 msgid "Trimite oricum"
-msgstr ""
+msgstr "Усе одно надіслати"
 
 #. en: The message has no subject
 #: src/ui/composer.rs
 msgid "Mesajul nu are subiect"
-msgstr ""
+msgstr "Лист не має теми"
 
 #. en: You can send it anyway.
 #: src/ui/composer.rs
 msgid "Îl poți trimite și așa."
-msgstr ""
+msgstr "Його можна надіслати й так."
 
 #. en: Missing an attachment?
 #: src/ui/composer.rs
 msgid "Lipsește atașamentul?"
-msgstr ""
+msgstr "Забули вкладення?"
 
 #. en: You mention an attachment, but no file is attached.
 #: src/ui/composer.rs
 msgid "Scrii despre un atașament, dar nu e niciun fișier."
-msgstr ""
+msgstr "Ви пишете про вкладення, але жодного файлу не прикріплено."
 
 #. en: Undo
 #: src/ui/composer.rs src/ui/keys.rs src/ui/sending.rs src/ui/triage.rs
 msgid "Anulează"
-msgstr ""
+msgstr "Скасувати"
 
 #. en: Sending in a few seconds
 #: src/ui/composer.rs
 msgid "Mesajul pleacă în câteva secunde"
-msgstr ""
+msgstr "Лист буде надіслано через кілька секунд"
 
 #. en: Draft saved
 #: src/ui/composer.rs
 msgid "Ciorna e salvată"
-msgstr ""
+msgstr "Чернетку збережено"
 
 #. en: Sending…
 #: src/ui/composer.rs
 msgid "Se trimite…"
-msgstr ""
+msgstr "Надсилання…"
 
 #. en: The message was not sent
 #: src/ui/composer.rs
 msgid "Mesajul nu a plecat"
-msgstr ""
+msgstr "Лист не надіслано"
 
 #. en: Discard the message?
 #: src/ui/composer.rs
 msgid "Renunți la mesaj?"
-msgstr ""
+msgstr "Видалити лист?"
 
 #. en: The draft will be deleted.
 #: src/ui/composer.rs
 msgid "Ciorna se șterge."
-msgstr ""
+msgstr "Чернетку буде видалено."
 
 #. en: Keep draft
 #: src/ui/composer.rs
 msgid "Păstrează ciorna"
-msgstr ""
+msgstr "Залишити чернетку"
 
 #. en: Attachments can be up to {mega} MB in total.
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "Atașamentele pot avea cel mult {mega} MB împreună."
-msgstr ""
+msgstr "Загальний розмір вкладень — не більше ніж {mega} МБ."
 
 #. en: Name or address
 #: src/ui/composer.rs src/ui/filters.rs
 msgid "Nume sau adresă"
-msgstr ""
+msgstr "Ім’я або адреса"
 
 #. en: and {n} more | and {n} more
 #: src/ui/composer.rs
 #, python-brace-format
 msgid "și încă {n}"
 msgid_plural "și încă {n}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "і ще {n}"
+msgstr[1] "і ще {n}"
+msgstr[2] "і ще {n}"
 
 #. en: In this conversation: {n} | In this conversation: {n}
 #: src/ui/conversation.rs
 #, python-brace-format
 msgid "În această conversație: {n}"
 msgid_plural "În această conversație: {n}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "У цьому листуванні: {n}"
+msgstr[1] "У цьому листуванні: {n}"
+msgstr[2] "У цьому листуванні: {n}"
 
 #. en: Me
 #. numele expeditorului, când mesajul e scris de tine
 #: src/ui/conversation.rs
 msgid "Eu"
-msgstr ""
+msgstr "Я"
 
 #. en: Show less
 #: src/ui/conversation.rs
 msgid "Arată mai puține"
-msgstr ""
+msgstr "Показати менше"
 
 #. en: Show all
 #: src/ui/conversation.rs
 msgid "Arată toate"
-msgstr ""
+msgstr "Показати всі"
 
 #. en: Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday
 #: src/ui/date.rs
 msgid "luni|marți|miercuri|joi|vineri|sâmbătă|duminică"
-msgstr ""
+msgstr "понеділок|вівторок|середа|четвер|п’ятниця|субота|неділя"
 
 #. en: Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
 #: src/ui/date.rs
 msgid "ian.|feb.|mar.|apr.|mai|iun.|iul.|aug.|sept.|oct.|nov.|dec."
-msgstr ""
+msgstr "січ.|лют.|бер.|квіт.|трав.|черв.|лип.|серп.|вер.|жовт.|лист.|груд."
 
 #. en: {day} {month}
 #: src/ui/date.rs src/ui/month.rs
 #, python-brace-format
 msgid "{day} {month}"
-msgstr ""
+msgstr "{day} {month}"
 
 #. en: {day} {month} {year}
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{day} {month} {year}"
-msgstr ""
+msgstr "{day} {month} {year}"
 
 #. en: yesterday
 #: src/ui/date.rs
 msgid "ieri"
-msgstr ""
+msgstr "учора"
 
 #. en: tomorrow
 #: src/ui/date.rs
 msgid "mâine"
-msgstr ""
+msgstr "завтра"
 
 #. en: {date}, {time}
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{date}, {time}"
-msgstr ""
+msgstr "{date}, {time}"
 
 #. en: Today
 #: src/ui/date.rs src/ui/filters.rs
 msgid "Azi"
-msgstr ""
+msgstr "Сьогодні"
 
 #. en: Tomorrow
 #: src/ui/date.rs
 msgid "Mâine"
-msgstr ""
+msgstr "Завтра"
 
 #. en: In the next few days
 #: src/ui/date.rs
 msgid "În următoarele zile"
-msgstr ""
+msgstr "Найближчими днями"
 
 #. en: Later
 #: src/ui/date.rs
 msgid "Mai târziu"
-msgstr ""
+msgstr "Пізніше"
 
 #. en: Yesterday
 #: src/ui/date.rs
 msgid "Ieri"
-msgstr ""
+msgstr "Учора"
 
 #. en: This week
 #: src/ui/date.rs
 msgid "Săptămâna aceasta"
-msgstr ""
+msgstr "Цього тижня"
 
 #. en: Older
 #: src/ui/date.rs
 msgid "Mai vechi"
-msgstr ""
+msgstr "Раніше"
 
 #. en: {y}-{m}-{d}
 #: src/ui/date.rs
@@ -1446,826 +1446,826 @@ msgstr "{d}.{m}.{y}"
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{from}–{to} {month}"
-msgstr ""
+msgstr "{from}–{to} {month}"
 
 #. en: {from} – {to}
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{from} – {to}"
-msgstr ""
+msgstr "{from} – {to}"
 
 #. en: {weekday}, {date}, {time}
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{weekday}, {date}, {time}"
-msgstr ""
+msgstr "{weekday}, {date}, {time}"
 
 #. en: {weekday}, {date}
 #: src/ui/date.rs
 #, python-brace-format
 msgid "{weekday}, {date}"
-msgstr ""
+msgstr "{weekday}, {date}"
 
 #. en: today
 #: src/ui/filters.rs
 msgid "azi"
-msgstr ""
+msgstr "сьогодні"
 
 #. en: Last 7 days
 #: src/ui/filters.rs
 msgid "Ultimele 7 zile"
-msgstr ""
+msgstr "Останні 7 днів"
 
 #. en: last 7 days
 #. tot ultimele 7 zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "7 zile"
-msgstr ""
+msgstr "останні 7 днів"
 
 #. en: Last 30 days
 #: src/ui/filters.rs
 msgid "Ultimele 30 de zile"
-msgstr ""
+msgstr "Останні 30 днів"
 
 #. en: last 30 days
 #. tot ultimele 30 de zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "30 de zile"
-msgstr ""
+msgstr "останні 30 днів"
 
 #. en: {name}: {value}
 #. numele unui filtru și ce s-a ales la el, ca „Cont: Personal”
 #: src/ui/filters.rs
 #, python-brace-format
 msgid "{name}: {value}"
-msgstr ""
+msgstr "{name}: {value}"
 
 #. en: Remove filter
 #: src/ui/filters.rs
 msgid "Scoate filtrul"
-msgstr ""
+msgstr "Прибрати фільтр"
 
 #. en: Unread
 #: src/ui/filters.rs src/ui/sections.rs
 msgid "Necitite"
-msgstr ""
+msgstr "Непрочитані"
 
 #. en: Starred
 #: src/ui/filters.rs src/ui/row.rs src/ui/sidebar.rs src/ui/window.rs
 msgid "Cu stea"
-msgstr ""
+msgstr "Із зірочкою"
 
 #. en: With attachments
 #: src/ui/filters.rs
 msgid "Cu atașamente"
-msgstr ""
+msgstr "Із вкладеннями"
 
 #. en: Account
 #: src/ui/filters.rs
 msgid "Cont"
-msgstr ""
+msgstr "Обліковий запис"
 
 #. en: Sender
 #: src/ui/filters.rs src/ui/window.rs
 msgid "Expeditor"
-msgstr ""
+msgstr "Відправник"
 
 #. en: Date
 #: src/ui/filters.rs
 msgid "Dată"
-msgstr ""
+msgstr "Дата"
 
 #. en: {chosen} of {all}
 #. câte conturi sunt alese din câte sunt
 #: src/ui/filters.rs
 #, python-brace-format
 msgid "{chosen} din {all}"
-msgstr ""
+msgstr "{chosen} з {all}"
 
 #. en: No senders found
 #: src/ui/filters.rs
 msgid "Niciun expeditor găsit"
-msgstr ""
+msgstr "Відправників не знайдено"
 
 #. en: Custom range…
 #: src/ui/filters.rs
 msgid "Interval ales…"
-msgstr ""
+msgstr "Вибрати період…"
 
 #. en: Custom range
 #: src/ui/filters.rs
 msgid "Interval ales"
-msgstr ""
+msgstr "Вибраний період"
 
 #. en: yyyy-mm-dd
 #. cum se scrie o dată, cu aceleași semne ca în {d}.{m}.{y}: ziua, luna, anul
 #: src/ui/filters.rs
 msgid "zz.ll.aaaa"
-msgstr ""
+msgstr "дд.мм.рррр"
 
 #. en: From
 #: src/ui/filters.rs
 msgctxt "interval"
 msgid "De la"
-msgstr ""
+msgstr "З"
 
 #. en: To
 #: src/ui/filters.rs
 msgid "Până la"
-msgstr ""
+msgstr "По"
 
 #. en: Apply
 #: src/ui/filters.rs
 msgid "Aplică"
-msgstr ""
+msgstr "Застосувати"
 
 #. en: Empty Trash?
 #: src/ui/folder_menu.rs
 msgid "Golești coșul?"
-msgstr ""
+msgstr "Очистити кошик?"
 
 #. en: Empty Junk?
 #: src/ui/folder_menu.rs
 msgid "Golești spamul?"
-msgstr ""
+msgstr "Очистити спам?"
 
 #. en: 1 message will be permanently deleted, from the server too. It can’t be recovered. | {n} messages will be permanently deleted, from the server too. They can’t be recovered.
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Un mesaj dispare definitiv, și de pe server. Nu se mai poate recupera."
 msgid_plural "{n} de mesaje dispar definitiv, și de pe server. Nu se mai pot recupera."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист буде видалено назавжди, зокрема й із сервера. Відновити його не вдасться."
+msgstr[1] "{n} листи буде видалено назавжди, зокрема й із сервера. Відновити їх не вдасться."
+msgstr[2] "{n} листів буде видалено назавжди, зокрема й із сервера. Відновити їх не вдасться."
 
 #. en: 1 older message that isn’t downloaded stays for now and will appear here after the next sync. | {n} older messages that aren’t downloaded stay for now and will appear here after the next sync.
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "1 mesaj mai vechi, nedescărcat, rămâne deocamdată și apare aici după următoarea sincronizare."
 msgid_plural "{n} de mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} старіший, ще не завантажений лист поки що залишиться і з’явиться тут після наступної синхронізації."
+msgstr[1] "{n} старіші, ще не завантажені листи поки що залишаться і з’являться тут після наступної синхронізації."
+msgstr[2] "{n} старіших, ще не завантажених листів поки що залишаться і з’являться тут після наступної синхронізації."
 
 #. en: Delete 1 message | Delete {n} messages
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Șterge 1 mesaj"
 msgid_plural "Șterge {n} de mesaje"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Видалити {n} лист"
+msgstr[1] "Видалити {n} листи"
+msgstr[2] "Видалити {n} листів"
 
 #. en: “{name}”
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "„{name}”"
-msgstr ""
+msgstr "«{name}»"
 
 #. en: Including those hidden by filters or search.
 #: src/ui/folder_menu.rs
 msgid "Inclusiv cele pe care filtrele sau căutarea nu le arată."
-msgstr ""
+msgstr "Зокрема й ті, що приховані фільтрами або пошуком."
 
 #. en: From all accounts.
 #: src/ui/folder_menu.rs
 msgid "Din toate conturile."
-msgstr ""
+msgstr "З усіх облікових записів."
 
 #. en: From all accounts, including those hidden by filters or search.
 #: src/ui/folder_menu.rs
 msgid "Din toate conturile, inclusiv cele pe care filtrele sau căutarea nu le arată."
-msgstr ""
+msgstr "З усіх облікових записів, зокрема й листи, приховані фільтрами або пошуком."
 
 #. en: Only from the “{name}” account.
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Doar din contul „{name}”."
-msgstr ""
+msgstr "Лише з облікового запису «{name}»."
 
 #. en: Only from the “{name}” account, including those hidden by filters or search.
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Doar din contul „{name}”, inclusiv cele pe care filtrele sau căutarea nu le arată."
-msgstr ""
+msgstr "Лише з облікового запису «{name}», зокрема й листи, приховані фільтрами або пошуком."
 
 #. en: Only from these accounts: {names}.
 #. numele din {names} sunt deja între ghilimele
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Doar din conturile {names}."
-msgstr ""
+msgstr "Лише з облікових записів {names}."
 
 #. en: Only from these accounts: {names}, including those hidden by filters or search.
 #. numele din {names} sunt deja între ghilimele
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Doar din conturile {names}, inclusiv cele pe care filtrele sau căutarea nu le arată."
-msgstr ""
+msgstr "Лише з облікових записів {names}, зокрема й листи, приховані фільтрами або пошуком."
 
 #. en: Mark all as read
 #: src/ui/folder_menu.rs
 msgid "Marchează toate ca citite"
-msgstr ""
+msgstr "Позначити всі як прочитані"
 
 #. en: Empty Trash…
 #: src/ui/folder_menu.rs
 msgid "Golește coșul…"
-msgstr ""
+msgstr "Очистити кошик…"
 
 #. en: Empty Junk…
 #: src/ui/folder_menu.rs
 msgid "Golește spamul…"
-msgstr ""
+msgstr "Очистити спам…"
 
 #. en: New folder…
 #: src/ui/folder_menu.rs
 msgid "Dosar nou…"
-msgstr ""
+msgstr "Нова папка…"
 
 #. en: Check for new mail
 #: src/ui/folder_menu.rs src/ui/keys.rs src/ui/topbar.rs
 msgid "Verifică mesajele noi"
-msgstr ""
+msgstr "Перевірити пошту"
 
 #. en: Shortcuts
 #: src/ui/folder_menu.rs src/ui/keys.rs
 msgid "Scurtături"
-msgstr ""
+msgstr "Гарячі клавіші"
 
 #. en: Message marked as read | {n} messages marked as read
 #: src/ui/folder_menu.rs src/ui/triage.rs
 #, python-brace-format
 msgid "Un mesaj marcat citit"
 msgid_plural "{n} de mesaje marcate citite"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист позначено як прочитаний"
+msgstr[1] "{n} листи позначено як прочитані"
+msgstr[2] "{n} листів позначено як прочитані"
 
 #. en: Everything is already read
 #: src/ui/folder_menu.rs
 msgid "Totul e deja citit"
-msgstr ""
+msgstr "Усе вже прочитано"
 
 #. en: The unread messages are not downloaded yet
 #: src/ui/folder_menu.rs
 msgid "Mesajele necitite nu sunt descărcate încă"
-msgstr ""
+msgstr "Непрочитані листи ще не завантажено"
 
 #. en: 1 not downloaded yet | {n} not downloaded yet
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "1 nedescărcat a rămas"
 msgid_plural "{n} nedescărcate au rămas"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} ще не завантажено"
+msgstr[1] "{n} ще не завантажено"
+msgstr[2] "{n} ще не завантажено"
 
 #. en: Trash is already empty
 #: src/ui/folder_menu.rs
 msgid "Coșul e deja gol"
-msgstr ""
+msgstr "Кошик уже порожній"
 
 #. en: Junk is already empty
 #: src/ui/folder_menu.rs
 msgid "Spamul e deja gol"
-msgstr ""
+msgstr "У спамі вже порожньо"
 
 #. en: Trash is not downloaded yet. Try again once the messages appear.
 #: src/ui/folder_menu.rs
 msgid "Coșul nu e descărcat încă. Încearcă după ce apar mesajele."
-msgstr ""
+msgstr "Кошик ще не завантажено. Спробуйте, коли з’являться листи."
 
 #. en: Junk is not downloaded yet. Try again once the messages appear.
 #: src/ui/folder_menu.rs
 msgid "Spamul nu e descărcat încă. Încearcă după ce apar mesajele."
-msgstr ""
+msgstr "Спам ще не завантажено. Спробуйте, коли з’являться листи."
 
 #. en: Message permanently deleted | {n} messages permanently deleted
 #: src/ui/folder_menu.rs src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj șters definitiv"
 msgid_plural "{n} de mesaje șterse definitiv"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист видалено назавжди"
+msgstr[1] "{n} листи видалено назавжди"
+msgstr[2] "{n} листів видалено назавжди"
 
 #. en: New folder in {account}
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Dosar nou în {account}"
-msgstr ""
+msgstr "Нова папка в обліковому записі {account}"
 
 #. en: New folder
 #: src/ui/folder_menu.rs
 msgid "Dosar nou"
-msgstr ""
+msgstr "Нова папка"
 
 #. en: Folder name
 #: src/ui/folder_menu.rs
 msgid "Numele dosarului"
-msgstr ""
+msgstr "Назва папки"
 
 #. en: For a folder inside another one: Parent / Name.
 #: src/ui/folder_menu.rs
 msgid "Pentru un dosar aflat în altul: Părinte / Nume."
-msgstr ""
+msgstr "Для папки всередині іншої: Зовнішня / Вкладена."
 
 #. en: Create
 #: src/ui/folder_menu.rs
 msgid "Creează"
-msgstr ""
+msgstr "Створити"
 
 #. en: Not available in demo mode
 #: src/ui/folder_menu.rs src/ui/opened.rs src/ui/window.rs
 msgid "Indisponibil în modul demo"
-msgstr ""
+msgstr "Недоступно в деморежимі"
 
 #. en: Folder created: {name}
 #: src/ui/folder_menu.rs
 #, python-brace-format
 msgid "Dosar creat: {name}"
-msgstr ""
+msgstr "Папку створено: {name}"
 
 #. en: Mark as read
 #: src/ui/group_row.rs src/ui/menus.rs src/ui/picking.rs src/ui/smart.rs
 msgid "Marchează citite"
-msgstr ""
+msgstr "Позначити як прочитані"
 
 #. en: Archive group
 #: src/ui/group_row.rs src/ui/smart.rs
 msgid "Arhivează grupul"
-msgstr ""
+msgstr "Архівувати групу"
 
 #. en: group expanded
 #: src/ui/group_row.rs
 msgid "grup deschis"
-msgstr ""
+msgstr "групу розгорнуто"
 
 #. en: group collapsed
 #: src/ui/group_row.rs
 msgid "grup închis"
-msgstr ""
+msgstr "групу згорнуто"
 
 #. en: Going
 #. butoanele cu care se răspunde la o invitație
 #: src/ui/invite.rs
 msgid "Particip"
-msgstr ""
+msgstr "Беру участь"
 
 #. en: Maybe
 #: src/ui/invite.rs
 msgid "Poate"
-msgstr ""
+msgstr "Можливо"
 
 #. en: Not going
 #: src/ui/invite.rs
 msgid "Nu particip"
-msgstr ""
+msgstr "Не беру участі"
 
 #. en: Open in calendar
 #: src/ui/invite.rs
 msgid "Deschide în calendar"
-msgstr ""
+msgstr "Відкрити в календарі"
 
 #. en: Invitation
 #: src/ui/invite.rs
 msgid "Invitație"
-msgstr ""
+msgstr "Запрошення"
 
 #. en: Currently selected
 #: src/ui/invite.rs src/ui/widgets.rs
 msgid "Ales acum"
-msgstr ""
+msgstr "Зараз вибрано"
 
 #. en: Some dates are different.
 #: src/ui/invite.rs
 msgid "Unele date diferă."
-msgstr ""
+msgstr "Деякі дати відрізняються."
 
 #. en: Organizer: {name}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Organizator: {name}"
-msgstr ""
+msgstr "Організатор: {name}"
 
 #. en: Untitled event
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
-msgstr ""
+msgstr "Подія без назви"
 
 #. en: Event canceled
 #: src/ui/invite.rs
 msgid "Eveniment anulat"
-msgstr ""
+msgstr "Подію скасовано"
 
 #. en: There is a newer invitation
 #: src/ui/invite.rs
 msgid "Există o invitație mai nouă"
-msgstr ""
+msgstr "Є новіше запрошення"
 
 #. en: This account’s address is not on the guest list
 #: src/ui/invite.rs
 msgid "Adresa contului nu e printre invitați"
-msgstr ""
+msgstr "Адреси цього облікового запису немає серед запрошених"
 
 #. en: This event is over
 #: src/ui/invite.rs
 msgid "A trecut"
-msgstr ""
+msgstr "Подія вже минула"
 
 #. en: Your reply goes to {address}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Răspunsul merge la {address}"
-msgstr ""
+msgstr "Відповідь надійде на {address}"
 
 #. en: Sending your reply…
 #: src/ui/invite.rs
 msgid "Răspunsul se trimite…"
-msgstr ""
+msgstr "Відповідь надсилається…"
 
 #. en: You replied: {answer}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Ai răspuns: {answer}"
-msgstr ""
+msgstr "Ваша відповідь: {answer}"
 
 #. en: This has changed since you replied
 #: src/ui/invite.rs
 msgid "S-a schimbat de când ai răspuns"
-msgstr ""
+msgstr "Подія змінилася після вашої відповіді"
 
 #. en: {name} is going
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} participă"
-msgstr ""
+msgstr "{name} бере участь"
 
 #. en: {name} might go
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} poate participă"
-msgstr ""
+msgstr "{name}, можливо, бере участь"
 
 #. en: {name} is not going
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă"
-msgstr ""
+msgstr "{name} не бере участі"
 
 #. en: {when} ({zone})
 #. ora și fusul orar, când fusul nu e cunoscut
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
-msgstr ""
+msgstr "{when} ({zone})"
 
 #. en: Every day | Every {n} days
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "În fiecare zi"
 msgid_plural "La fiecare {n} de zile"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Раз на {n} день"
+msgstr[1] "Раз на {n} дні"
+msgstr[2] "Раз на {n} днів"
 
 #. en: Every week | Every {n} weeks
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "În fiecare săptămână"
 msgid_plural "La fiecare {n} de săptămâni"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Раз на {n} тиждень"
+msgstr[1] "Раз на {n} тижні"
+msgstr[2] "Раз на {n} тижнів"
 
 #. en: Every month | Every {n} months
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "În fiecare lună"
 msgid_plural "La fiecare {n} de luni"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Раз на {n} місяць"
+msgstr[1] "Раз на {n} місяці"
+msgstr[2] "Раз на {n} місяців"
 
 #. en: Every year | Every {n} years
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "În fiecare an"
 msgid_plural "La fiecare {n} de ani"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Раз на {n} рік"
+msgstr[1] "Раз на {n} роки"
+msgstr[2] "Раз на {n} років"
 
 #. en: Repeats
 #: src/ui/invite.rs
 msgid "Se repetă"
-msgstr ""
+msgstr "Повторюється"
 
 #. en: {first} and {last}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{first} și {last}"
-msgstr ""
+msgstr "{first} і {last}"
 
 #. en: {every}, until {date}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{every}, până pe {date}"
-msgstr ""
+msgstr "{every}, до {date}"
 
 #. en: {every}, once | {every}, {n} times
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{every}, o singură dată"
 msgid_plural "{every}, de {n} de ori"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{every}, {n} раз"
+msgstr[1] "{every}, {n} рази"
+msgstr[2] "{every}, {n} разів"
 
 #. en: Accepted: {title}
 #. subiectul răspunsului la o invitație
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Particip: {title}"
-msgstr ""
+msgstr "Прийнято: {title}"
 
 #. en: Maybe: {title}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate particip: {title}"
-msgstr ""
+msgstr "Можливо: {title}"
 
 #. en: Declined: {title}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Nu particip: {title}"
-msgstr ""
+msgstr "Відхилено: {title}"
 
 #. en: {name} is going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name} бере участь у події «{title}», {when}."
 
 #. en: {name} might go to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} poate participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name}, можливо, бере участь у події «{title}», {when}."
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name} не бере участі в події «{title}», {when}."
 
 #. en: You can’t reply to this invitation from here
 #: src/ui/invite.rs
 msgid "La invitația aceasta nu se poate răspunde de aici"
-msgstr ""
+msgstr "На це запрошення не можна відповісти звідси"
 
 #. en: Your reply couldn’t be saved: {error}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Răspunsul nu s-a putut salva: {error}"
-msgstr ""
+msgstr "Не вдалося зберегти відповідь: {error}"
 
 #. en: Reply sent
 #: src/ui/invite.rs
 msgid "Răspuns trimis"
-msgstr ""
+msgstr "Відповідь надіслано"
 
 #. en: Your reply is still in Drafts. {reason}
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Răspunsul a rămas în Ciorne. {reason}"
-msgstr ""
+msgstr "Відповідь залишилася в чернетках. {reason}"
 
 #. en: The invitation couldn’t be prepared
 #: src/ui/invite.rs
 msgid "Invitația nu s-a putut pregăti"
-msgstr ""
+msgstr "Не вдалося підготувати запрошення"
 
 #. en: The message can’t be read.
 #: src/ui/invite.rs src/ui/rich_view.rs
 msgid "Mesajul nu poate fi citit."
-msgstr ""
+msgstr "Не вдається прочитати лист."
 
 #. en: Navigation
 #: src/ui/keys.rs
 msgid "Prin mesaje"
-msgstr ""
+msgstr "Навігація"
 
 #. en: Next or previous message
 #: src/ui/keys.rs
 msgid "Mesajul următor, cel dinainte"
-msgstr ""
+msgstr "Лист нижче або вище"
 
 #. en: Space
 #: src/ui/keys.rs
 msgid "Spațiu"
-msgstr ""
+msgstr "Пробіл"
 
 #. en: Scroll the message
 #: src/ui/keys.rs
 msgid "Derulează mesajul"
-msgstr ""
+msgstr "Прокрутити лист"
 
 #. en: Open in its own window
 #: src/ui/keys.rs src/ui/menus.rs
 msgid "Deschide în fereastra lui"
-msgstr ""
+msgstr "Відкрити в окремому вікні"
 
 #. en: Search
 #: src/ui/keys.rs src/ui/window.rs
 msgid "Caută"
-msgstr ""
+msgstr "Пошук"
 
 #. en: Sidebar folders
 #: src/ui/keys.rs
 msgid "Dosarele din bara laterală"
-msgstr ""
+msgstr "Папки на бічній панелі"
 
 #. en: Folders, list, message
 #: src/ui/keys.rs
 msgid "Dosare, listă, mesaj"
-msgstr ""
+msgstr "Папки, список, лист"
 
 #. en: Change the inbox layout
 #: src/ui/keys.rs
 msgid "Alt fel de listă în Inbox"
-msgstr ""
+msgstr "Змінити вигляд вхідних"
 
 #. en: Close the window
 #: src/ui/keys.rs
 msgid "Închide fereastra"
-msgstr ""
+msgstr "Закрити вікно"
 
 #. en: Quit the app
 #: src/ui/keys.rs
 msgid "Oprește aplicația"
-msgstr ""
+msgstr "Вийти із застосунку"
 
 #. en: This list
 #: src/ui/keys.rs
 msgid "Lista aceasta"
-msgstr ""
+msgstr "Цей список"
 
 #. en: Writing
 #: src/ui/keys.rs
 msgid "Scriere"
-msgstr ""
+msgstr "Написання листів"
 
 #. en: Reply
 #: src/ui/keys.rs src/ui/menus.rs src/ui/reader.rs
 msgid "Răspunde"
-msgstr ""
+msgstr "Відповісти"
 
 #. en: Reply all
 #: src/ui/keys.rs src/ui/menus.rs src/ui/reader.rs
 msgid "Răspunde tuturor"
-msgstr ""
+msgstr "Відповісти всім"
 
 #. en: Forward
 #: src/ui/keys.rs src/ui/menus.rs src/ui/reader.rs
 msgid "Redirecționează"
-msgstr ""
+msgstr "Переслати"
 
 #. en: Send the message
 #: src/ui/keys.rs
 msgid "Trimite mesajul scris"
-msgstr ""
+msgstr "Надіслати лист"
 
 #. en: On a message
 #: src/ui/keys.rs
 msgid "Pe mesaj"
-msgstr ""
+msgstr "Дії з листом"
 
 #. en: Archive
 #: src/ui/keys.rs src/ui/notices.rs src/ui/places.rs src/ui/reader.rs src/ui/row.rs src/ui/smart.rs
 msgid "Arhivează"
-msgstr ""
+msgstr "Архівувати"
 
 #. en: Delete
 #: src/ui/keys.rs src/ui/places.rs src/ui/reader.rs src/ui/row.rs
 msgid "Șterge"
-msgstr ""
+msgstr "Видалити"
 
 #. en: Read or unread
 #: src/ui/keys.rs
 msgid "Citit sau necitit"
-msgstr ""
+msgstr "Прочитано чи ні"
 
 #. en: Star
 #: src/ui/keys.rs src/ui/reader.rs src/ui/row.rs
 msgid "Stea"
-msgstr ""
+msgstr "Зірочка"
 
 #. en: Move to…
 #: src/ui/keys.rs src/ui/menus.rs src/ui/picking.rs
 msgid "Mută în…"
-msgstr ""
+msgstr "Перемістити до…"
 
 #. en: Snooze
 #: src/ui/keys.rs src/ui/later.rs src/ui/picking.rs
 msgid "Amână"
-msgstr ""
+msgstr "Відкласти"
 
 #. en: Mark as junk
 #: src/ui/keys.rs src/ui/menus.rs src/ui/picking.rs
 msgid "Marchează ca spam"
-msgstr ""
+msgstr "Позначити як спам"
 
 #. en: Print
 #: src/ui/keys.rs
 msgid "Tipărește"
-msgstr ""
+msgstr "Друк"
 
 #. en: Multiple messages
 #: src/ui/keys.rs
 msgid "Mai multe deodată"
-msgstr ""
+msgstr "Кілька листів"
 
 #. en: X · Ctrl click
 #: src/ui/keys.rs
 msgid "X · Ctrl clic"
-msgstr ""
+msgstr "X · Ctrl клік"
 
 #. en: Select
 #: src/ui/keys.rs src/ui/menus.rs src/ui/row.rs
 msgid "Bifează"
-msgstr ""
+msgstr "Вибрати"
 
 #. en: Extend selection
 #: src/ui/keys.rs
 msgid "Bifează pe rând"
-msgstr ""
+msgstr "Вибирати по одному"
 
 #. en: Shift click
 #: src/ui/keys.rs
 msgid "Shift clic"
-msgstr ""
+msgstr "Shift клік"
 
 #. en: Select up to here
 #: src/ui/keys.rs
 msgid "Bifează până aici"
-msgstr ""
+msgstr "Вибрати до цього місця"
 
 #. en: Select all
 #: src/ui/keys.rs src/ui/window.rs
 msgid "Selectează toate"
-msgstr ""
+msgstr "Вибрати всі"
 
 #. en: Clear selection
 #: src/ui/keys.rs src/ui/menus.rs src/ui/picking.rs src/ui/window.rs
 msgid "Renunță la selecție"
-msgstr ""
+msgstr "Скасувати вибір"
 
 #. en: Mark whole folder as read
 #: src/ui/keys.rs
 msgid "Tot dosarul citit"
-msgstr ""
+msgstr "Позначити папку прочитаною"
 
 #. en: Close
 #: src/ui/keys.rs src/ui/mod.rs src/ui/output.rs src/ui/widgets.rs
 msgid "Închide"
-msgstr ""
+msgstr "Закрити"
 
 #. en: This morning
 #: src/ui/later.rs
 msgid "Azi dimineață"
-msgstr ""
+msgstr "Сьогодні вранці"
 
 #. en: Later today
 #: src/ui/later.rs
 msgid "Mai târziu azi"
-msgstr ""
+msgstr "Пізніше сьогодні"
 
 #. en: Tomorrow morning
 #: src/ui/later.rs
 msgid "Mâine dimineață"
-msgstr ""
+msgstr "Завтра вранці"
 
 #. en: Monday morning
 #: src/ui/later.rs
 msgid "Luni dimineață"
-msgstr ""
+msgstr "У понеділок вранці"
 
 #. en: Messages in Junk and Trash can’t be snoozed
 #: src/ui/later.rs
 msgid "Mesajele din Spam și Coș nu se pot amâna"
-msgstr ""
+msgstr "Листи зі спаму та кошика не можна відкласти"
 
 #. en: Pick a date…
 #: src/ui/later.rs
 msgid "Alege data…"
-msgstr ""
+msgstr "Вибрати дату…"
 
 #. en: Return to the list now
 #: src/ui/later.rs src/ui/picking.rs
 msgid "Readu acum în listă"
-msgstr ""
+msgstr "Повернути до списку зараз"
 
 #. en: Message snoozed until {when} | {n} messages snoozed until {when}
 #. {when} e „14:00”, „mâine, 08:00” sau „4 ian., 08:00”
@@ -2273,187 +2273,187 @@ msgstr ""
 #, python-brace-format
 msgid "Mesaj amânat până {when}"
 msgid_plural "{n} de mesaje amânate până {when}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист відкладено, повернеться: {when}"
+msgstr[1] "{n} листи відкладено, повернуться: {when}"
+msgstr[2] "{n} листів відкладено, повернуться: {when}"
 
 #. en: The message is back in the list | {n} messages are back in the list
 #: src/ui/later.rs
 #, python-brace-format
 msgid "Mesajul e din nou în listă"
 msgid_plural "{n} de mesaje sunt din nou în listă"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист знову в списку"
+msgstr[1] "{n} листи знову в списку"
+msgstr[2] "{n} листів знову в списку"
 
 #. en: Time
 #: src/ui/later.rs
 msgid "La ora"
-msgstr ""
+msgstr "Час"
 
 #. en: When should it come back?
 #: src/ui/later.rs
 msgid "Când se întoarce?"
-msgstr ""
+msgstr "Коли повернути?"
 
 #. en: Enter a time like 08:30.
 #: src/ui/later.rs
 msgid "Scrie ora ca 08:30."
-msgstr ""
+msgstr "Введіть час у вигляді 08:30."
 
 #. en: The chosen time has already passed.
 #: src/ui/later.rs
 msgid "Momentul ales a trecut deja."
-msgstr ""
+msgstr "Цей час уже минув."
 
 #. en: Simple
 #: src/ui/list_choice.rs
 msgid "Simplă"
-msgstr ""
+msgstr "Простий"
 
 #. en: By day
 #: src/ui/list_choice.rs
 msgid "Pe zile"
-msgstr ""
+msgstr "За днями"
 
 #. en: Simple list
 #: src/ui/list_choice.rs
 msgid "Listă simplă"
-msgstr ""
+msgstr "Простий список"
 
 #. en: Smart
 #: src/ui/list_choice.rs
 msgid "Inteligentă"
-msgstr ""
+msgstr "Розумний"
 
 #. en: In groups
 #: src/ui/list_choice.rs
 msgid "Pe grupuri"
-msgstr ""
+msgstr "За групами"
 
 #. en: Smart list
 #: src/ui/list_choice.rs
 msgid "Listă inteligentă"
-msgstr ""
+msgstr "Розумний список"
 
 #. en: Cards
 #: src/ui/list_choice.rs
 msgid "Carduri"
-msgstr ""
+msgstr "Картки"
 
 #. en: By category
 #: src/ui/list_choice.rs
 msgid "Pe categorii"
-msgstr ""
+msgstr "За категоріями"
 
 #. en: List layout
 #: src/ui/list_choice.rs
 msgid "Felul listei"
-msgstr ""
+msgstr "Вигляд списку"
 
 #. en: Mark as unread
 #: src/ui/menus.rs
 msgid "Marchează necitit"
-msgstr ""
+msgstr "Позначити як непрочитаний"
 
 #. en: Mark as read
 #: src/ui/menus.rs src/ui/notices.rs src/ui/rules.rs
 msgid "Marchează citit"
-msgstr ""
+msgstr "Позначити як прочитаний"
 
 #. en: Remove star
 #: src/ui/menus.rs src/ui/picking.rs src/ui/reader.rs src/ui/row.rs
 msgid "Scoate steaua"
-msgstr ""
+msgstr "Прибрати зірочку"
 
 #. en: Add star
 #: src/ui/menus.rs src/ui/picking.rs src/ui/rules.rs
 msgid "Adaugă stea"
-msgstr ""
+msgstr "Додати зірочку"
 
 #. en: Snooze…
 #: src/ui/menus.rs
 msgid "Amână…"
-msgstr ""
+msgstr "Відкласти…"
 
 #. en: Continue writing
 #: src/ui/menus.rs src/ui/reader.rs
 msgid "Continuă scrierea"
-msgstr ""
+msgstr "Продовжити лист"
 
 #. en: Sender’s group…
 #: src/ui/menus.rs
 msgid "Grupul expeditorului…"
-msgstr ""
+msgstr "Група відправника…"
 
 #. en: Always move from sender…
 #: src/ui/menus.rs
 msgid "Mută mereu de la expeditor…"
-msgstr ""
+msgstr "Завжди переміщувати листи відправника…"
 
 #. en: View in browser
 #: src/ui/menus.rs src/ui/reader.rs
 msgid "Vezi în browser"
-msgstr ""
+msgstr "Відкрити в браузері"
 
 #. en: Print…
 #: src/ui/menus.rs
 msgid "Tipărește…"
-msgstr ""
+msgstr "Друк…"
 
 #. en: Save message
 #: src/ui/menus.rs src/ui/opened.rs src/ui/output.rs
 msgid "Salvează mesajul"
-msgstr ""
+msgstr "Зберегти лист"
 
 #. en: View source
 #: src/ui/menus.rs
 msgid "Vezi sursa"
-msgstr ""
+msgstr "Показати вихідний код"
 
 #. en: Recipient
 #: src/ui/menus.rs
 msgid "Destinatar"
-msgstr ""
+msgstr "Одержувач"
 
 #. en: The message is no longer in its folder
 #: src/ui/menus.rs src/ui/opened.rs
 msgid "Mesajul nu mai e în dosarul lui"
-msgstr ""
+msgstr "Листа більше немає в його папці"
 
 #. en: Mark as unread
 #: src/ui/menus.rs src/ui/picking.rs
 msgid "Marchează necitite"
-msgstr ""
+msgstr "Позначити як непрочитані"
 
 #. en: Select all ({n}) | Select all ({n})
 #: src/ui/menus.rs src/ui/picking.rs
 #, python-brace-format
 msgid "Selectează toate ({n})"
 msgid_plural "Selectează toate ({n})"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Вибрати всі ({n})"
+msgstr[1] "Вибрати всі ({n})"
+msgstr[2] "Вибрати всі ({n})"
 
 #. en: Deselect
 #: src/ui/menus.rs
 msgid "Debifează"
-msgstr ""
+msgstr "Прибрати з вибраних"
 
 #. en: Start without a window
 #: src/ui/mod.rs
 msgid "Pornește fără fereastră"
-msgstr ""
+msgstr "Запустити без вікна"
 
 #. en: Demo mode with sample messages, works offline
 #: src/ui/mod.rs
 msgid "Mesaje inventate, fără internet"
-msgstr ""
+msgstr "Деморежим із вигаданими листами, без інтернету"
 
 #. en: With --demo: also show the top bar icon
 #: src/ui/mod.rs
 msgid "Cu --demo: și iconița din bara de sus"
-msgstr ""
+msgstr "Разом із --demo: показати й значок на верхній панелі"
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs
@@ -2462,11 +2462,13 @@ msgid ""
 "Nu pot deschide {path}.\n"
 "{e}"
 msgstr ""
+"Не вдається відкрити {path}.\n"
+"{e}"
 
 #. en: RimiMail can’t start
 #: src/ui/mod.rs
 msgid "RimiMail nu poate porni"
-msgstr ""
+msgstr "RimiMail не може запуститися"
 
 #. en: Can’t create {path}.\n{e}
 #: src/ui/mod.rs
@@ -2475,201 +2477,203 @@ msgid ""
 "Nu pot crea {path}.\n"
 "{e}"
 msgstr ""
+"Не вдається створити {path}.\n"
+"{e}"
 
 #. en: Previous month
 #: src/ui/month.rs
 msgid "Luna dinainte"
-msgstr ""
+msgstr "Попередній місяць"
 
 #. en: Next month
 #: src/ui/month.rs
 msgid "Luna următoare"
-msgstr ""
+msgstr "Наступний місяць"
 
 #. en: January|February|March|April|May|June|July|August|September|October|November|December
 #: src/ui/month.rs
 msgid "Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie"
-msgstr ""
+msgstr "Січень|Лютий|Березень|Квітень|Травень|Червень|Липень|Серпень|Вересень|Жовтень|Листопад|Грудень"
 
 #. en: {month} {year}
 #: src/ui/month.rs
 #, python-brace-format
 msgid "{month} {year}"
-msgstr ""
+msgstr "{month} {year}"
 
 #. en: M|T|W|T|F|S|S
 #: src/ui/month.rs
 msgid "L|Ma|Mi|J|V|S|D"
-msgstr ""
+msgstr "Пн|Вт|Ср|Чт|Пт|Сб|Нд"
 
 #. en: January|February|March|April|May|June|July|August|September|October|November|December
 #. lunile, cum se spun după zi („14 ianuarie”)
 #: src/ui/month.rs
 msgid "ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie"
-msgstr ""
+msgstr "січня|лютого|березня|квітня|травня|червня|липня|серпня|вересня|жовтня|листопада|грудня"
 
 #. en: Back from snooze
 #: src/ui/notices.rs
 msgid "Întors din amânare"
-msgstr ""
+msgstr "Відкладений лист повернувся"
 
 #. en: 1 message back from snooze | {n} messages back from snooze
 #: src/ui/notices.rs
 #, python-brace-format
 msgid "Un mesaj întors din amânare"
 msgid_plural "{n} de mesaje întoarse din amânare"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} відкладений лист повернувся"
+msgstr[1] "{n} відкладені листи повернулися"
+msgstr[2] "{n} відкладених листів повернулися"
 
 #. en: 1 new message | {n} new messages
 #: src/ui/notices.rs
 #, python-brace-format
 msgid "Un mesaj nou"
 msgid_plural "{n} de mesaje noi"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} новий лист"
+msgstr[1] "{n} нові листи"
+msgstr[2] "{n} нових листів"
 
 #. en: {list} and more
 #: src/ui/notices.rs
 #, python-brace-format
 msgid "{list} și altele"
-msgstr ""
+msgstr "{list} та інші"
 
 #. en: Back from snooze: {subject}
 #: src/ui/notices.rs
 #, python-brace-format
 msgid "S-a întors: {subject}"
-msgstr ""
+msgstr "Знову в списку: {subject}"
 
 #. en: 1 snoozed message is back | {n} snoozed messages are back
 #: src/ui/notices.rs
 #, python-brace-format
 msgid "S-a întors 1 mesaj amânat"
 msgid_plural "S-au întors {n} de mesaje amânate"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} відкладений лист знову в списку"
+msgstr[1] "{n} відкладені листи знову в списку"
+msgstr[2] "{n} відкладених листів знову в списку"
 
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"
-msgstr ""
+msgstr "Пробне сповіщення"
 
 #. en: This is how the app lets you know about new mail.
 #: src/ui/notices.rs
 msgid "Așa te anunță aplicația când vine un mesaj."
-msgstr ""
+msgstr "Так застосунок повідомляє про нові листи."
 
 #. en: This prepares a message to {to}. Nothing is sent until you send it.
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Se pregătește un mesaj către {to}. Pleacă doar dacă îl trimiți tu."
-msgstr ""
+msgstr "Буде підготовлено лист на адресу {to}. Його не буде надіслано, доки ви самі цього не зробите."
 
 #. en: Prepare message
 #: src/ui/output.rs
 msgid "Pregătește mesajul"
-msgstr ""
+msgstr "Підготувати лист"
 
 #. en: This opens a page from {host} in your browser. You confirm there.
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Se deschide în browser o pagină de la {host}. Acolo confirmi."
-msgstr ""
+msgstr "У браузері відкриється сторінка сайту {host}. Підтвердьте відписування там."
 
 #. en: Open page
 #: src/ui/output.rs
 msgid "Deschide pagina"
-msgstr ""
+msgstr "Відкрити сторінку"
 
 #. en: The unsubscribe address in this message is not valid
 #: src/ui/output.rs
 msgid "Adresa de dezabonare din mesaj nu e bună"
-msgstr ""
+msgstr "Адреса для відписування в цьому листі неправильна"
 
 #. en: Unsubscribe from {name}?
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Te dezabonezi de la {name}?"
-msgstr ""
+msgstr "Відписатися від розсилки «{name}»?"
 
 #. en: Remote images don’t appear on paper.
 #: src/ui/output.rs
 msgid "Imaginile din internet nu apar pe hârtie."
-msgstr ""
+msgstr "Зображення з інтернету не друкуються."
 
 #. en: The message is too long and only part of it is shown.
 #: src/ui/output.rs
 msgid "Mesajul e prea lung și apare doar în parte."
-msgstr ""
+msgstr "Лист задовгий, показано лише його частину."
 
 #. en: Date
 #. când a fost trimis mesajul
 #: src/ui/output.rs src/ui/reader.rs
 msgid "Data"
-msgstr ""
+msgstr "Дата"
 
 #. en: Attachments
 #: src/ui/output.rs
 msgid "Atașamente"
-msgstr ""
+msgstr "Вкладення"
 
 #. en: Couldn’t start printing: {e}
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Tipărirea nu a pornit: {e}"
-msgstr ""
+msgstr "Не вдалося почати друк: {e}"
 
 #. en: The source can’t be read
 #: src/ui/output.rs
 msgid "Sursa nu se poate citi"
-msgstr ""
+msgstr "Не вдається прочитати вихідний код"
 
 #. en: The file can’t be read.
 #: src/ui/output.rs
 msgid "Fișierul nu poate fi citit."
-msgstr ""
+msgstr "Не вдається прочитати файл."
 
 #. en: Message source
 #: src/ui/output.rs
 msgid "Sursa mesajului"
-msgstr ""
+msgstr "Вихідний код листа"
 
 #. en: Copy
 #: src/ui/output.rs src/ui/web_view.rs
 msgid "Copiază"
-msgstr ""
+msgstr "Копіювати"
 
 #. en: Only the beginning is shown
 #: src/ui/output.rs
 msgid "Se vede doar începutul"
-msgstr ""
+msgstr "Показано лише початок"
 
 #. en: Save the message to have all of it.
 #: src/ui/output.rs
 msgid "Salvează mesajul ca să îl ai întreg."
-msgstr ""
+msgstr "Збережіть лист, щоб побачити його повністю."
 
 #. en: More
 #: src/ui/picking.rs src/ui/window.rs
 msgid "Mai multe"
-msgstr ""
+msgstr "Ще"
 
 #. en: Select messages
 #: src/ui/picking.rs
 msgid "Alege mesaje"
-msgstr ""
+msgstr "Виберіть листи"
 
 #. en: 1 selected | {n} selected
 #: src/ui/picking.rs
 #, python-brace-format
 msgid "1 selectat"
 msgid_plural "{n} selectate"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Вибрано: {n}"
+msgstr[1] "Вибрано: {n}"
+msgstr[2] "Вибрано: {n}"
 
 #. en: {who} and {n} more | {who} and {n} more
 #. {who} sunt oameni, despărțiți prin virgule, iar {n} câți mai sunt
@@ -2677,1014 +2681,1014 @@ msgstr[2] ""
 #, python-brace-format
 msgid "{who} și încă {n}"
 msgid_plural "{who} și încă {n}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{who} і ще {n}"
+msgstr[1] "{who} і ще {n}"
+msgstr[2] "{who} і ще {n}"
 
 #. en: Not junk
 #: src/ui/places.rs src/ui/reader.rs
 msgid "Nu e spam"
-msgstr ""
+msgstr "Не спам"
 
 #. en: Move to Inbox
 #: src/ui/places.rs src/ui/reader.rs
 msgid "Mută în Inbox"
-msgstr ""
+msgstr "Перемістити до вхідних"
 
 #. en: Delete permanently
 #: src/ui/places.rs src/ui/reader.rs src/ui/triage.rs
 msgid "Șterge definitiv"
-msgstr ""
+msgstr "Видалити назавжди"
 
 #. en: Find a folder
 #: src/ui/places.rs
 msgid "Caută un dosar"
-msgstr ""
+msgstr "Знайти папку"
 
 #. en: No folders found
 #: src/ui/places.rs
 msgid "Niciun dosar găsit"
-msgstr ""
+msgstr "Папок не знайдено"
 
 #. en: Same as system
 #: src/ui/preferences.rs
 msgid "Ca sistemul"
-msgstr ""
+msgstr "Як у системі"
 
 #. en: Settings
 #: src/ui/preferences.rs src/ui/sidebar.rs src/ui/topbar.rs
 msgid "Setări"
-msgstr ""
+msgstr "Налаштування"
 
 #. en: Accounts
 #: src/ui/preferences.rs
 msgid "Conturi"
-msgstr ""
+msgstr "Облікові записи"
 
 #. en: Appearance
 #: src/ui/preferences.rs
 msgid "Aspect"
-msgstr ""
+msgstr "Вигляд"
 
 #. en: Behavior
 #: src/ui/preferences.rs
 msgid "Comportament"
-msgstr ""
+msgstr "Поведінка"
 
 #. en: Rules
 #: src/ui/preferences.rs
 msgid "Reguli"
-msgstr ""
+msgstr "Правила"
 
 #. en: Your accounts
 #: src/ui/preferences.rs
 msgid "Conturile tale"
-msgstr ""
+msgstr "Ваші облікові записи"
 
 #. en: Needs sign-in
 #: src/ui/preferences.rs
 msgid "Cere conectare"
-msgstr ""
+msgstr "Потрібно ввійти"
 
 #. en: Password rejected
 #: src/ui/preferences.rs
 msgid "Parolă refuzată"
-msgstr ""
+msgstr "Пароль не прийнято"
 
 #. en: Offline
 #: src/ui/preferences.rs src/ui/window.rs
 msgid "Offline"
-msgstr ""
+msgstr "Офлайн"
 
 #. en: Syncing
 #: src/ui/preferences.rs src/ui/window.rs
 msgid "Se sincronizează"
-msgstr ""
+msgstr "Синхронізація"
 
 #. en: Up to date
 #: src/ui/preferences.rs
 msgid "În regulă"
-msgstr ""
+msgstr "Усе гаразд"
 
 #. en: Edit
 #: src/ui/preferences.rs
 msgid "Editează"
-msgstr ""
+msgstr "Змінити"
 
 #. en: Add an account
 #: src/ui/preferences.rs src/ui/window.rs
 msgid "Adaugă un cont"
-msgstr ""
+msgstr "Додати обліковий запис"
 
 #. en: Back to accounts
 #: src/ui/preferences.rs
 msgid "Înapoi la conturi"
-msgstr ""
+msgstr "Назад до облікових записів"
 
 #. en: Account name
 #: src/ui/preferences.rs
 msgid "Numele contului"
-msgstr ""
+msgstr "Назва облікового запису"
 
 #. en: Name shown to recipients
 #: src/ui/preferences.rs
 msgid "Nume afișat la trimitere"
-msgstr ""
+msgstr "Ім’я, яке бачать одержувачі"
 
 #. en: Signature
 #: src/ui/preferences.rs
 msgid "Semnătură"
-msgstr ""
+msgstr "Підпис"
 
 #. en: Added to new messages, above the quoted text.
 #: src/ui/preferences.rs
 msgid "Apare sub mesajele noi, deasupra textului citat."
-msgstr ""
+msgstr "Додається до нових листів, над цитатою."
 
 #. en: Color
 #: src/ui/preferences.rs
 msgid "Culoare"
-msgstr ""
+msgstr "Колір"
 
 #. en: Sign in again
 #: src/ui/preferences.rs
 msgid "Conectează-te din nou"
-msgstr ""
+msgstr "Увійти знову"
 
 #. en: Change password
 #: src/ui/preferences.rs
 msgid "Schimbă parola"
-msgstr ""
+msgstr "Змінити пароль"
 
 #. en: Remove account
 #: src/ui/preferences.rs src/ui/window.rs
 msgid "Șterge contul"
-msgstr ""
+msgstr "Видалити обліковий запис"
 
 #. en: Theme
 #: src/ui/preferences.rs
 msgid "Temă"
-msgstr ""
+msgstr "Тема"
 
 #. en: System
 #: src/ui/preferences.rs
 msgid "Sistem"
-msgstr ""
+msgstr "Система"
 
 #. en: Light
 #: src/ui/preferences.rs
 msgctxt "temă"
 msgid "Deschisă"
-msgstr ""
+msgstr "Світла"
 
 #. en: Dark
 #: src/ui/preferences.rs
 msgctxt "temă"
 msgid "Întunecată"
-msgstr ""
+msgstr "Темна"
 
 #. en: App theme
 #: src/ui/preferences.rs
 msgid "Tema aplicației"
-msgstr ""
+msgstr "Тема застосунку"
 
 #. en: System follows the GNOME setting.
 #: src/ui/preferences.rs
 msgid "Sistem urmează setarea din GNOME."
-msgstr ""
+msgstr "«Система» — як у налаштуваннях GNOME."
 
 #. en: Moving colors
 #: src/ui/preferences.rs
 msgid "Culori în mișcare"
-msgstr ""
+msgstr "Рухомі кольори"
 
 #. en: The colors in the sidebar drift slowly while you use the app.
 #: src/ui/preferences.rs
 msgid "Culorile din bara laterală plutesc încet cât folosești aplicația."
-msgstr ""
+msgstr "Кольори бічної панелі повільно перетікають, поки ви користуєтеся застосунком."
 
 #. en: List
 #: src/ui/preferences.rs
 msgid "Listă"
-msgstr ""
+msgstr "Список"
 
 #. en: Normal
 #: src/ui/preferences.rs
 msgid "Normală"
-msgstr ""
+msgstr "Звичайна"
 
 #. en: Compact
 #: src/ui/preferences.rs
 msgid "Compactă"
-msgstr ""
+msgstr "Компактна"
 
 #. en: Density
 #: src/ui/preferences.rs
 msgid "Densitate"
-msgstr ""
+msgstr "Щільність"
 
 #. en: Compact hides the message preview.
 #: src/ui/preferences.rs
 msgid "Compact ascunde fragmentul din mesaj."
-msgstr ""
+msgstr "За компактної щільності не видно початку тексту листа."
 
 #. en: Inbox layout
 #: src/ui/preferences.rs
 msgid "Lista din Inbox"
-msgstr ""
+msgstr "Вигляд вхідних"
 
 #. en: How messages are arranged in Inbox.
 #: src/ui/preferences.rs
 msgid "Cum se așază mesajele din Inbox."
-msgstr ""
+msgstr "Як розташовано листи у вхідних."
 
 #. en: Language
 #: src/ui/preferences.rs
 msgid "Limbă"
-msgstr ""
+msgstr "Мова"
 
 #. en: App language
 #: src/ui/preferences.rs
 msgid "Limba aplicației"
-msgstr ""
+msgstr "Мова застосунку"
 
 #. en: Changes after you restart RimiMail.
 #: src/ui/preferences.rs
 msgid "Se schimbă după ce repornești RimiMail."
-msgstr ""
+msgstr "Зміниться після перезапуску RimiMail."
 
 #. en: New mail notifications
 #: src/ui/preferences.rs
 msgid "Notificări la mesaj nou"
-msgstr ""
+msgstr "Сповіщення про нові листи"
 
 #. en: Open settings
 #: src/ui/preferences.rs
 msgid "Deschide setările"
-msgstr ""
+msgstr "Відкрити налаштування"
 
 #. en: Turned off in the system Settings
 #: src/ui/preferences.rs
 msgid "Oprite în Setările sistemului"
-msgstr ""
+msgstr "Вимкнено в налаштуваннях системи"
 
 #. en: GNOME doesn’t show any notifications from RimiMail.
 #: src/ui/preferences.rs
 msgid "GNOME nu arată nicio notificare de la RimiMail."
-msgstr ""
+msgstr "GNOME не показує сповіщень RimiMail."
 
 #. en: Couldn’t find the system Settings
 #: src/ui/preferences.rs
 msgid "Nu am găsit Setările sistemului"
-msgstr ""
+msgstr "Не вдалося знайти налаштування системи"
 
 #. en: Turn back on
 #: src/ui/preferences.rs
 msgid "Pornește din nou"
-msgstr ""
+msgstr "Увімкнути знову"
 
 #. en: Notifications are off until {when}
 #: src/ui/preferences.rs
 #, python-brace-format
 msgid "Notificările sunt oprite până {when}"
-msgstr ""
+msgstr "Сповіщення вимкнено до {when}"
 
 #. en: Notifications for {account}
 #: src/ui/preferences.rs
 #, python-brace-format
 msgid "Notificări pentru {account}"
-msgstr ""
+msgstr "Сповіщення для облікового запису {account}"
 
 #. en: Everything
 #: src/ui/preferences.rs
 msgid "Tot"
-msgstr ""
+msgstr "Усе"
 
 #. en: Sender only
 #: src/ui/preferences.rs
 msgid "Doar expeditorul"
-msgstr ""
+msgstr "Відправник"
 
 #. en: No details
 #: src/ui/preferences.rs
 msgid "Fără detalii"
-msgstr ""
+msgstr "Без деталей"
 
 #. en: What to show
 #: src/ui/preferences.rs
 msgid "Ce se vede"
-msgstr ""
+msgstr "Що показувати"
 
 #. en: Also in the top bar menu.
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
-msgstr ""
+msgstr "Також у меню на верхній панелі."
 
 #. en: Run in the background
 #: src/ui/preferences.rs
 msgid "Rulează în fundal"
-msgstr ""
+msgstr "Працювати у фоні"
 
 #. en: New messages still notify you after you close the window.
 #: src/ui/preferences.rs
 msgid "După închiderea ferestrei, mesajele noi te anunță în continuare."
-msgstr ""
+msgstr "Про нові листи ви дізнаєтеся й після закриття вікна."
 
 #. en: Icon in the top bar
 #: src/ui/preferences.rs
 msgid "Iconiță în bara de sus"
-msgstr ""
+msgstr "Значок на верхній панелі"
 
 #. en: Nothing can show it right now. GNOME needs the AppIndicator extension.
 #: src/ui/preferences.rs
 msgid "Acum nu are cine s-o arate. În GNOME e nevoie de extensia AppIndicator."
-msgstr ""
+msgstr "Зараз його ніде показати. У GNOME потрібне розширення AppIndicator."
 
 #. en: Shows if you have unread messages, even after you close the window.
 #: src/ui/preferences.rs
 msgid "Arată dacă ai mesaje necitite; rămâne și după închiderea ferestrei."
-msgstr ""
+msgstr "Показує, чи є непрочитані листи; залишається й після закриття вікна."
 
 #. en: Start with the system
 #: src/ui/preferences.rs
 msgid "Pornește odată cu sistemul"
-msgstr ""
+msgstr "Запускати разом із системою"
 
 #. en: Without a window, only in the background.
 #: src/ui/preferences.rs
 msgid "Fără fereastră, doar în fundal."
-msgstr ""
+msgstr "Без вікна, лише у фоні."
 
 #. en: Use RimiMail
 #: src/ui/preferences.rs
 msgid "Folosește RimiMail"
-msgstr ""
+msgstr "Використовувати RimiMail"
 
 #. en: RimiMail opens email addresses from other apps.
 #: src/ui/preferences.rs
 msgid "RimiMail deschide adresele de email din alte aplicații."
-msgstr ""
+msgstr "RimiMail відкриває адреси пошти з інших застосунків."
 
 #. en: Clicking an email address, in the browser or elsewhere, opens a new message here.
 #: src/ui/preferences.rs
 msgid "Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici."
-msgstr ""
+msgstr "Натискання адреси пошти в браузері чи деінде відкриває тут новий лист."
 
 #. en: Default email app
 #: src/ui/preferences.rs
 msgid "Aplicația implicită de email"
-msgstr ""
+msgstr "Типовий поштовий застосунок"
 
 #. en: Announce new versions
 #: src/ui/preferences.rs
 msgid "Anunță versiunile noi"
-msgstr ""
+msgstr "Повідомляти про нові версії"
 
 #. en: Asks GitHub once a day. Sends nothing about you.
 #: src/ui/preferences.rs
 msgid "Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."
-msgstr ""
+msgstr "Раз на день перевіряє GitHub. Нічого про вас не передає."
 
 #. en: Reading
 #: src/ui/preferences.rs
 msgid "Citire"
-msgstr ""
+msgstr "Читання"
 
 #. en: Right away
 #: src/ui/preferences.rs
 msgid "Imediat"
-msgstr ""
+msgstr "Одразу"
 
 #. en: After 2 s
 #: src/ui/preferences.rs
 msgid "După 2 secunde"
-msgstr ""
+msgstr "Через 2 с"
 
 #. en: Manually
 #: src/ui/preferences.rs
 msgid "Manual"
-msgstr ""
+msgstr "Вручну"
 
 #. en: Mark as read
 #: src/ui/preferences.rs
 msgid "Marchează ca citit"
-msgstr ""
+msgstr "Позначати як прочитаний"
 
 #. en: Remote images
 #: src/ui/preferences.rs
 msgid "Imagini din internet"
-msgstr ""
+msgstr "Зображення з інтернету"
 
 #. en: Always
 #: src/ui/preferences.rs
 msgid "Mereu"
-msgstr ""
+msgstr "Завжди"
 
 #. en: Ask
 #: src/ui/preferences.rs
 msgid "Întreabă"
-msgstr ""
+msgstr "Запитувати"
 
 #. en: In Junk, it always asks.
 #: src/ui/preferences.rs
 msgid "În Spam se întreabă mereu."
-msgstr ""
+msgstr "Для листів у спамі RimiMail запитує завжди."
 
 #. en: Sending
 #: src/ui/preferences.rs
 msgid "Trimitere"
-msgstr ""
+msgstr "Надсилання"
 
 #. en: {seconds} s
 #: src/ui/preferences.rs
 #, python-brace-format
 msgid "{seconds} s"
-msgstr ""
+msgstr "{seconds} с"
 
 #. en: Off
 #: src/ui/preferences.rs
 msgid "Oprit"
-msgstr ""
+msgstr "Вимкнено"
 
 #. en: Undo send
 #: src/ui/preferences.rs
 msgid "Anulează trimiterea"
-msgstr ""
+msgstr "Скасування надсилання"
 
 #. en: How long you can stop a message after you press Send.
 #: src/ui/preferences.rs
 msgid "Cât mai poți opri un mesaj după ce apeși Trimite."
-msgstr ""
+msgstr "Скільки часу лист можна зупинити після натискання «Надіслати»."
 
 #. en: Keyboard shortcuts
 #: src/ui/preferences.rs
 msgid "Scurtături de la tastatură"
-msgstr ""
+msgstr "Гарячі клавіші"
 
 #. en: Quit RimiMail
 #: src/ui/preferences.rs
 msgid "Oprește RimiMail"
-msgstr ""
+msgstr "Вийти з RimiMail"
 
 #. en: Quits completely, in the background too
 #: src/ui/preferences.rs
 msgid "Închide de tot, și din fundal"
-msgstr ""
+msgstr "Закривається повністю, зокрема й у фоні"
 
 #. en: Back to the list
 #: src/ui/reader.rs
 msgid "Înapoi la listă"
-msgstr ""
+msgstr "Назад до списку"
 
 #. en: More actions
 #: src/ui/reader.rs
 msgid "Mai multe acțiuni"
-msgstr ""
+msgstr "Інші дії"
 
 #. en: Unsubscribe
 #: src/ui/reader.rs
 msgid "Dezabonează-te"
-msgstr ""
+msgstr "Відписатися"
 
 #. en: Stop getting messages from this sender
 #: src/ui/reader.rs
 msgid "Nu mai primi mesaje de la acest expeditor"
-msgstr ""
+msgstr "Більше не отримувати листів від цього відправника"
 
 #. en: Show attachments
 #: src/ui/reader.rs
 msgid "Arată atașamentele"
-msgstr ""
+msgstr "Показати вкладення"
 
 #. en: Details
 #: src/ui/reader.rs
 msgid "Detalii"
-msgstr ""
+msgstr "Подробиці"
 
 #. en: Quoted text
 #: src/ui/reader.rs
 msgid "Textul citat"
-msgstr ""
+msgstr "Цитата"
 
 #. en: Show quoted text
 #: src/ui/reader.rs
 msgid "Arată textul citat"
-msgstr ""
+msgstr "Показати цитату"
 
 #. en: Hide quoted text
 #: src/ui/reader.rs
 msgid "Ascunde textul citat"
-msgstr ""
+msgstr "Сховати цитату"
 
 #. en: Draft kept on the server
 #: src/ui/reader.rs
 msgid "Ciornă păstrată pe server"
-msgstr ""
+msgstr "Чернетка зберігається на сервері"
 
 #. en: Remote images don’t load by themselves
 #: src/ui/reader.rs
 msgid "Imaginile din internet nu se încarcă singure"
-msgstr ""
+msgstr "Зображення з інтернету не завантажуються самі"
 
 #. en: The message is too long and only part of it is shown
 #: src/ui/reader.rs
 msgid "Mesajul e prea lung și apare doar în parte"
-msgstr ""
+msgstr "Лист задовгий, показано лише його частину"
 
 #. en: In the browser, remote images load too.
 #: src/ui/reader.rs
 msgid "În browser se încarcă și imaginile din internet."
-msgstr ""
+msgstr "У браузері завантажаться й зображення з інтернету."
 
 #. en: The message is shown in a simpler form
 #: src/ui/reader.rs
 msgid "Mesajul apare simplificat"
-msgstr ""
+msgstr "Лист показано у спрощеному вигляді"
 
 #. en: Its original layout couldn’t be drawn.
 #: src/ui/reader.rs
 msgid "Forma lui originală nu s-a putut desena."
-msgstr ""
+msgstr "Не вдалося відобразити його оригінальне оформлення."
 
 #. en: Show images
 #: src/ui/reader.rs
 msgid "Arată imaginile"
-msgstr ""
+msgstr "Показати зображення"
 
 #. en: Remote images are blocked
 #: src/ui/reader.rs
 msgid "Imaginile din internet așteaptă"
-msgstr ""
+msgstr "Зображення з інтернету не завантажено"
 
 #. en: The sender may find out that you opened the message.
 #: src/ui/reader.rs
 msgid "Expeditorul poate afla că ai deschis mesajul."
-msgstr ""
+msgstr "Відправник може дізнатися, що ви відкрили лист."
 
 #. en: Message
 #: src/ui/reader.rs
 msgid "Mesajul"
-msgstr ""
+msgstr "Лист"
 
 #. en: Couldn’t load the message
 #: src/ui/reader.rs
 msgid "Mesajul nu s-a putut încărca"
-msgstr ""
+msgstr "Не вдалося завантажити лист"
 
 #. en: Try again
 #: src/ui/reader.rs src/ui/window.rs
 msgid "Reîncearcă"
-msgstr ""
+msgstr "Повторити"
 
 #. en: no address
 #: src/ui/reader.rs
 msgid "fără adresă"
-msgstr ""
+msgstr "без адреси"
 
 #. en: Received in
 #: src/ui/reader.rs
 msgid "Primit în"
-msgstr ""
+msgstr "Обліковий запис"
 
 #. en: (message without text)
 #: src/ui/reader.rs
 msgid "(mesaj fără text)"
-msgstr ""
+msgstr "(лист без тексту)"
 
 #. en: Loading message
 #: src/ui/reader.rs
 msgid "Se încarcă mesajul"
-msgstr ""
+msgstr "Лист завантажується"
 
 #. en: Select a message from the list
 #: src/ui/reader.rs
 msgid "Alege un mesaj din listă"
-msgstr ""
+msgstr "Виберіть лист зі списку"
 
 #. en: me
 #. destinatarul, când ești chiar tu: „Către: mine”
 #: src/ui/reader.rs
 msgid "mine"
-msgstr ""
+msgstr "мені"
 
 #. en: undisclosed recipients
 #: src/ui/reader.rs
 msgid "destinatari ascunși"
-msgstr ""
+msgstr "приховані одержувачі"
 
 #. en: image
 #. în locul unei imagini care nu se vede: „[imagine]”
 #: src/ui/rich_view.rs
 msgid "imagine"
-msgstr ""
+msgstr "зображення"
 
 #. en: This link leads somewhere else
 #: src/ui/rich_view.rs
 msgid "Linkul duce în altă parte"
-msgstr ""
+msgstr "Посилання веде в інше місце"
 
 #. en: The text says “{said}”, but the link opens “{real}”.
 #: src/ui/rich_view.rs
 #, python-brace-format
 msgid "Textul spune „{said}”, dar linkul deschide „{real}”."
-msgstr ""
+msgstr "У тексті вказано «{said}», але посилання відкриває «{real}»."
 
 #. en: Open anyway
 #: src/ui/rich_view.rs
 msgid "Deschide oricum"
-msgstr ""
+msgstr "Усе одно відкрити"
 
 #. en: Couldn’t prepare the page
 #: src/ui/rich_view.rs
 msgid "Pagina nu s-a putut pregăti"
-msgstr ""
+msgstr "Не вдалося підготувати сторінку"
 
 #. en: Snoozed
 #: src/ui/row.rs
 msgid "Amânat"
-msgstr ""
+msgstr "Відкладено"
 
 #. en: Replied
 #: src/ui/row.rs
 msgid "Ai răspuns"
-msgstr ""
+msgstr "Ви відповіли"
 
 #. en: Has attachment
 #: src/ui/row.rs
 msgid "Are atașament"
-msgstr ""
+msgstr "Є вкладення"
 
 #. en: in {folder}
 #. pe rândul unui mesaj, pentru cititorul de ecran: dosarul în care stă
 #: src/ui/row.rs
 #, python-brace-format
 msgid "în {folder}"
-msgstr ""
+msgstr "папка {folder}"
 
 #. en: {account} account
 #. pe rândul unui mesaj, pentru cititorul de ecran
 #: src/ui/row.rs
 #, python-brace-format
 msgid "contul {account}"
-msgstr ""
+msgstr "обліковий запис {account}"
 
 #. en: Unread.
 #: src/ui/row.rs
 msgid "Necitit."
-msgstr ""
+msgstr "Не прочитано."
 
 #. en: Selected
 #: src/ui/row.rs
 msgid "Bifat"
-msgstr ""
+msgstr "Вибрано"
 
 #. en: Unknown sender
 #: src/ui/row.rs
 msgid "Expeditor necunoscut"
-msgstr ""
+msgstr "Невідомий відправник"
 
 #. en: (no subject)
 #: src/ui/row.rs
 msgid "(fără subiect)"
-msgstr ""
+msgstr "(без теми)"
 
 #. en: From {who}
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "De la {who}"
-msgstr ""
+msgstr "Від: {who}"
 
 #. en: Subject contains “{text}”
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "Subiectul conține „{text}”"
-msgstr ""
+msgstr "Тема містить «{text}»"
 
 #. en: Always archive messages from {who}?
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "Arhivezi mereu mesajele de la {who}?"
-msgstr ""
+msgstr "Завжди архівувати листи від відправника {who}?"
 
 #. en: Always move messages from {who} to “{folder}”?
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "Muți mereu în „{folder}” mesajele de la {who}?"
-msgstr ""
+msgstr "Завжди переміщувати листи від відправника {who} до папки «{folder}»?"
 
 #. en: New ones go straight there while RimiMail is running.
 #: src/ui/rules.rs
 msgid "Cele noi ajung direct acolo, cât RimiMail e pornit."
-msgstr ""
+msgstr "Нові листи відразу потраплятимуть туди, поки RimiMail запущено."
 
 #. en: Also move the message that is now in Inbox | Also move the {n} messages that are now in Inbox
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "Mută și mesajul care e acum în Inbox"
 msgid_plural "Mută și cele {n} de mesaje care sunt acum în Inbox"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Перемістити й {n} лист, який зараз у вхідних"
+msgstr[1] "Перемістити й {n} листи, які зараз у вхідних"
+msgstr[2] "Перемістити й {n} листів, які зараз у вхідних"
 
 #. en: Always move
 #: src/ui/rules.rs
 msgid "Mută mereu"
-msgstr ""
+msgstr "Завжди переміщувати"
 
 #. en: New rule: {who} → {folder}
 #: src/ui/rules.rs
 #, python-brace-format
 msgid "Regulă nouă: {who} → {folder}"
-msgstr ""
+msgstr "Нове правило: {who} → {folder}"
 
 #. en: The folder no longer exists
 #: src/ui/rules.rs
 msgid "Dosarul nu mai există"
-msgstr ""
+msgstr "Цієї папки більше немає"
 
 #. en: Rule condition
 #: src/ui/rules.rs
 msgid "Condiția regulii"
-msgstr ""
+msgstr "Умова правила"
 
 #. en: Subject contains
 #: src/ui/rules.rs
 msgid "Subiectul conține"
-msgstr ""
+msgstr "Тема містить"
 
 #. en: Add
 #: src/ui/rules.rs
 msgid "Adaugă"
-msgstr ""
+msgstr "Додати"
 
 #. en: New rule
 #: src/ui/rules.rs
 msgid "Regulă nouă"
-msgstr ""
+msgstr "Нове правило"
 
 #. en: Rules apply to new messages in Inbox while RimiMail is running. They never delete anything.
 #: src/ui/rules.rs
 msgid "Regulile se aplică mesajelor noi din Inbox, cât RimiMail e pornit. Nu șterg nimic."
-msgstr ""
+msgstr "Правила застосовуються до нових листів у вхідних, поки RimiMail запущено. Вони нічого не видаляють."
 
 #. en: Your rules
 #: src/ui/rules.rs
 msgid "Regulile tale"
-msgstr ""
+msgstr "Ваші правила"
 
 #. en: The folder no longer exists; messages stay in Inbox.
 #: src/ui/rules.rs
 msgid "Dosarul nu mai există; mesajele rămân în Inbox."
-msgstr ""
+msgstr "Цієї папки більше немає; листи залишаються у вхідних."
 
 #. en: Delete rule
 #: src/ui/rules.rs
 msgid "Șterge regula"
-msgstr ""
+msgstr "Видалити правило"
 
 #. en: Address, @domain or name
 #: src/ui/rules.rs
 msgid "Adresă, @domeniu sau nume"
-msgstr ""
+msgstr "Адреса, @домен або ім’я"
 
 #. en: One or more words
 #: src/ui/rules.rs
 msgid "Unul sau mai multe cuvinte"
-msgstr ""
+msgstr "Одне або кілька слів"
 
 #. en: Choose what it does
 #: src/ui/rules.rs
 msgid "Alege ce face"
-msgstr ""
+msgstr "Виберіть дію"
 
 #. en: What the rule does
 #: src/ui/rules.rs
 msgid "Ce face regula"
-msgstr ""
+msgstr "Дія правила"
 
 #. en: New
 #: src/ui/sections.rs
 msgctxt "mesaje"
 msgid "Noi"
-msgstr ""
+msgstr "Нові"
 
 #. en: Seen
 #: src/ui/sections.rs
 msgid "Văzute"
-msgstr ""
+msgstr "Переглянуті"
 
 #. en: Read
 #: src/ui/sections.rs
 msgid "Citite"
-msgstr ""
+msgstr "Прочитані"
 
 #. en: Couldn’t search the server for {name}
 #: src/ui/seeking.rs
 #, python-brace-format
 msgid "Căutarea pe server nu a mers la {name}"
-msgstr ""
+msgstr "{name}: не вдалося виконати пошук на сервері"
 
 #. en: Searching the server too…
 #: src/ui/seeking.rs
 msgid "Se caută și pe server…"
-msgstr ""
+msgstr "Шукаємо й на сервері…"
 
 #. en: Searching the server too… {done} of {n} folder | Searching the server too… {done} of {n} folders
 #: src/ui/seeking.rs
 #, python-brace-format
 msgid "Se caută și pe server… {done} din {n} dosar"
 msgid_plural "Se caută și pe server… {done} din {n} de dosare"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Шукаємо й на сервері… {done} з {n} папки"
+msgstr[1] "Шукаємо й на сервері… {done} з {n} папок"
+msgstr[2] "Шукаємо й на сервері… {done} з {n} папок"
 
 #. en: Searched the server too
 #: src/ui/seeking.rs
 msgid "S-a căutat și pe server"
-msgstr ""
+msgstr "Пошук виконано й на сервері"
 
 #. en: Sending your reply in {seconds} s
 #: src/ui/sending.rs
 #, python-brace-format
 msgid "Răspunsul pleacă în {seconds} s"
-msgstr ""
+msgstr "Відповідь буде надіслано через {seconds} с"
 
 #. en: Sending in {seconds} s
 #: src/ui/sending.rs
 #, python-brace-format
 msgid "Se trimite în {seconds} s"
-msgstr ""
+msgstr "Надсилання через {seconds} с"
 
 #. en: Demo mode doesn’t send messages.
 #: src/ui/sending.rs
 msgid "Modul demo nu trimite mesaje."
-msgstr ""
+msgstr "У деморежимі листи не надсилаються."
 
 #. en: Inbox
 #: src/ui/sidebar.rs src/ui/window.rs
 msgid "Inbox"
-msgstr ""
+msgstr "Вхідні"
 
 #. en: Archive
 #: src/ui/sidebar.rs
 msgid "Arhivă"
-msgstr ""
+msgstr "Архів"
 
 #. en: Sent
 #: src/ui/sidebar.rs
 msgid "Trimise"
-msgstr ""
+msgstr "Надіслані"
 
 #. en: Drafts on the server
 #: src/ui/sidebar.rs
 msgid "Ciorne pe server"
-msgstr ""
+msgstr "Чернетки на сервері"
 
 #. en: Junk
 #: src/ui/sidebar.rs
 msgid "Spam"
-msgstr ""
+msgstr "Спам"
 
 #. en: Trash
 #: src/ui/sidebar.rs
 msgid "Coș"
-msgstr ""
+msgstr "Кошик"
 
 #. en: Other folder
 #: src/ui/sidebar.rs
 msgid "Alt dosar"
-msgstr ""
+msgstr "Інша папка"
 
 #. en: All mail
 #: src/ui/sidebar.rs
 msgid "Toate mesajele"
-msgstr ""
+msgstr "Уся пошта"
 
 #. en: Drafts
 #: src/ui/sidebar.rs src/ui/window.rs
 msgid "Ciorne"
-msgstr ""
+msgstr "Чернетки"
 
 #. en: Snoozed
 #: src/ui/sidebar.rs src/ui/window.rs
 msgid "Amânate"
-msgstr ""
+msgstr "Відкладені"
 
 #. en: All accounts
 #: src/ui/sidebar.rs
 msgid "Toate conturile"
-msgstr ""
+msgstr "Усі облікові записи"
 
 #. en: 1 unread of {total} | {n} unread of {total}
 #: src/ui/sidebar.rs
 #, python-brace-format
 msgid "1 necitit din {total}"
 msgid_plural "{n} necitite din {total}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} непрочитаний з {total}"
+msgstr[1] "{n} непрочитані з {total}"
+msgstr[2] "{n} непрочитаних з {total}"
 
 #. en: Hide sidebar
 #: src/ui/sidebar.rs
 msgid "Ascunde bara laterală"
-msgstr ""
+msgstr "Сховати бічну панель"
 
 #. en: Other folders
 #: src/ui/sidebar.rs
 msgid "Alte dosare"
-msgstr ""
+msgstr "Інші папки"
 
 #. en: Version {version} is out
 #: src/ui/sidebar.rs
 #, python-brace-format
 msgid "Versiunea {version} e gata"
-msgstr ""
+msgstr "Вийшла версія {version}"
 
 #. en: Fix
 #: src/ui/sidebar.rs
 msgid "Rezolvă"
-msgstr ""
+msgstr "Виправити"
 
 #. en: ---------- Forwarded message ----------
 #: src/ui/signature.rs
 msgid "---------- Mesaj redirecționat ----------"
-msgstr ""
+msgstr "---------- Пересланий лист ----------"
 
 #. en: People
 #: src/ui/smart.rs
 msgid "Persoane"
-msgstr ""
+msgstr "Люди"
 
 #. en: Notifications
 #: src/ui/smart.rs
 msgid "Notificări"
-msgstr ""
+msgstr "Сповіщення"
 
 #. en: Newsletters
 #: src/ui/smart.rs
 msgid "Newslettere"
-msgstr ""
+msgstr "Розсилки"
 
 #. en: See all ({total})
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "Vezi toate ({total})"
-msgstr ""
+msgstr "Показати всі ({total})"
 
 #. en: {n} more (of {total}) | {n} more (of {total})
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "Încă {n} (din {total})"
 msgid_plural "Încă {n} (din {total})"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Ще {n} (з {total})"
+msgstr[1] "Ще {n} (з {total})"
+msgstr[2] "Ще {n} (з {total})"
 
 #. en: {names} and others
 #. {names} sunt expeditori, despărțiți prin virgule
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "{names} și alții"
-msgstr ""
+msgstr "{names} та інші"
 
 #. en: Archive 1 newsletter? | Archive {n} newsletters?
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "Arhivezi un newsletter?"
 msgid_plural "Arhivezi {n} de newslettere?"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Архівувати {n} розсилку?"
+msgstr[1] "Архівувати {n} розсилки?"
+msgstr[2] "Архівувати {n} розсилок?"
 
 #. en: Archive 1 message from people? | Archive {n} messages from people?
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "Arhivezi un mesaj de la oameni?"
 msgid_plural "Arhivezi {n} de mesaje de la oameni?"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Архівувати {n} лист від людей?"
+msgstr[1] "Архівувати {n} листи від людей?"
+msgstr[2] "Архівувати {n} листів від людей?"
 
 #. en: Archive 1 notification? | Archive {n} notifications?
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "Arhivezi o notificare?"
 msgid_plural "Arhivezi {n} de notificări?"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Архівувати {n} сповіщення?"
+msgstr[1] "Архівувати {n} сповіщення?"
+msgstr[2] "Архівувати {n} сповіщень?"
 
 #. en: Everything here moves from Inbox to the archive, in all accounts.
 #. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă, din toate conturile."
-msgstr ""
+msgstr "Усе це переміститься з вхідних до архіву, в усіх облікових записах."
 
 #. en: Everything here moves from Inbox to the archive.
 #. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă."
-msgstr ""
+msgstr "Усе це переміститься з вхідних до архіву."
 
 #. en: 1 is unread. | {n} are unread.
 #. din notificările unui grup
@@ -3692,9 +3696,9 @@ msgstr ""
 #, python-brace-format
 msgid "Una e necitită."
 msgid_plural "{n} sunt necitite."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Непрочитаних: {n}."
+msgstr[1] "Непрочитаних: {n}."
+msgstr[2] "Непрочитаних: {n}."
 
 #. en: 1 is unread. | {n} are unread.
 #. din mesajele sau newsletterele unui grup
@@ -3702,648 +3706,648 @@ msgstr[2] ""
 #, python-brace-format
 msgid "Unul e necitit."
 msgid_plural "{n} sunt necitite."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Непрочитаних: {n}."
+msgstr[1] "Непрочитаних: {n}."
+msgstr[2] "Непрочитаних: {n}."
 
 #. en: You can undo this for a few seconds.
 #: src/ui/smart.rs
 msgid "Câteva secunde mai poți anula."
-msgstr ""
+msgstr "Кілька секунд це можна буде скасувати."
 
 #. en: Select group
 #: src/ui/smart.rs
 msgid "Selectează grupul"
-msgstr ""
+msgstr "Вибрати групу"
 
 #. en: {who} is now in {group}
 #. {who} e un expeditor, iar {group} grupul lui de acum: Persoane, Notificări sau Newslettere
 #: src/ui/smart.rs
 #, python-brace-format
 msgid "{who} e acum la {group}"
-msgstr ""
+msgstr "{who} тепер у групі «{group}»"
 
 #. en: List width
 #: src/ui/split.rs
 msgid "Lățimea listei"
-msgstr ""
+msgstr "Ширина списку"
 
 #. en: No unread messages
 #: src/ui/topbar.rs
 msgid "Totul e citit"
-msgstr ""
+msgstr "Непрочитаних листів немає"
 
 #. en: 1 unread message | {n} unread messages
 #: src/ui/topbar.rs
 #, python-brace-format
 msgid "Un mesaj necitit"
 msgid_plural "{n} de mesaje necitite"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} непрочитаний лист"
+msgstr[1] "{n} непрочитані листи"
+msgstr[2] "{n} непрочитаних листів"
 
 #. en: No accounts added
 #: src/ui/topbar.rs
 msgid "Niciun cont adăugat"
-msgstr ""
+msgstr "Облікових записів не додано"
 
 #. en: {name} needs attention
 #: src/ui/topbar.rs
 #, python-brace-format
 msgid "{name} cere atenție"
-msgstr ""
+msgstr "{name}: потрібна увага"
 
 #. en: Offline
 #: src/ui/topbar.rs
 msgid "Fără conexiune"
-msgstr ""
+msgstr "Немає з’єднання"
 
 #. en: Open RimiMail
 #: src/ui/topbar.rs
 msgid "Deschide RimiMail"
-msgstr ""
+msgstr "Відкрити RimiMail"
 
 #. en: Turn on notifications (off until {when})
 #. {when} e „14:00” sau „mâine, 08:00”
 #: src/ui/topbar.rs
 #, python-brace-format
 msgid "Pornește notificările (oprite până {when})"
-msgstr ""
+msgstr "Увімкнути сповіщення (вимкнено до {when})"
 
 #. en: Turn off notifications
 #: src/ui/topbar.rs
 msgid "Oprește notificările"
-msgstr ""
+msgstr "Вимкнути сповіщення"
 
 #. en: For an hour
 #: src/ui/topbar.rs
 msgid "Pentru o oră"
-msgstr ""
+msgstr "На годину"
 
 #. en: Until tomorrow morning
 #: src/ui/topbar.rs
 msgid "Până mâine dimineață"
-msgstr ""
+msgstr "До завтрашнього ранку"
 
 #. en: Quit
 #: src/ui/topbar.rs
 msgid "Ieși"
-msgstr ""
+msgstr "Вийти"
 
 #. en: Permanently delete the message? | Permanently delete {n} messages?
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Ștergi definitiv mesajul?"
 msgid_plural "Ștergi definitiv {n} de mesaje?"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Видалити {n} лист назавжди?"
+msgstr[1] "Видалити {n} листи назавжди?"
+msgstr[2] "Видалити {n} листів назавжди?"
 
 #. en: It will also be deleted from the server. It can’t be recovered.
 #: src/ui/triage.rs
 msgid "Dispare și de pe server. Nu se mai poate recupera."
-msgstr ""
+msgstr "Він зникне й із сервера. Відновити його не вдасться."
 
 #. en: They will also be deleted from the server. They can’t be recovered.
 #: src/ui/triage.rs
 msgid "Dispar și de pe server. Nu se mai pot recupera."
-msgstr ""
+msgstr "Вони зникнуть і з сервера. Відновити їх не вдасться."
 
 #. en: The message is already there
 #: src/ui/triage.rs
 msgid "Mesajul e deja acolo"
-msgstr ""
+msgstr "Лист уже там"
 
 #. en: The messages are already there
 #: src/ui/triage.rs
 msgid "Mesajele sunt deja acolo"
-msgstr ""
+msgstr "Листи вже там"
 
 #. en: Too late: the move has already reached the server
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
-msgstr ""
+msgstr "Запізно: на сервері переміщення вже виконано"
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj arhivat"
 msgid_plural "{n} de mesaje arhivate"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист переміщено до архіву"
+msgstr[1] "{n} листи переміщено до архіву"
+msgstr[2] "{n} листів переміщено до архіву"
 
 #. en: Message deleted | {n} messages deleted
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj șters"
 msgid_plural "{n} de mesaje șterse"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист видалено"
+msgstr[1] "{n} листи видалено"
+msgstr[2] "{n} листів видалено"
 
 #. en: Message marked as junk | {n} messages marked as junk
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj marcat ca spam"
 msgid_plural "{n} de mesaje marcate ca spam"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист позначено як спам"
+msgstr[1] "{n} листи позначено як спам"
+msgstr[2] "{n} листів позначено як спам"
 
 #. en: Message moved to Inbox | {n} messages moved to Inbox
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj mutat în Inbox"
 msgid_plural "{n} de mesaje mutate în Inbox"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист переміщено до вхідних"
+msgstr[1] "{n} листи переміщено до вхідних"
+msgstr[2] "{n} листів переміщено до вхідних"
 
 #. en: Message moved to {folder} | {n} messages moved to {folder}
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj mutat în {folder}"
 msgid_plural "{n} de mesaje mutate în {folder}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист переміщено до папки «{folder}»"
+msgstr[1] "{n} листи переміщено до папки «{folder}»"
+msgstr[2] "{n} листів переміщено до папки «{folder}»"
 
 #. en: Message moved to another folder | {n} messages moved to another folder
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Mesaj mutat în alt dosar"
 msgid_plural "{n} de mesaje mutate în alt dosar"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист переміщено до іншої папки"
+msgstr[1] "{n} листи переміщено до іншої папки"
+msgstr[2] "{n} листів переміщено до іншої папки"
 
 #. en: Message marked as unread | {n} messages marked as unread
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Un mesaj marcat necitit"
 msgid_plural "{n} de mesaje marcate necitite"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист позначено як непрочитаний"
+msgstr[1] "{n} листи позначено як непрочитані"
+msgstr[2] "{n} листів позначено як непрочитані"
 
 #. en: Star added to the message | Star added to {n} messages
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Un mesaj a primit stea"
 msgid_plural "{n} de mesaje au primit stea"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} лист позначено зірочкою"
+msgstr[1] "{n} листи позначено зірочкою"
+msgstr[2] "{n} листів позначено зірочкою"
 
 #. en: Star removed from the message | Star removed from {n} messages
 #: src/ui/triage.rs
 #, python-brace-format
 msgid "Un mesaj a rămas fără stea"
 msgid_plural "{n} de mesaje au rămas fără stea"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Зірочку знято з {n} листа"
+msgstr[1] "Зірочку знято з {n} листів"
+msgstr[2] "Зірочку знято з {n} листів"
 
 #. en: Copy {link}
 #: src/ui/web_view.rs
 #, python-brace-format
 msgid "Copiază {link}"
-msgstr ""
+msgstr "Копіювати {link}"
 
 #. en: Copy image
 #: src/ui/web_view.rs
 msgid "Copiază imaginea"
-msgstr ""
+msgstr "Копіювати зображення"
 
 #. en: Select all
 #: src/ui/web_view.rs
 msgid "Selectează tot"
-msgstr ""
+msgstr "Виділити все"
 
 #. en: Minimize
 #: src/ui/widgets.rs
 msgid "Minimizează"
-msgstr ""
+msgstr "Згорнути"
 
 #. en: Maximize
 #: src/ui/widgets.rs
 msgid "Maximizează"
-msgstr ""
+msgstr "Розгорнути"
 
 #. en: Newest first
 #: src/ui/window.rs
 msgid "Cele mai noi"
-msgstr ""
+msgstr "Спершу нові"
 
 #. en: Oldest first
 #: src/ui/window.rs
 msgid "Cele mai vechi"
-msgstr ""
+msgstr "Спершу старі"
 
 #. en: Unread first
 #: src/ui/window.rs
 msgid "Necitite întâi"
-msgstr ""
+msgstr "Спершу непрочитані"
 
 #. en: Messages
 #: src/ui/window.rs
 msgid "Mesaje"
-msgstr ""
+msgstr "Листи"
 
 #. en: Message
 #: src/ui/window.rs
 msgid "Mesaj"
-msgstr ""
+msgstr "Лист"
 
 #. en: Clear filters
 #: src/ui/window.rs
 msgid "Șterge filtrele"
-msgstr ""
+msgstr "Скинути фільтри"
 
 #. en: No messages match the filters
 #: src/ui/window.rs
 msgid "Niciun mesaj nu se potrivește filtrelor"
-msgstr ""
+msgstr "Немає листів, що відповідають фільтрам"
 
 #. en: Remove a filter or search for something else.
 #: src/ui/window.rs
 msgid "Scoate un filtru sau caută alt cuvânt."
-msgstr ""
+msgstr "Приберіть фільтр або пошукайте інше слово."
 
 #. en: Searching the server…
 #: src/ui/window.rs
 msgid "Se caută pe server…"
-msgstr ""
+msgstr "Шукаємо на сервері…"
 
 #. en: Nothing found in the downloaded messages.
 #: src/ui/window.rs
 msgid "Printre mesajele descărcate nu s-a găsit nimic."
-msgstr ""
+msgstr "Серед завантажених листів нічого не знайдено."
 
 #. en: You’re all caught up
 #: src/ui/window.rs
 msgid "Ești la zi"
-msgstr ""
+msgstr "Усе розібрано"
 
 #. en: New messages appear here by themselves.
 #: src/ui/window.rs
 msgid "Mesajele noi apar aici singure."
-msgstr ""
+msgstr "Нові листи з’являються тут самі."
 
 #. en: Empty folder
 #: src/ui/window.rs
 msgid "Dosar gol"
-msgstr ""
+msgstr "Папка порожня"
 
 #. en: This folder is not downloaded yet
 #: src/ui/window.rs
 msgid "Dosarul nu e descărcat încă"
-msgstr ""
+msgstr "Папку ще не завантажено"
 
 #. en: Messages appear here after they sync.
 #: src/ui/window.rs
 msgid "Mesajele apar aici după ce se sincronizează."
-msgstr ""
+msgstr "Листи з’являться тут після синхронізації."
 
 #. en: No starred messages
 #: src/ui/window.rs
 msgid "Niciun mesaj cu stea"
-msgstr ""
+msgstr "Немає листів із зірочкою"
 
 #. en: No snoozed messages
 #: src/ui/window.rs
 msgid "Niciun mesaj amânat"
-msgstr ""
+msgstr "Немає відкладених листів"
 
 #. en: Press B, and a message goes away and comes back when you choose.
 #: src/ui/window.rs
 msgid "Cu tasta B, un mesaj dispare și se întoarce când alegi tu."
-msgstr ""
+msgstr "Натисніть B, і лист зникне, а потім повернеться, коли ви захочете."
 
 #. en: No drafts
 #: src/ui/window.rs
 msgid "Nicio ciornă"
-msgstr ""
+msgstr "Немає чернеток"
 
 #. en: Unfinished messages are kept here.
 #: src/ui/window.rs
 msgid "Mesajele neterminate se păstrează aici."
-msgstr ""
+msgstr "Незакінчені листи зберігаються тут."
 
 #. en: Add your first account
 #: src/ui/window.rs
 msgid "Adaugă primul tău cont"
-msgstr ""
+msgstr "Додайте перший обліковий запис"
 
 #. en: Works with Gmail, iCloud, Yahoo or any IMAP server.
 #: src/ui/window.rs
 msgid "Merge cu Gmail, iCloud, Yahoo sau orice server IMAP."
-msgstr ""
+msgstr "Працює з Gmail, iCloud, Yahoo та будь-яким сервером IMAP."
 
 #. en: The {name} account is ready
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Contul {name} e gata"
-msgstr ""
+msgstr "Обліковий запис {name} готовий"
 
 #. en: Password updated
 #: src/ui/window.rs
 msgid "Parola a fost actualizată"
-msgstr ""
+msgstr "Пароль оновлено"
 
 #. en: The account is connected again
 #: src/ui/window.rs
 msgid "Contul e conectat din nou"
-msgstr ""
+msgstr "Обліковий запис знову підключено"
 
 #. en: The action failed. {e}
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Acțiunea nu a reușit. {e}"
-msgstr ""
+msgstr "Не вийшло. {e}"
 
 #. en: Message sent
 #: src/ui/window.rs
 msgid "Mesaj trimis"
-msgstr ""
+msgstr "Лист надіслано"
 
 #. en: The server can’t read 1 message. Look for it on the provider’s website. | The server can’t read {n} messages. Look for them on the provider’s website.
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Serverul nu poate citi un mesaj. Caută pe site-ul contului."
 msgid_plural "Serverul nu poate citi {n} de mesaje. Caută pe site-ul contului."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Сервер не може прочитати {n} лист. Пошукайте його на сайті поштового сервісу."
+msgstr[1] "Сервер не може прочитати {n} листи. Пошукайте їх на сайті поштового сервісу."
+msgstr[2] "Сервер не може прочитати {n} листів. Пошукайте їх на сайті поштового сервісу."
 
 #. en: The message was sent, but it doesn’t appear in Sent
 #: src/ui/window.rs
 msgid "Mesajul a plecat, dar nu apare în Trimise"
-msgstr ""
+msgstr "Лист надіслано, але він не з’явився в надісланих"
 
 #. en: From all folders, only downloaded messages
 #: src/ui/window.rs
 msgid "Din toate dosarele, doar mesajele descărcate"
-msgstr ""
+msgstr "З усіх папок, лише завантажені листи"
 
 #. en: Results from all folders
 #: src/ui/window.rs
 msgid "Rezultate din toate dosarele"
-msgstr ""
+msgstr "Результати з усіх папок"
 
 #. en: Only in downloaded messages
 #: src/ui/window.rs
 msgid "Doar în mesajele descărcate"
-msgstr ""
+msgstr "Лише в завантажених листах"
 
 #. en: More results
 #: src/ui/window.rs
 msgid "Mai multe rezultate"
-msgstr ""
+msgstr "Більше результатів"
 
 #. en: Only in this folder
 #: src/ui/window.rs
 msgid "Doar din acest dosar"
-msgstr ""
+msgstr "Лише в цій папці"
 
 #. en: Search in all folders
 #: src/ui/window.rs
 msgid "Caută în toate dosarele"
-msgstr ""
+msgstr "Шукати в усіх папках"
 
 #. en: Without Junk and Trash
 #: src/ui/window.rs
 msgid "Fără Spam și Coș"
-msgstr ""
+msgstr "Крім спаму та кошика"
 
 #. en: 1 downloaded message selected, out of {there} | {n} downloaded messages selected, out of {there}
 #: src/ui/window.rs
 #, python-brace-format
 msgid "E selectat singurul mesaj descărcat din {there}"
 msgid_plural "Sunt selectate cele {n} de mesaje descărcate din {there}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Вибрано {n} завантажений лист з {there}"
+msgstr[1] "Вибрано {n} завантажені листи з {there}"
+msgstr[2] "Вибрано {n} завантажених листів з {there}"
 
 #. en: Download the rest
 #: src/ui/window.rs
 msgid "Descarcă și restul"
-msgstr ""
+msgstr "Завантажити решту"
 
 #. en: Older messages are selected as they arrive
 #: src/ui/window.rs
 msgid "Mesajele mai vechi se selectează pe măsură ce vin"
-msgstr ""
+msgstr "Старіші листи вибираються в міру завантаження"
 
 #. en: Loading older messages…
 #: src/ui/window.rs
 msgid "Se încarcă mesaje mai vechi…"
-msgstr ""
+msgstr "Завантажуємо старіші листи…"
 
 #. en: Stop
 #: src/ui/window.rs
 msgid "Oprește"
-msgstr ""
+msgstr "Зупинити"
 
 #. en: Load older messages
 #: src/ui/window.rs
 msgid "Încarcă mesaje mai vechi"
-msgstr ""
+msgstr "Завантажити старіші листи"
 
 #. en: You’re offline. Showing downloaded messages.
 #: src/ui/window.rs
 msgid "Ești offline. Vezi mesajele descărcate."
-msgstr ""
+msgstr "Немає з’єднання. Показано завантажені листи."
 
 #. en: Sign in
 #: src/ui/window.rs
 msgid "Conectează-te"
-msgstr ""
+msgstr "Увійти"
 
 #. en: Update
 #: src/ui/window.rs
 msgid "Actualizează"
-msgstr ""
+msgstr "Оновити"
 
 #. en: {name}: the mailbox won’t open
 #: src/ui/window.rs
 #, python-brace-format
 msgid "{name}: căsuța nu se deschide"
-msgstr ""
+msgstr "{name}: поштова скринька не відкривається"
 
 #. en: Check that IMAP is on in Outlook.com. If it is, the problem is at Microsoft.
 #: src/ui/window.rs
 msgid "Verifică dacă IMAP e pornit în Outlook.com. Dacă este, problema e la Microsoft."
-msgstr ""
+msgstr "Перевірте, чи ввімкнено IMAP на Outlook.com. Якщо так, проблема на боці Microsoft."
 
 #. en: {name}: older messages didn’t load
 #: src/ui/window.rs
 #, python-brace-format
 msgid "{name}: mesajele mai vechi nu s-au încărcat"
-msgstr ""
+msgstr "{name}: не вдалося завантажити старіші листи"
 
 #. en: {name}: couldn’t update
 #: src/ui/window.rs
 #, python-brace-format
 msgid "{name}: nu s-a actualizat"
-msgstr ""
+msgstr "{name}: не вдалося оновити"
 
 #. en: Downloading messages… {done} of {total}
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Se descarcă mesajele… {done} din {total}"
-msgstr ""
+msgstr "Завантажуємо листи… {done} з {total}"
 
 #. en: 1 account needs attention | {n} accounts need attention
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Un cont cere atenție"
 msgid_plural "{n} de conturi cer atenție"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "{n} обліковий запис потребує уваги"
+msgstr[1] "{n} облікові записи потребують уваги"
+msgstr[2] "{n} облікових записів потребують уваги"
 
 #. en: Synced at {time}
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Sincronizat la {time}"
-msgstr ""
+msgstr "Синхронізовано о {time}"
 
 #. en: You have a message open from this account
 #: src/ui/window.rs
 msgid "Ai un mesaj deschis din acest cont"
-msgstr ""
+msgstr "У вас відкрито лист із цього облікового запису"
 
 #. en: Send it or close it, then remove the account.
 #: src/ui/window.rs
 msgid "Trimite-l sau închide-l, apoi șterge contul."
-msgstr ""
+msgstr "Надішліть або закрийте його, а потім видаліть обліковий запис."
 
 #. en: The downloaded messages disappear from this computer. All of them stay in the account on the server.
 #: src/ui/window.rs
 msgid "Mesajele descărcate dispar de pe acest calculator. În contul de pe server rămân toate."
-msgstr ""
+msgstr "Завантажені листи зникнуть із цього комп’ютера. В обліковому записі на сервері всі вони залишаться."
 
 #. en: The downloaded messages disappear from this computer. All of them stay in {provider}.
 #. {provider} e „Gmail”, „iCloud” sau „Yahoo”
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Mesajele descărcate dispar de pe acest calculator. În {provider} rămân toate."
-msgstr ""
+msgstr "Завантажені листи зникнуть із цього комп’ютера. У {provider} всі вони залишаться."
 
 #. en: Drafts of this account that will be deleted too: {drafts}.
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Se șterg și ciornele acestui cont: {drafts}."
-msgstr ""
+msgstr "Буде видалено й чернетки цього облікового запису: {drafts}."
 
 #. en: Remove the {name} account?
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Ștergi contul {name}?"
-msgstr ""
+msgstr "Видалити обліковий запис {name}?"
 
 #. en: Keep account
 #: src/ui/window.rs
 msgid "Păstrează contul"
-msgstr ""
+msgstr "Залишити обліковий запис"
 
 #. en: Cards have their own order
 #: src/ui/window.rs
 msgid "Cardurile au ordinea lor"
-msgstr ""
+msgstr "Картки мають власний порядок"
 
 #. en: The smart list has its own order
 #: src/ui/window.rs
 msgid "Lista inteligentă are ordinea ei"
-msgstr ""
+msgstr "Розумний список має власний порядок"
 
 #. en: Sort: {name}
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Ordine: {name}"
-msgstr ""
+msgstr "Сортування: {name}"
 
 #. en: No accounts
 #: src/ui/window.rs
 msgid "Niciun cont"
-msgstr ""
+msgstr "Немає облікових записів"
 
 #. en: No messages
 #: src/ui/window.rs
 msgid "Niciun mesaj"
-msgstr ""
+msgstr "Немає листів"
 
 #. en: 1 message found | {n} found
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Un mesaj găsit"
 msgid_plural "{n} găsite"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
+msgstr[0] "Знайдено {n} лист"
+msgstr[1] "Знайдено {n} листи"
+msgstr[2] "Знайдено {n} листів"
 
 #. en: Show folders
 #: src/ui/window.rs
 msgid "Arată dosarele"
-msgstr ""
+msgstr "Показати папки"
 
 #. en: Select several
 #: src/ui/window.rs
 msgid "Selectează mai multe"
-msgstr ""
+msgstr "Вибрати кілька"
 
 #. en: Sort
 #: src/ui/window.rs
 msgid "Ordine"
-msgstr ""
+msgstr "Сортування"
 
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr ""
+msgstr "Пошук за відправником, темою та текстом"
 
 #. en: Close search
 #: src/ui/window.rs
 msgid "Închide căutarea"
-msgstr ""
+msgstr "Закрити пошук"
 
 #. en: all
 #: src/ui/window.rs
 msgid "toate"
-msgstr ""
+msgstr "усі"
 
 #. en: Shift+click up to here · Ctrl+A all · Esc done
 #: src/ui/window.rs
 msgid "Shift+clic până aici · Ctrl+A toate · Esc gata"
-msgstr ""
+msgstr "Shift+клік — до цього місця · Ctrl+A — усі · Esc — готово"
 
 #. en: On {date}, {name} wrote:
 #: src/ui/writing.rs
 #, python-brace-format
 msgid "Pe {date}, {name} a scris:"
-msgstr ""
+msgstr "{date}, {name} пише:"
 
 #. en: The message is not downloaded yet. Try again once its text appears.
 #: src/ui/writing.rs
 msgid "Mesajul nu e descărcat încă. Încearcă după ce apare textul."
-msgstr ""
+msgstr "Лист ще не завантажено. Спробуйте, коли з’явиться текст."
 
 #. en: From: {who}
 #: src/ui/writing.rs
 #, python-brace-format
 msgid "De la: {who}"
-msgstr ""
+msgstr "Від: {who}"
 
 #. en: Date: {date}
 #: src/ui/writing.rs
 #, python-brace-format
 msgid "Data: {date}"
-msgstr ""
+msgstr "Дата: {date}"
 
 #. en: Subject: {subject}
 #: src/ui/writing.rs
 #, python-brace-format
 msgid "Subiect: {subject}"
-msgstr ""
+msgstr "Тема: {subject}"
