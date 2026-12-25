@@ -1,10 +1,14 @@
 //! Semnătura din textul unui mesaj: unde se pune, cum se schimbă odată cu contul și cum se
 //! recunoaște, ca să nu apară niciodată de două ori.
 
-use crate::text;
+use crate::{i18n, text};
 
 /// Prima linie a unui mesaj redirecționat.
-pub const FORWARDED: &str = "---------- Mesaj redirecționat ----------";
+const FORWARDED: &str = mark!("---------- Mesaj redirecționat ----------");
+
+pub fn forwarded() -> &'static str {
+    i18n::of(FORWARDED)
+}
 
 fn clean(signature: &str) -> &str {
     signature.trim_end().trim_start_matches(['\n', '\r'])
@@ -16,7 +20,12 @@ fn own_end(body: &str) -> usize {
         (own, Some(_)) => own.len(),
         _ => body.len(),
     };
-    let forwarded = body.find(FORWARDED).filter(|at| *at == 0 || body[..*at].ends_with('\n'));
+    // Ciorna poate fi scrisă cât interfața era în altă limbă.
+    let forwarded = i18n::every(FORWARDED)
+        .flat_map(|mark| body.match_indices(mark))
+        .map(|(at, _)| at)
+        .filter(|at| *at == 0 || body[..*at].ends_with('\n'))
+        .min();
     let end = forwarded.map_or(quote, |at| at.min(quote));
     // Rândurile goale dinaintea citatului rămân ale lui.
     if end < body.len() { body[..end].trim_end().len() } else { end }
@@ -99,6 +108,19 @@ mod tests {
             assert_eq!(add(REPLY, none), REPLY);
         }
         assert_eq!(add("", &format!("\n{SANDA}\n\n")), format!("\n\n{SANDA}"));
+    }
+
+    #[test]
+    fn drafts_from_any_language_split_right() {
+        for language in &i18n::LANGUAGES {
+            let forward = i18n::testing::with(language.code, || format!("\n\n{}\nDe la: Ana\n\nBună\n", forwarded()));
+            let signed = add(&forward, SANDA);
+            assert_eq!(signed, format!("\n\n{SANDA}{forward}"), "{}", language.code);
+            assert_eq!(without(&signed, SANDA).trim(), forward.trim(), "{}", language.code);
+        }
+        // În mijlocul unui rând nu începe nimic, dar rândul adevărat de după el se găsește.
+        let forward = format!("Vezi {FORWARDED}\n\n{FORWARDED}\nDe la: Ana\n");
+        assert_eq!(add(&forward, SANDA), format!("Vezi {FORWARDED}\n\n{SANDA}\n\n{FORWARDED}\nDe la: Ana\n"));
     }
 
     #[test]

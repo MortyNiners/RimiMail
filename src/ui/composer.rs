@@ -22,7 +22,6 @@ const AUTOSAVE: Duration = Duration::from_secs(2);
 const MAX_CHIPS: usize = 100;
 /// Patru rânduri de etichete și jumătate din al cincilea, ca să se vadă că mai sunt.
 const CHIPS_HEIGHT: i32 = 126;
-const UNCONFIRMED: &str = "Legătura s-a întrerupt înainte de confirmare.";
 
 /// Ce îi trebuie ferestrei de la aplicație.
 pub trait Host {
@@ -75,10 +74,10 @@ pub struct Composer {
 impl Composer {
     pub fn new(app: &impl IsA<gtk::Application>, host: Rc<dyn Host>, accounts: Vec<Account>, draft: Draft) -> Rc<Self> {
         // Bara de sus
-        let send = widgets::button("Trimite", Some("send"), "primary");
-        send.set_tooltip_text(Some("Trimite (Ctrl+Enter)"));
-        let attach = widgets::button("Atașează", Some("paperclip"), "ghost");
-        let discard = widgets::button("Renunță", Some("trash-2"), "ghost");
+        let send = widgets::button(tr!("Trimite"), Some("send"), "primary");
+        send.set_tooltip_text(Some(&format!("{} (Ctrl+Enter)", tr!("Trimite"))));
+        let attach = widgets::button(tr!("Atașează"), Some("paperclip"), "ghost");
+        let discard = widgets::button(tr!("ciornă" => "Renunță"), Some("trash-2"), "ghost");
         let note_icon = widgets::icon("check", 14);
         note_icon.add_css_class("ink-3");
         note_icon.set_visible(false);
@@ -104,7 +103,7 @@ impl Composer {
         from_line.append(&widgets::icon("chevron-down", 14));
         from_button.set_child(Some(&from_line));
 
-        let more = widgets::link("Cc/Bcc", "t-ui");
+        let more = widgets::link(tr!("Cc/Bcc"), "t-ui");
         if let Some(label) = more.child().and_downcast::<gtk::Label>() {
             label.set_ellipsize(gtk::pango::EllipsizeMode::None);
         }
@@ -136,12 +135,12 @@ impl Composer {
             .right_margin(16)
             .accepts_tab(false)
             .build();
-        body.update_property(&[gtk::accessible::Property::Label("Textul mesajului")]);
+        body.update_property(&[gtk::accessible::Property::Label(tr!("Textul mesajului"))]);
         // Se poate scrie deasupra semnăturii; un mesaj doar cu ea e tot gol.
         let signature = accounts.iter().find(|a| a.id == draft.account_id).map(|a| a.signature.clone()).unwrap_or_default();
         let untouched = signature::add("", &signature);
         let ours = signature.trim().is_empty() || signature::has(&draft.body, &signature);
-        let hint = widgets::label("Scrie mesajul", &["t-body", "ink-3"]);
+        let hint = widgets::label(tr!("Scrie mesajul"), &["t-body", "ink-3"]);
         hint.set_halign(gtk::Align::Start);
         hint.set_valign(gtk::Align::Start);
         hint.set_margin_start(16);
@@ -183,7 +182,7 @@ impl Composer {
         middle.set_valign(gtk::Align::Center);
         middle.set_vexpand(true);
         middle.append(&widgets::icon("paperclip", 28));
-        for (text, class) in [("Lasă fișierul aici", "t-title"), ("Îl atașăm la mesaj", "t-snippet")] {
+        for (text, class) in [(tr!("Lasă fișierul aici"), "t-title"), (tr!("Îl atașăm la mesaj"), "t-snippet")] {
             let label = widgets::label(text, &[class]);
             label.set_xalign(0.5);
             middle.append(&label);
@@ -240,9 +239,9 @@ impl Composer {
                 note,
                 fields,
                 from,
-                to: recipients("Către"),
-                cc: recipients("Cc"),
-                bcc: recipients("Bcc"),
+                to: recipients(tr!("Către")),
+                cc: recipients(tr!("Cc")),
+                bcc: recipients(tr!("Bcc")),
                 more,
                 address_error,
                 subject,
@@ -251,14 +250,14 @@ impl Composer {
                 files,
             }
         });
-        this.fields.append(&field_row("De la", &from_button));
+        this.fields.append(&field_row(tr!("De la"), &from_button));
         let to_row = &this.to.widget;
         to_row.append(&this.more);
         this.fields.append(to_row);
         this.fields.append(&this.address_error);
         this.fields.append(&this.cc.widget);
         this.fields.append(&this.bcc.widget);
-        this.fields.append(&field_row("Subiect", &this.subject));
+        this.fields.append(&field_row(tr!("Subiect"), &this.subject));
         this.fill();
         this.connect(&from_button, &below_overlay, &drop);
         this
@@ -279,7 +278,7 @@ impl Composer {
         self.show_files();
         self.show_title();
         if draft.unsure {
-            self.show_unsure(UNCONFIRMED);
+            self.show_unsure(text::unconfirmed());
         }
         self.update_send();
     }
@@ -486,12 +485,12 @@ impl Composer {
                 self.draft.replace(draft.clone());
                 self.saved.replace(draft);
                 if let Some(now) = date::now() {
-                    self.show_note("check", &format!("Salvat la {}", date::time(&now)));
+                    self.show_note("check", &trf!("Salvat la {time}", time = date::time(&now)));
                 }
                 true
             }
             Err(e) => {
-                self.show_note("triangle-alert", "Ciorna nu s-a putut salva");
+                self.show_note("triangle-alert", tr!("Ciorna nu s-a putut salva"));
                 eprintln!("salvarea ciornei: {e}");
                 false
             }
@@ -506,7 +505,7 @@ impl Composer {
 
     fn show_title(&self) {
         let subject = self.subject.text();
-        let title = if subject.trim().is_empty() { "Mesaj nou" } else { subject.trim() };
+        let title = if subject.trim().is_empty() { tr!("Mesaj nou") } else { subject.trim() };
         self.window.set_title(Some(title));
     }
 
@@ -516,7 +515,7 @@ impl Composer {
         self.address_error.set_visible(bad.is_some());
         if let Some(bad) = &bad {
             self.address_error
-                .set_text(&format!("Adresa „{bad}” nu e completă. Corecteaz-o ca să poți trimite."));
+                .set_text(&trf!("Adresa „{bad}” nu e completă. Corecteaz-o ca să poți trimite.", bad = bad));
         }
         let any = fields.iter().any(|f| f.has_content());
         self.send.set_sensitive(any && bad.is_none() && !self.sending.get() && !self.waiting.get());
@@ -559,7 +558,7 @@ impl Composer {
                     this.changed();
                     let limit = this.max_files();
                     if this.files().iter().map(|f| file_size(f)).sum::<u64>() > limit {
-                        this.warn("Atașamente prea mari pentru acest cont", &too_large(limit));
+                        this.warn(tr!("Atașamente prea mari pentru acest cont"), &too_large(limit));
                     }
                 }
             ));
@@ -606,7 +605,7 @@ impl Composer {
     // --- atașamente ---
 
     fn pick_files(self: &Rc<Self>) {
-        let dialog = gtk::FileDialog::builder().title("Atașează fișiere").modal(true).build();
+        let dialog = gtk::FileDialog::builder().title(tr!("Atașează fișiere")).modal(true).build();
         dialog.open_multiple(
             Some(&self.window),
             gio::Cancellable::NONE,
@@ -633,12 +632,12 @@ impl Composer {
             let mut draft = self.draft.borrow_mut();
             for file in files {
                 let Some(path) = file.path() else {
-                    refused = Some("Fișierul nu e pe acest calculator. Copiază-l întâi aici.".into());
+                    refused = Some(tr!("Fișierul nu e pe acest calculator. Copiază-l întâi aici.").into());
                     continue;
                 };
                 let total: u64 = draft.files.iter().map(|f| file_size(f)).sum();
                 if !path.is_file() {
-                    refused = Some("Se pot atașa doar fișiere, nu dosare.".into());
+                    refused = Some(tr!("Se pot atașa doar fișiere, nu dosare.").into());
                 } else if total + file_size(&path) > limit {
                     refused = Some(too_large(limit));
                 } else if !draft.files.contains(&path) {
@@ -648,7 +647,7 @@ impl Composer {
         }
         self.clear_bands();
         if let Some(text) = refused {
-            self.show_band(&widgets::band("circle-alert", "warning", "Fișierul nu s-a atașat", &text, &[]));
+            self.show_band(&widgets::band("circle-alert", "warning", tr!("Fișierul nu s-a atașat"), &text, &[]));
         } else if self.waiting.get() {
             self.show_waiting();
         }
@@ -673,7 +672,7 @@ impl Composer {
             let kept = match files {
                 Ok(files) => {
                     let kept = gio::spawn_blocking(|| attachments::keep(&attachments::kept_folder(), files)).await;
-                    kept.map_err(|_| "Fișierele nu s-au putut păstra.".to_owned()).and_then(|k| k.map_err(|e| e.to_string()))
+                    kept.map_err(|_| tr!("Fișierele nu s-au putut păstra.").to_owned()).and_then(|k| k.map_err(|e| e.to_string()))
                 }
                 Err(e) => Err(e),
             };
@@ -691,7 +690,7 @@ impl Composer {
                         attachments::forget(&attachments::kept_folder(), &left);
                     }
                 }
-                Err(e) => this.warn("Atașamentele originale lipsesc", &format!("{}. Mesajul poate pleca și fără ele.", e.trim_end_matches('.'))),
+                Err(e) => this.warn(tr!("Atașamentele originale lipsesc"), &trf!("{reason}. Mesajul poate pleca și fără ele.", reason = e.trim_end_matches(['.', '。']))),
             }
             this.update_send();
         }));
@@ -703,16 +702,16 @@ impl Composer {
         let wait = adw::Spinner::new();
         wait.set_size_request(16, 16);
         band.append(&wait);
-        band.append(&widgets::paragraph("Se aduc atașamentele…", &["t-ui"]));
+        band.append(&widgets::paragraph(tr!("Se aduc atașamentele…"), &["t-ui"]));
         self.show_band(&band);
     }
 
     fn show_still_waiting(self: &Rc<Self>) {
-        let close = self.band_button("Închide fără ele", "", |c| {
+        let close = self.band_button(tr!("Închide fără ele"), "", |c| {
             c.waiting.set(false);
             c.window.close();
         });
-        let stay = self.band_button("Mai aștept", "ghost", |c| {
+        let stay = self.band_button(tr!("Mai aștept"), "ghost", |c| {
             if c.waiting.get() {
                 c.show_waiting();
             }
@@ -720,8 +719,8 @@ impl Composer {
         self.show_band(&widgets::band(
             "paperclip",
             "warning",
-            "Atașamentele încă se aduc",
-            "Dacă închizi acum, ciorna rămâne fără ele.",
+            tr!("Atașamentele încă se aduc"),
+            tr!("Dacă închizi acum, ciorna rămâne fără ele."),
             &[&close, &stay],
         ));
     }
@@ -743,7 +742,7 @@ impl Composer {
         let remove = gtk::Button::builder()
             .child(&widgets::icon("x", 12))
             .css_classes(["rm", "thumb-x"])
-            .tooltip_text(format!("Scoate {name}"))
+            .tooltip_text(trf!("Scoate {name}", name = name))
             .build();
         let gone = path.clone();
         remove.connect_clicked(glib::clone!(
@@ -758,7 +757,7 @@ impl Composer {
         ));
         let size = std::fs::metadata(path).map(|m| text::size(m.len()));
         let missing = size.is_err();
-        let card = Card::new(&name, &size.unwrap_or_else(|_| "Lipsește".into()), missing, &remove);
+        let card = Card::new(&name, &size.unwrap_or_else(|_| tr!("Lipsește").into()), missing, &remove);
         let path = path.clone();
         card.open.connect_clicked(glib::clone!(
             #[weak(rename_to = window)]
@@ -804,32 +803,32 @@ impl Composer {
 
     /// Fereastra nu se închide singură cu un text nesalvat; ieșirea rămâne la alegerea utilizatorului.
     fn show_unsaved(self: &Rc<Self>) {
-        let again = self.band_button("Încearcă din nou", "", |c| {
+        let again = self.band_button(tr!("Încearcă din nou"), "", |c| {
             if !c.save() {
                 c.show_unsaved();
             }
         });
-        let close = self.band_button("Închide fără salvare", "ghost", |c| {
+        let close = self.band_button(tr!("Închide fără salvare"), "ghost", |c| {
             c.finish();
             c.window.destroy();
         });
         self.show_band(&widgets::band(
             "triangle-alert",
             "danger",
-            "Ciorna nu s-a putut salva",
-            "Textul e doar în această fereastră. Copiază-l înainte să închizi.",
+            tr!("Ciorna nu s-a putut salva"),
+            tr!("Textul e doar în această fereastră. Copiază-l înainte să închizi."),
             &[&again, &close],
         ));
     }
 
     fn show_unsure(self: &Rc<Self>, reason: &str) {
-        let sent = self.band_button("A fost trimis", "", |c| c.discard_now());
-        let again = self.band_button("Trimite din nou", "ghost", |c| c.submit());
+        let sent = self.band_button(tr!("A fost trimis"), "", |c| c.discard_now());
+        let again = self.band_button(tr!("Trimite din nou"), "ghost", |c| c.submit());
         self.show_band(&widgets::band(
             "circle-alert",
             "warning",
-            "Nu știm dacă mesajul a plecat",
-            &format!("{reason} Verifică în Trimise înainte să-l trimiți din nou."),
+            tr!("Nu știm dacă mesajul a plecat"),
+            &format!("{reason} {}", tr!("Verifică în Trimise înainte să-l trimiți din nou.")),
             &[&sent, &again],
         ));
     }
@@ -855,27 +854,27 @@ impl Composer {
         let draft = self.draft.borrow().clone();
         let (skip_subject, skip_files) = self.skip.get();
         if draft.subject.trim().is_empty() && !skip_subject {
-            let add = self.band_button("Adaugă subiect", "", |c| {
+            let add = self.band_button(tr!("Adaugă subiect"), "", |c| {
                 c.subject.grab_focus();
             });
-            let anyway = self.band_button("Trimite oricum", "ghost", |c| {
+            let anyway = self.band_button(tr!("Trimite oricum"), "ghost", |c| {
                 c.skip.set((true, c.skip.get().1));
                 c.submit();
             });
-            let band = widgets::band("circle-alert", "warning", "Mesajul nu are subiect", "Îl poți trimite și așa.", &[&add, &anyway]);
+            let band = widgets::band("circle-alert", "warning", tr!("Mesajul nu are subiect"), tr!("Îl poți trimite și așa."), &[&add, &anyway]);
             return self.show_band(&band);
         }
         if draft.files.is_empty() && !skip_files && text::mentions_attachment(text::split_quote(&self.unsigned(&draft.body)).0) {
-            let attach = self.band_button("Atașează", "", |c| c.pick_files());
-            let anyway = self.band_button("Trimite oricum", "ghost", |c| {
+            let attach = self.band_button(tr!("Atașează"), "", |c| c.pick_files());
+            let anyway = self.band_button(tr!("Trimite oricum"), "ghost", |c| {
                 c.skip.set((c.skip.get().0, true));
                 c.submit();
             });
             let band = widgets::band(
                 "paperclip",
                 "warning",
-                "Lipsește atașamentul?",
-                "Scrii despre un atașament, dar nu e niciun fișier.",
+                tr!("Lipsește atașamentul?"),
+                tr!("Scrii despre un atașament, dar nu e niciun fișier."),
                 &[&attach, &anyway],
             );
             return self.show_band(&band);
@@ -900,8 +899,8 @@ impl Composer {
     pub fn count_down(self: &Rc<Self>, text: &str) {
         // Banda rămâne aceeași cât se numără, ca butonul să nu fugă de sub mouse.
         if !self.bands.is_visible() {
-            let stop = self.band_button("Anulează", "", |c| c.host.take_back(c));
-            self.show_band(&widgets::band("send", "", "Mesajul pleacă în câteva secunde", "", &[&stop]));
+            let stop = self.band_button(tr!("Anulează"), "", |c| c.host.take_back(c));
+            self.show_band(&widgets::band("send", "", tr!("Mesajul pleacă în câteva secunde"), "", &[&stop]));
         }
         self.show_note("clock", text);
     }
@@ -910,9 +909,9 @@ impl Composer {
     pub fn resume(self: &Rc<Self>) {
         self.set_sending(false);
         self.clear_bands();
-        self.show_note("check", "Ciorna e salvată");
+        self.show_note("check", tr!("Ciorna e salvată"));
         if self.draft.borrow().unsure {
-            self.show_unsure(UNCONFIRMED);
+            self.show_unsure(text::unconfirmed());
         }
         self.window.present();
     }
@@ -920,7 +919,7 @@ impl Composer {
     /// Motorul a primit mesajul.
     pub fn on_its_way(&self) {
         self.clear_bands();
-        self.show_note("refresh-cw", "Se trimite…");
+        self.show_note("refresh-cw", tr!("Se trimite…"));
     }
 
     fn set_sending(&self, sending: bool) {
@@ -942,7 +941,7 @@ impl Composer {
 
     pub fn failed(self: &Rc<Self>, failure: &SendFailure) {
         self.set_sending(false);
-        self.show_note("check", "Ciorna e salvată");
+        self.show_note("check", tr!("Ciorna e salvată"));
         // O eroare dinaintea trimiterii (parolă, fișier) nu spune nimic despre prima încercare.
         let unsure = failure.unsure || self.draft.borrow().unsure;
         self.draft.borrow_mut().unsure = unsure;
@@ -950,8 +949,8 @@ impl Composer {
         if unsure {
             return self.show_unsure(&failure.text);
         }
-        let again = self.band_button("Încearcă din nou", "", |c| c.submit());
-        self.show_band(&widgets::band("triangle-alert", "danger", "Mesajul nu a plecat", &failure.text, &[&again]));
+        let again = self.band_button(tr!("Încearcă din nou"), "", |c| c.submit());
+        self.show_band(&widgets::band("triangle-alert", "danger", tr!("Mesajul nu a plecat"), &failure.text, &[&again]));
     }
 
     // --- renunțare ---
@@ -961,8 +960,8 @@ impl Composer {
         if draft.id.is_none() && self.is_empty(&draft) {
             return self.discard_now();
         }
-        let alert = adw::AlertDialog::new(Some("Renunți la mesaj?"), Some("Ciorna se șterge."));
-        alert.add_responses(&[("keep", "Păstrează ciorna"), ("discard", "Renunță")]);
+        let alert = adw::AlertDialog::new(Some(tr!("Renunți la mesaj?")), Some(tr!("Ciorna se șterge.")));
+        alert.add_responses(&[("keep", tr!("Păstrează ciorna")), ("discard", tr!("ciornă" => "Renunță"))]);
         alert.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         alert.set_close_response("cancel");
         alert.connect_response(
@@ -999,7 +998,7 @@ fn max_files(provider: Provider) -> u64 {
 
 fn too_large(limit: u64) -> String {
     let mega = if limit == MAX_ATTACHMENTS { 25 } else { limit / 1_000_000 };
-    format!("Atașamentele pot avea cel mult {mega} MB împreună.")
+    trf!("Atașamentele pot avea cel mult {mega} MB împreună.", mega = mega)
 }
 
 fn file_size(path: &Path) -> u64 {
@@ -1217,7 +1216,7 @@ impl Recipients {
             }
         }
         let people = self.people.borrow().clone();
-        self.entry.set_placeholder_text(people.is_empty().then_some("Nume sau adresă"));
+        self.entry.set_placeholder_text(people.is_empty().then_some(tr!("Nume sau adresă")));
         let append = |chip: &gtk::Box| self.chips.insert_child_after(chip, self.entry.prev_sibling().as_ref());
         // Cele de corectat se văd oriunde ar fi, altfel nu s-ar mai putea trimite.
         let shown = |(i, person): &(usize, &Person)| *i < MAX_CHIPS || !is_complete(&person.email);
@@ -1229,7 +1228,7 @@ impl Recipients {
         if hidden > 0 {
             let rest = widgets::row(4);
             rest.set_css_classes(&["rcpt", "more"]);
-            rest.append(&widgets::label(&format!("și încă {}", text::number(hidden)), &["t-ui"]));
+            rest.append(&widgets::label(&trn!(hidden, "și încă {n}", "și încă {n}", "și încă {n}"), &["t-ui"]));
             append(&rest);
         }
         (self.changed)();
@@ -1253,7 +1252,7 @@ impl Recipients {
         let remove = gtk::Button::builder()
             .child(&widgets::icon("x", 12))
             .css_classes(["rm", "x20"])
-            .tooltip_text(format!("Scoate {name}"))
+            .tooltip_text(trf!("Scoate {name}", name = name))
             .valign(gtk::Align::Center)
             .build();
         remove.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {

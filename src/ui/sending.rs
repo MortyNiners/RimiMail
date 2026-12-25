@@ -21,7 +21,7 @@ pub(super) struct Held {
 }
 
 fn words(seconds: u64) -> String {
-    format!("Se trimite în {seconds} s")
+    trf!("Se trimite în {seconds} s", seconds = seconds)
 }
 
 /// Secundele rămase, rotunjite în sus: „1 s” până chiar pleacă.
@@ -41,7 +41,7 @@ impl Window {
             let toast = adw::Toast::builder()
                 .title(words(seconds))
                 .use_markup(false)
-                .button_label("Anulează")
+                .button_label(tr!("Anulează"))
                 .timeout(0)
                 .priority(adw::ToastPriority::High)
                 .build();
@@ -90,7 +90,7 @@ impl Window {
         if sent {
             composer.on_its_way();
         } else {
-            composer.failed(&"Modul demo nu trimite mesaje.".to_owned().into());
+            composer.failed(&tr!("Modul demo nu trimite mesaje.").to_owned().into());
             composer.window.present();
         }
     }

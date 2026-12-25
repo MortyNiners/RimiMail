@@ -119,7 +119,8 @@ impl Window {
         let quote = body.map_or(String::new(), |body| {
             let body = text::displayable(&body);
             let lines = body.lines().map(|l| if l.starts_with('>') { format!(">{l}\n") } else { format!("> {l}\n") });
-            format!("\n\nPe {}, {} a scris:\n{}", date::medium(h.date), row::sender_name(message), lines.collect::<String>())
+            let head = trf!("Pe {date}, {name} a scris:", date = date::medium(h.date), name = row::sender_name(message));
+            format!("\n\n{head}\n{}", lines.collect::<String>())
         });
         self.compose_signed(Draft {
             account_id: message.account_id,
@@ -138,7 +139,7 @@ impl Window {
     pub(super) fn ready_content(&self, message: &Message) -> Option<Content> {
         let content = or_default(self.store.borrow().content(message.id));
         if content.is_none() {
-            self.toast("Mesajul nu e descărcat încă. Încearcă după ce apare textul.");
+            self.toast(tr!("Mesajul nu e descărcat încă. Încearcă după ce apare textul."));
             if self.reader.failed() && self.opened.get() == Some(message.id) {
                 self.show_body(&Spot::Main, message);
             }
@@ -150,13 +151,17 @@ impl Window {
         let h = &message.header;
         let Some(content) = self.ready_content(message) else { return };
         let body = text::displayable(&shown_text(&content));
+        let head = [
+            signature::forwarded().to_owned(),
+            trf!("De la: {who}", who = format!("{} <{}>", row::sender_name(message), h.from_addr)),
+            trf!("Data: {date}", date = date::long(h.date)),
+            trf!("Subiect: {subject}", subject = h.subject),
+            text::addressed(&reader::all_recipients(&h.recipients)),
+        ];
         let composer = self.compose_signed(Draft {
             account_id: message.account_id,
             subject: text::with_prefix("Fwd:", &h.subject),
-            body: format!(
-                "\n\n{}\nDe la: {} <{}>\nData: {}\nSubiect: {}\nCătre: {}\n\n{body}",
-                signature::FORWARDED, row::sender_name(message), h.from_addr, date::long(h.date), h.subject, reader::all_recipients(&h.recipients)
-            ),
+            body: format!("\n\n{}\n\n{body}", head.join("\n")),
             ..Default::default()
         });
         self.bring_files(message, &content, composer);

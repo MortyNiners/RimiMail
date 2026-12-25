@@ -8,12 +8,15 @@ use adw::prelude::*;
 use gtk::glib;
 
 use super::widgets;
+use crate::i18n;
 use crate::imap::MailError;
 use crate::model::{Account, NewAccount};
 use crate::provider::Provider;
 
+/// Se citesc cu `i18n::of`.
 const COLORS: [&str; 8] = [
-    "Chihlimbar", "Măsliniu", "Verde", "Turcoaz", "Violet", "Magenta", "Cupru", "Ardezie",
+    mark!("Chihlimbar"), mark!("Măsliniu"), mark!("Verde"), mark!("Turcoaz"),
+    mark!("Violet"), mark!("Magenta"), mark!("Cupru"), mark!("Ardezie"),
 ];
 
 pub enum Action {
@@ -99,25 +102,25 @@ fn medal(icon: &str, class: &str) -> gtk::Box {
 fn help(provider: Provider) -> Option<(String, [&'static str; 3])> {
     let steps = match provider {
         Provider::Gmail => [
-            "Pornește verificarea în doi pași în contul Google.",
-            "Creează o parolă de aplicație și numește-o RimiMail.",
-            "Copiază cele 16 litere și lipește-le mai jos.",
+            tr!("Pornește verificarea în doi pași în contul Google."),
+            tr!("Creează o parolă de aplicație și numește-o RimiMail."),
+            tr!("Copiază cele 16 litere și lipește-le mai jos."),
         ],
         Provider::ICloud => [
-            "Intră în contul Apple, la Conectare și securitate.",
-            "Alege Parole specifice aplicațiilor și creează una pentru RimiMail.",
-            "Copiaz-o și lipește-o mai jos.",
+            tr!("Intră în contul Apple, la Conectare și securitate."),
+            tr!("Alege Parole specifice aplicațiilor și creează una pentru RimiMail."),
+            tr!("Copiaz-o și lipește-o mai jos."),
         ],
         Provider::Yahoo => [
-            "Intră în contul Yahoo, la Securitate.",
-            "Generează o parolă de aplicație și numește-o RimiMail.",
-            "Copiaz-o și lipește-o mai jos.",
+            tr!("Intră în contul Yahoo, la Securitate."),
+            tr!("Generează o parolă de aplicație și numește-o RimiMail."),
+            tr!("Copiaz-o și lipește-o mai jos."),
         ],
         Provider::Other => return None,
     };
     let name = provider.label();
     Some((
-        format!("{name} cere o parolă specială, făcută doar pentru RimiMail. Parola ta obișnuită nu merge aici."),
+        trf!("{name} cere o parolă specială, făcută doar pentru RimiMail. Parola ta obișnuită nu merge aici.", name = name),
         steps,
     ))
 }
@@ -137,7 +140,7 @@ pub fn swatches(now: u8, chosen: impl Fn(u8) + 'static) -> gtk::Box {
         fill.append(&check);
         let swatch = gtk::ToggleButton::builder()
             .child(&fill)
-            .tooltip_text(name)
+            .tooltip_text(i18n::of(name))
             .css_classes(["rm", "swatch"])
             .active(color == now)
             .valign(gtk::Align::Center)
@@ -170,7 +173,7 @@ impl Form {
 
         let help_text = widgets::paragraph("", &["t-ui"]);
         let steps = widgets::column(8);
-        let help_link = widgets::button("Creează o parolă de aplicație", Some("link"), "tint");
+        let help_link = widgets::button(tr!("Creează o parolă de aplicație"), Some("link"), "tint");
         help_link.set_halign(gtk::Align::Start);
         help_link.set_widget_name("help-link");
         let help_inner = widgets::column(12);
@@ -189,14 +192,14 @@ impl Form {
         let email = widgets::field("");
         email.set_input_purpose(gtk::InputPurpose::Email);
         let identity = gtk::Box::builder().spacing(12).homogeneous(true).build();
-        identity.append(&labelled("Nume afișat", &name).0);
-        identity.append(&labelled("Adresa de email", &email).0);
+        identity.append(&labelled(tr!("Nume afișat"), &name).0);
+        identity.append(&labelled(tr!("Adresa de email"), &email).0);
 
         let password = gtk::PasswordEntry::builder()
             .show_peek_icon(true)
             .css_classes(["field", "t-ui"])
             .build();
-        let (password_field, password_label) = labelled("Parola", &password);
+        let (password_field, password_label) = labelled(tr!("Parola"), &password);
 
         let server = |title: &str, default_port: &str| {
             let host = widgets::field("");
@@ -210,21 +213,21 @@ impl Form {
             let host_field = labelled(title, &host).0;
             host_field.set_hexpand(true);
             line.append(&host_field);
-            line.append(&labelled("Port", &port).0);
+            line.append(&labelled(tr!("Port"), &port).0);
             (line, (host, port))
         };
-        let (imap_line, imap) = server("Server IMAP", "993");
-        let (smtp_line, smtp) = server("Server SMTP", "465");
+        let (imap_line, imap) = server(tr!("Server IMAP"), "993");
+        let (smtp_line, smtp) = server(tr!("Server SMTP"), "465");
         let servers = widgets::column(12);
         servers.append(&imap_line);
         servers.append(&smtp_line);
         servers.append(&widgets::paragraph(
-            "Conexiunea este mereu criptată (SSL/TLS).",
+            tr!("Conexiunea este mereu criptată (SSL/TLS)."),
             &["t-snippet", "ink-3"],
         ));
 
-        let submit = widgets::button("Conectează", None, "primary");
-        let note = widgets::paragraph("Parola se păstrează în keyring-ul sistemului.", &["t-snippet", "ink-3"]);
+        let submit = widgets::button(tr!("Conectează"), None, "primary");
+        let note = widgets::paragraph(tr!("Parola se păstrează în keyring-ul sistemului."), &["t-snippet", "ink-3"]);
         note.set_hexpand(true);
         let end = widgets::row(12);
         end.append(&note);
@@ -289,7 +292,7 @@ impl AccountWindow {
         let title = widgets::label("", &["t-title"]);
         let flip = widgets::icon("chevron-right", 16);
         flip.add_css_class("flip");
-        let back = widgets::icon_button("chevron-right", "Înapoi");
+        let back = widgets::icon_button("chevron-right", tr!("Înapoi"));
         back.set_child(Some(&flip));
         let bar = widgets::row(8);
         bar.add_css_class("setup-bar");
@@ -312,7 +315,7 @@ impl AccountWindow {
             .modal(true)
             .default_width(640)
             .default_height(640)
-            .title("Cont nou")
+            .title(tr!("Cont nou"))
             .content(&content)
             .build();
 
@@ -338,9 +341,9 @@ impl AccountWindow {
         let logo = gtk::Image::builder().icon_name("org.rimimail.RimiMail").pixel_size(80).build();
         let intro = widgets::column(8);
         intro.append(&logo);
-        intro.append(&centered("Bun venit în RimiMail", &["t-subject"]));
+        intro.append(&centered(tr!("Bun venit în RimiMail"), &["t-subject"]));
         intro.append(&centered(
-            "Toate adresele tale de email, într-un singur loc liniștit.",
+            tr!("Toate adresele tale de email, într-un singur loc liniștit."),
             &["t-body", "ink-2"],
         ));
         let list = widgets::column(8);
@@ -355,7 +358,7 @@ impl AccountWindow {
             match provider {
                 Some(_) => row.append(&widgets::icon("chevron-right", 16)),
                 None => {
-                    let badge = widgets::label("În curând", &["badge", "t-meta"]);
+                    let badge = widgets::label(tr!("În curând"), &["badge", "t-meta"]);
                     badge.set_valign(gtk::Align::Center);
                     row.append(&badge);
                 }
@@ -378,7 +381,7 @@ impl AccountWindow {
         entry("iC", "iCloud", Some(Provider::ICloud));
         entry("Y", "Yahoo", Some(Provider::Yahoo));
         entry("O", "Outlook", None);
-        entry("@", "Alt furnizor", Some(Provider::Other));
+        entry("@", tr!("Alt furnizor"), Some(Provider::Other));
         let content = widgets::column(20);
         content.append(&intro);
         content.append(&list);
@@ -466,11 +469,11 @@ impl AccountWindow {
             f.password.set_text("");
         }
         let name = provider.label();
-        self.title.set_text(&if provider == Provider::Other { name.to_owned() } else { format!("Conectează {name}") });
+        self.title.set_text(&if provider == Provider::Other { name.to_owned() } else { trf!("Conectează {name}", name = name) });
         f.alert.set_visible(false);
         f.identity.set_visible(true);
         f.servers.set_visible(provider == Provider::Other);
-        f.password_label.set_text(if provider == Provider::Other { "Parola" } else { "Parola de aplicație" });
+        f.password_label.set_text(if provider == Provider::Other { tr!("Parola") } else { tr!("Parola de aplicație") });
         let help = help(provider);
         f.help.set_visible(help.is_some());
         widgets::remove_children(&f.steps);
@@ -495,14 +498,14 @@ impl AccountWindow {
         self.updating.replace(Some(account.clone()));
         self.show_form(account.settings.provider);
         let f = &self.form;
-        let title = if refused { "Actualizează" } else { "Schimbă parola," };
-        self.title.set_text(&format!("{title} {}", account.settings.name));
+        let name = &account.settings.name;
+        self.title.set_text(&if refused { trf!("Actualizează {name}", name = name) } else { trf!("Schimbă parola, {name}", name = name) });
         f.identity.set_visible(false);
         f.servers.set_visible(false);
         if refused {
             self.show_alert(
-                &format!("{} nu mai acceptă parola", account.settings.name),
-                &format!("Scrie o parolă nouă pentru {}.", account.settings.email),
+                &trf!("{name} nu mai acceptă parola", name = name),
+                &trf!("Scrie o parolă nouă pentru {email}.", email = account.settings.email),
             );
         }
         f.password.remove_css_class("bad");
@@ -568,9 +571,9 @@ impl AccountWindow {
             ),
         );
         r.append(&bar);
-        r.append(&centered("Verificăm contul", &["t-subject"]));
+        r.append(&centered(tr!("Verificăm contul"), &["t-subject"]));
         r.append(&centered(
-            &format!("Ne conectăm la {name}. Durează câteva secunde."),
+            &trf!("Ne conectăm la {name}. Durează câteva secunde.", name = name),
             &["t-body", "ink-2"],
         ));
         self.stack.set_visible_child_name("result");
@@ -585,11 +588,11 @@ impl AccountWindow {
             self.stack.set_visible_child_name("form");
             self.update_back();
             if provider == Provider::Other {
-                self.show_alert("Serverul nu a acceptat parola", "Verifică adresa și parola.");
+                self.show_alert(tr!("Serverul nu a acceptat parola"), tr!("Verifică adresa și parola."));
             } else {
                 self.show_alert(
-                    &format!("{name} nu a acceptat parola"),
-                    "Verifică dacă ai copiat parola de aplicație, nu parola obișnuită.",
+                    &trf!("{name} nu a acceptat parola", name = name),
+                    tr!("Verifică dacă ai copiat parola de aplicație, nu parola obișnuită."),
                 );
             }
             self.form.password.grab_focus();
@@ -599,28 +602,28 @@ impl AccountWindow {
         let (icon, title, text) = match error {
             MailError::Network if !online => (
                 "cloud-off",
-                "Nu ești conectat la internet",
-                "Datele tale rămân completate. Continuă după ce revine conexiunea.".to_owned(),
+                tr!("Nu ești conectat la internet"),
+                tr!("Datele tale rămân completate. Continuă după ce revine conexiunea.").to_owned(),
             ),
             MailError::Network => {
                 let host = provider.imap().map_or_else(|| self.form.imap.0.text().to_string(), |s| s.host.to_owned());
                 (
                     "triangle-alert",
-                    "Nu găsim serverul",
-                    format!("{host} nu răspunde. Verifică adresa și portul sau încearcă peste câteva minute."),
+                    tr!("Nu găsim serverul"),
+                    trf!("{host} nu răspunde. Verifică adresa și portul sau încearcă peste câteva minute.", host = host),
                 )
             }
-            MailError::Duplicate => ("triangle-alert", "Contul există deja", error.to_string()),
-            _ => ("triangle-alert", "Contul nu s-a putut conecta", error.to_string()),
+            MailError::Duplicate => ("triangle-alert", tr!("Contul există deja"), error.to_string()),
+            _ => ("triangle-alert", tr!("Contul nu s-a putut conecta"), error.to_string()),
         };
         let r = &self.result;
         widgets::remove_children(r);
         r.append(&medal(icon, "danger"));
         r.append(&centered(title, &["t-subject"]));
         r.append(&centered(&text, &["t-body", "ink-2"]));
-        let again = widgets::button("Încearcă din nou", None, "");
+        let again = widgets::button(tr!("Încearcă din nou"), None, "");
         again.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.submit()));
-        let change = widgets::button("Schimbă datele", None, "ghost");
+        let change = widgets::button(tr!("Schimbă datele"), None, "ghost");
         change.connect_clicked(glib::clone!(
             #[weak(rename_to = this)]
             self,
@@ -645,9 +648,9 @@ impl AccountWindow {
         let r = &self.result;
         widgets::remove_children(r);
         r.append(&medal("check", "success"));
-        r.append(&centered("Contul e gata", &["t-subject"]));
+        r.append(&centered(tr!("Contul e gata"), &["t-subject"]));
         r.append(&centered(
-            "Alege o culoare, ca să-l recunoști în lista comună.",
+            tr!("Alege o culoare, ca să-l recunoști în lista comună."),
             &["t-body", "ink-2"],
         ));
         let id = account.id;
@@ -658,7 +661,7 @@ impl AccountWindow {
         ));
         swatches.set_halign(gtk::Align::Center);
         r.append(&swatches);
-        let more = widgets::button("Adaugă alt cont", None, "");
+        let more = widgets::button(tr!("Adaugă alt cont"), None, "");
         more.connect_clicked(glib::clone!(
             #[weak(rename_to = this)]
             self,
@@ -667,7 +670,7 @@ impl AccountWindow {
                 this.show_welcome();
             }
         ));
-        let open = widgets::button("Deschide inboxul", None, "primary");
+        let open = widgets::button(tr!("Deschide inboxul"), None, "primary");
         open.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.close()));
         let actions = widgets::row(8);
         actions.set_halign(gtk::Align::Center);
