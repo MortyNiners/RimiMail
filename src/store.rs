@@ -13,22 +13,26 @@ use rusqlite::{
 
 use crate::compose::Person;
 use crate::imap::{MAX_ADDRESS, MAX_NAME, MAX_SUBJECT};
+use crate::invite::Answer;
 use crate::kinds::{self, Category, Evidence, Signals};
+use crate::login::Login;
 use crate::model::{
     Account, Content, Draft, Filter, Flags, Folder, Header, Kind, Mark, Message, NewAccount, Part, Place, Role, Scope,
     Sort, Thread,
 };
 pub use crate::model::Listed;
 use crate::provider::Provider;
+use crate::rules::{Action, Field, Rule};
 use crate::{rich, text};
 
 /// Pașii bazei de date, în ordine. Un pas publicat nu se mai modifică.
-const MIGRATIONS: [&str; 5] = [
+const MIGRATIONS: [&str; 6] = [
     include_str!("schema.sql"),
     include_str!("schema_v2.sql"),
     include_str!("schema_v3.sql"),
     include_str!("schema_v4.sql"),
     include_str!("schema_v5.sql"),
+    include_str!("schema_v6.sql"),
 ];
 /// Ordinea în care conturile primesc culori, ca primele să difere cât mai mult.
 const COLOR_ORDER: [u8; 8] = [0, 4, 3, 5, 2, 6, 1, 7];
@@ -219,8 +223,8 @@ impl Store {
             .unwrap_or(COLOR_ORDER[used.len() % COLOR_ORDER.len()]);
         self.db.execute(
             "INSERT INTO accounts (name, email, full_name, provider, username,
-                                   imap_host, imap_port, smtp_host, smtp_port, color)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                                   imap_host, imap_port, smtp_host, smtp_port, color, login)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 a.name,
                 a.email,
@@ -231,7 +235,8 @@ impl Store {
                 a.imap_port,
                 a.smtp_host,
                 a.smtp_port,
-                color
+                color,
+                a.login.id()
             ],
         )?;
         Ok(self.db.last_insert_rowid())
@@ -249,6 +254,12 @@ impl Store {
     pub fn set_color(&self, id: i64, color: u8) -> Result<()> {
         self.db
             .execute("UPDATE accounts SET color = ?2 WHERE id = ?1", params![id, color])?;
+        Ok(())
+    }
+
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn set_login(&self, id: i64, login: &Login) -> Result<()> {
+        self.db.execute("UPDATE accounts SET login = ?2 WHERE id = ?1", params![id, login.id()])?;
         Ok(())
     }
 
@@ -404,9 +415,23 @@ impl Store {
         tx.commit()
     }
 
+    /// Mesajele știute de sincronizare. Cele găsite doar prin căutare lipsesc: vezi `strays`.
     pub fn flags(&self, folder_id: i64) -> Result<HashMap<u32, Flags>> {
+        self.known_flags(folder_id, "NOT IN")
+    }
+
+    /// Mesajele vechi găsite pe server, în afara ferestrei sincronizate.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn strays(&self, folder_id: i64) -> Result<HashMap<u32, Flags>> {
+        self.known_flags(folder_id, "IN")
+    }
+
+    fn known_flags(&self, folder_id: i64, among: &str) -> Result<HashMap<u32, Flags>> {
         self.db
-            .prepare("SELECT uid, seen, flagged, answered FROM messages WHERE folder_id = ?1")?
+            .prepare(&format!(
+                "SELECT uid, seen, flagged, answered FROM messages
+                 WHERE folder_id = ?1 AND id {among} (SELECT message FROM strays)"
+            ))?
             .query_map([folder_id], |r| {
                 Ok((
                     r.get(0)?,
@@ -422,56 +447,26 @@ impl Store {
 
     pub fn insert_headers(&mut self, folder_id: i64, headers: &[Header]) -> Result<()> {
         let tx = self.write()?;
-        let (mut count, mut unseen) = (0, 0);
-        let Some(place) = Origin::of(&tx, folder_id)? else { return Ok(()) };
-        {
-            let mut stmt = tx.prepare(
-                "INSERT OR IGNORE INTO messages
-                 (folder_id, uid, from_name, from_addr, recipients, subject, date,
-                  seen, flagged, answered, has_attachments, message_id, refs, reply_to)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
-            )?;
-            for h in headers {
-                let added = stmt.execute(params![
-                    folder_id,
-                    h.uid,
-                    h.from_name,
-                    h.from_addr,
-                    h.recipients,
-                    h.subject,
-                    h.date,
-                    h.flags.seen,
-                    h.flags.flagged,
-                    h.flags.answered,
-                    h.has_attachments,
-                    h.thread.message_id,
-                    h.thread.references,
-                    h.thread.reply_to
-                ])?;
-                count += added;
-                unseen += if h.flags.seen { 0 } else { added };
-                if added > 0 {
-                    let id = tx.last_insert_rowid();
-                    link(&tx, id, &h.thread.references)?;
-                    sort_message(&tx, id, h.signals)?;
-                    if place.is_own(&h.from_addr) {
-                        know(&tx, place.account, h.recipients.split(", "))?;
-                        mark_answers(&tx, &h.thread.message_id)?;
-                    }
-                    if h.flags.answered {
-                        know(&tx, place.account, [h.from_addr.as_str()])?;
-                    }
-                }
-            }
-        }
-        // Serverul le numărase deja; ce trece peste numărul lui e nou de tot.
-        tx.execute(
-            "UPDATE folders SET local_unread = max(local_unread, min(unread, local_unread + ?2)),
-                                local_total = max(local_total, min(total, local_total + ?3))
-             WHERE id = ?1",
-            params![folder_id, unseen as i64, count as i64],
-        )?;
+        add_headers(&tx, folder_id, headers, None)?;
         tx.commit()
+    }
+
+    /// Salvează mesaje găsite pe server, în afara ferestrei sincronizate. False: dosarul s-a
+    /// renumerotat între timp, sau e un Inbox încă nesincronizat, deci nu s-a salvat nimic.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn insert_found(&mut self, folder_id: i64, validity: u32, headers: &[Header], now: i64) -> Result<bool> {
+        let tx = self.write()?;
+        let fits = tx.execute(
+            "UPDATE folders SET uid_validity = ?2
+             WHERE id = ?1 AND (uid_validity = ?2 OR (uid_validity IS NULL AND role <> 'inbox'))",
+            params![folder_id, validity],
+        )?;
+        if fits == 0 {
+            return Ok(false);
+        }
+        add_headers(&tx, folder_id, headers, Some(now))?;
+        tx.commit()?;
+        Ok(true)
     }
 
     pub fn apply_changes(
@@ -863,11 +858,14 @@ impl Store {
     pub fn content(&self, message_id: i64) -> Result<Option<Content>> {
         let found = self
             .db
-            .query_row("SELECT body, html, partial, unsubscribe FROM messages WHERE id = ?1", [message_id], |r| {
-                Ok((r.get::<_, Option<String>>(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-            })
+            .query_row(
+                "SELECT body, html, partial, unsubscribe, (SELECT ics FROM invites WHERE message = messages.id)
+                 FROM messages WHERE id = ?1",
+                [message_id],
+                |r| Ok((r.get::<_, Option<String>>(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
             .optional()?;
-        let Some((Some(text), html, partial, unsubscribe)) = found else { return Ok(None) };
+        let Some((Some(text), html, partial, unsubscribe, invite)) = found else { return Ok(None) };
         let parts = self
             .db
             .prepare("SELECT idx, name, mime, size, inline, cid FROM parts WHERE message_id = ?1 ORDER BY idx")?
@@ -882,7 +880,7 @@ impl Store {
                 })
             })?
             .collect::<Result<_>>()?;
-        Ok(Some(Content { text, html, parts, partial, unsubscribe }))
+        Ok(Some(Content { text, html, parts, partial, unsubscribe, invite }))
     }
 
     /// Conținut salvat de o versiune veche: se arată, dar merită cerut din nou serverului.
@@ -953,6 +951,13 @@ impl Store {
                 "INSERT INTO parts (message_id, idx, name, mime, size, inline, cid, data)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![message_id, p.index as i64, p.name, p.mime, p.size as i64, p.inline, p.cid, data],
+            )?;
+        }
+        // Un mesaj nu se schimbă pe server: dacă acum lipsește, invitația știută rămâne bună.
+        if let Some(ics) = &content.invite {
+            tx.execute(
+                "INSERT INTO invites (message, ics) VALUES (?1, ?2) ON CONFLICT (message) DO UPDATE SET ics = excluded.ics",
+                params![message_id, ics],
             )?;
         }
         tx.commit()
@@ -1035,6 +1040,7 @@ impl Store {
             .collect::<Result<_>>()?;
         for id in &old {
             tx.execute("DELETE FROM parts WHERE message_id = ?1", [id])?;
+            tx.execute("DELETE FROM invites WHERE message = ?1", [id])?;
             tx.execute("UPDATE messages SET body = NULL, html = NULL, content_version = 0, partial = 0 WHERE id = ?1", [id])?;
         }
         tx.commit()?;
@@ -1687,16 +1693,18 @@ impl Store {
             d.references,
             d.answers,
             files.join("\n"),
-            now
+            now,
+            d.calendar
         ];
         // Subselect: mesajul la care se răspunde poate să fi dispărut între timp.
         // Tranzacție explicită: fără ea, o eroare la scrierea pe disc ar trece neobservată.
         let tx = self.write()?;
         let id = tx.query_row(
             "INSERT INTO outbox (id, account_id, recipients, cc, bcc, subject, body,
-                                 in_reply_to, refs, answers, files, updated)
+                                 in_reply_to, refs, answers, files, updated, calendar)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
-                     (SELECT id FROM messages WHERE id = ?10), ?11, ?12)
+                     (SELECT id FROM messages WHERE id = ?10), ?11, ?12, ?13)
+             -- `calendar` rămâne cel de la început: redactarea schimbă doar textul din jurul lui.
              ON CONFLICT (id) DO UPDATE SET
                  account_id = excluded.account_id, recipients = excluded.recipients,
                  cc = excluded.cc, bcc = excluded.bcc, subject = excluded.subject,
@@ -1719,7 +1727,7 @@ impl Store {
         self.db
             .query_row(
                 "SELECT id, account_id, recipients, cc, bcc, subject, body, in_reply_to, refs,
-                        answers, files, state = 'unsure', message_id
+                        answers, files, state = 'unsure', message_id, calendar
                  FROM outbox WHERE id = ?1",
                 [id],
                 |r| {
@@ -1737,6 +1745,7 @@ impl Store {
                         files: r.get::<_, String>(10)?.lines().map(file_path).collect(),
                         unsure: r.get(11)?,
                         message_id: r.get(12)?,
+                        calendar: r.get(13)?,
                     })
                 },
             )
@@ -1850,6 +1859,78 @@ impl Store {
             [account_id],
             |r| r.get(0),
         )
+    }
+
+    // --- răspunsuri la invitații ---
+
+    /// Ține minte răspunsul care tocmai a plecat. Unul la o formă mai veche a evenimentului nu îl
+    /// înlocuiește pe cel nou.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn set_reply(&self, account_id: i64, event: &str, instance: &str, sequence: i64, answer: Answer) -> Result<()> {
+        self.db.execute(
+            "INSERT INTO replies (account_id, event, instance, sequence, answer) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (account_id, event, instance) DO UPDATE SET sequence = excluded.sequence, answer = excluded.answer
+             WHERE excluded.sequence >= replies.sequence",
+            params![account_id, event, instance, sequence, answer.id()],
+        )?;
+        Ok(())
+    }
+
+    /// Ultimul răspuns trimis la acest eveniment și la ce SEQUENCE al lui.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn reply_to(&self, account_id: i64, event: &str, instance: &str) -> Result<Option<(i64, Answer)>> {
+        let sql = "SELECT sequence, answer FROM replies WHERE account_id = ?1 AND event = ?2 AND instance = ?3";
+        let found = self.db.query_row(sql, params![account_id, event, instance], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        Ok(found.and_then(|(sequence, answer)| Some((sequence, Answer::from_id(answer)?))))
+    }
+
+    // --- reguli ---
+
+    /// Regulile, cele mai vechi primele.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn rules(&self) -> Result<Vec<Rule>> {
+        let sql = format!("{RULE_SELECT} ORDER BY id");
+        let found: Result<Vec<_>> = self.db.prepare(&sql)?.query_map([], rule_from_row)?.collect();
+        Ok(found?.into_iter().flatten().collect())
+    }
+
+    /// Salvează regula și îi întoarce id-ul. Pentru aceeași condiție, la același cont, o mutare o
+    /// înlocuiește pe cea de dinainte, întoarsă și ea; salvată din nou, aceea își ia înapoi locul.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn add_rule(&mut self, rule: &Rule) -> Result<(i64, Option<Rule>)> {
+        let folder = if let Action::Folder(name) = &rule.action { name.as_str() } else { "" };
+        let moves = |action: &str| matches!(action, "folder" | "archive");
+        let tx = self.write()?;
+        let same: Vec<Rule> = tx
+            .prepare(&format!("{RULE_SELECT} WHERE field = ?1 AND value = ?2 AND account_id IS ?3"))?
+            .query_map(params![rule.field.id(), rule.value, rule.account], rule_from_row)?
+            .filter_map(Result::transpose)
+            .collect::<Result<_>>()?;
+        let action = rule.action.id();
+        let before = same.into_iter().find(|r| r.action.id() == action || (moves(r.action.id()) && moves(action)));
+        if let Some(before) = &before {
+            tx.execute("DELETE FROM rules WHERE id = ?1", [before.id])?;
+        }
+        tx.execute(
+            "INSERT INTO rules (id, field, value, action, account_id, folder, created)
+             VALUES (nullif(?1, 0), ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![rule.id, rule.field.id(), rule.value, action, rule.account, folder, rule.created],
+        )?;
+        let id = tx.last_insert_rowid();
+        tx.commit()?;
+        Ok((id, before))
+    }
+
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn remove_rule(&self, id: i64) -> Result<()> {
+        self.db.execute("DELETE FROM rules WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Uită mesajele de care s-au ocupat regulile înainte de `before`.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn forget_ruled(&self, before: i64) -> Result<usize> {
+        self.db.execute("DELETE FROM ruled WHERE at < ?1", [before])
     }
 
     /// Contul, dosarul și uid-ul unui mesaj, ca să fie cerut serverului.
@@ -2038,6 +2119,74 @@ fn resort(tx: &Transaction, folder_id: i64, uid: u32, change: impl Fn(i64) -> Re
     Ok(shown()? != before)
 }
 
+/// Mesajul cu uid-ul ?2 din dosarul ?1, ca rând din `strays`.
+const STRAY: &str = "message = (SELECT id FROM messages WHERE folder_id = ?1 AND uid = ?2)";
+
+/// Adaugă mesajele care lipsesc. `found`: când au fost găsite prin căutare; None la sincronizare.
+fn add_headers(tx: &Transaction, folder_id: i64, headers: &[Header], found: Option<i64>) -> Result<()> {
+    let (mut count, mut unseen) = (0, 0);
+    let Some(place) = Origin::of(tx, folder_id)? else { return Ok(()) };
+    {
+        let mut stmt = tx.prepare(
+            "INSERT OR IGNORE INTO messages
+             (folder_id, uid, from_name, from_addr, recipients, subject, date,
+              seen, flagged, answered, has_attachments, message_id, refs, reply_to)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        )?;
+        for h in headers {
+            let added = stmt.execute(params![
+                folder_id,
+                h.uid,
+                h.from_name,
+                h.from_addr,
+                h.recipients,
+                h.subject,
+                h.date,
+                h.flags.seen,
+                h.flags.flagged,
+                h.flags.answered,
+                h.has_attachments,
+                h.thread.message_id,
+                h.thread.references,
+                h.thread.reply_to
+            ])?;
+            count += added;
+            unseen += if h.flags.seen { 0 } else { added };
+            if added > 0 {
+                let id = tx.last_insert_rowid();
+                link(tx, id, &h.thread.references)?;
+                sort_message(tx, id, h.signals)?;
+                if place.is_own(&h.from_addr) {
+                    know(tx, place.account, h.recipients.split(", "))?;
+                    mark_answers(tx, &h.thread.message_id)?;
+                }
+                if h.flags.answered {
+                    know(tx, place.account, [h.from_addr.as_str()])?;
+                }
+                if let Some(at) = found {
+                    tx.execute("INSERT INTO strays (message, at) VALUES (?1, ?2)", params![id, at])?;
+                }
+            } else if let Some(at) = found {
+                tx.execute(&format!("UPDATE strays SET at = ?3 WHERE {STRAY}"), params![folder_id, h.uid, at])?;
+            } else if tx.execute(&format!("DELETE FROM strays WHERE {STRAY}"), params![folder_id, h.uid])? > 0 {
+                // Fereastra a ajuns la el: de acum e un mesaj ca oricare altul.
+                tx.execute(
+                    "UPDATE messages SET seen = ?3, flagged = ?4, answered = ?5 WHERE folder_id = ?1 AND uid = ?2",
+                    params![folder_id, h.uid, h.flags.seen, h.flags.flagged, h.flags.answered],
+                )?;
+            }
+        }
+    }
+    // Serverul le numărase deja; ce trece peste numărul lui e nou de tot.
+    tx.execute(
+        "UPDATE folders SET local_unread = max(local_unread, min(unread, local_unread + ?2)),
+                            local_total = max(local_total, min(total, local_total + ?3))
+         WHERE id = ?1",
+        params![folder_id, unseen as i64, count as i64],
+    )?;
+    Ok(())
+}
+
 /// Un mesaj al utilizatorului a venit după răspunsurile la el.
 fn mark_answers(tx: &Transaction, message_id: &str) -> Result<()> {
     if message_id.is_empty() {
@@ -2126,7 +2275,7 @@ fn role(r: &Row, column: usize) -> Result<Role> {
 
 const ACCOUNT_SELECT: &str =
     "SELECT id, color, name, email, provider, username, imap_host, imap_port,
-            full_name, smtp_host, smtp_port, signature FROM accounts";
+            full_name, smtp_host, smtp_port, signature, login FROM accounts";
 
 fn account_from_row(r: &Row) -> Result<Account> {
     Ok(Account {
@@ -2143,8 +2292,26 @@ fn account_from_row(r: &Row) -> Result<Account> {
             full_name: r.get(8)?,
             smtp_host: r.get(9)?,
             smtp_port: r.get(10)?,
+            login: Login::from_id(&r.get::<_, String>(12)?),
         },
     })
+}
+
+const RULE_SELECT: &str = "SELECT id, field, value, action, folder, account_id, created FROM rules";
+
+/// None: o regulă pe care această versiune nu o cunoaște, deci nu o aplică.
+fn rule_from_row(r: &Row) -> Result<Option<Rule>> {
+    let field = Field::from_id(&r.get::<_, String>(1)?);
+    let action = Action::from_id(&r.get::<_, String>(3)?, r.get(4)?);
+    let (id, value, account, created) = (r.get(0)?, r.get(2)?, r.get(5)?, r.get(6)?);
+    Ok(field.zip(action).map(|(field, action)| Rule { id, field, value, action, account, created }))
+}
+
+/// Notează, odată cu acțiunea ei, că o regulă s-a ocupat de mesaj. False: se mai întâmplase.
+#[cfg_attr(not(test), expect(dead_code))]
+fn first_time_ruled(tx: &Transaction, account_id: i64, mail: &str, now: i64) -> Result<bool> {
+    let sql = "INSERT INTO ruled (account_id, mail, at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
+    Ok(tx.prepare_cached(sql)?.execute(params![account_id, mail, now])? > 0)
 }
 
 fn column(mark: Mark) -> &'static str {
@@ -2259,6 +2426,7 @@ mod tests {
             full_name: String::new(),
             smtp_host: String::new(),
             smtp_port: 465,
+            login: Login::Password,
         }
     }
 
@@ -2601,7 +2769,14 @@ mod tests {
                  UPDATE messages SET content_version = 1, partial = 1, html = '<p>corpul</p>' WHERE id = 48;
                  INSERT INTO parts VALUES (48, 0, 'a.pdf', 'application/pdf', 9, 0, '', NULL),
                                           (48, 1, 'b.png', 'image/png', 3, 1, 'b@x', x'010203');
-                 UPDATE messages SET busy_since = 5 WHERE id = 33;",
+                 UPDATE messages SET busy_since = 5 WHERE id = 33;
+                 -- Invitații: deschisă, adusă din timp cu un tip greșit, și una tăiată.
+                 UPDATE messages SET content_version = 1 WHERE id = 60;
+                 UPDATE messages SET content_version = 2 WHERE id = 72;
+                 UPDATE messages SET content_version = 1, partial = 1 WHERE id = 84;
+                 INSERT INTO parts VALUES (60, 0, 'atașament.ics', 'text/calendar', 9, 0, '', NULL),
+                                          (72, 0, 'Invite.ICS', 'application/octet-stream', 9, 0, '', NULL),
+                                          (84, 0, 'invite.ics', 'application/ics', 9, 0, '', NULL);",
             )
             .unwrap();
         }
@@ -2611,6 +2786,15 @@ mod tests {
                  UPDATE messages SET snoozed_until = 88, asleep = 1 WHERE id = 39;
                  UPDATE messages SET unsubscribe = 'https://y.z/u', preview_tries = 1 WHERE id = 42;
                  INSERT INTO links SELECT refs, id FROM messages WHERE refs <> '';",
+            )
+            .unwrap();
+        }
+        if version >= 5 {
+            db.execute_batch(
+                "INSERT INTO sorting VALUES (45, 5, 1, 2, 0), (51, NULL, NULL, 1, 2);
+                 INSERT INTO senders VALUES ('17@y.z', 2);
+                 INSERT INTO contacts SELECT lower(from_addr), 3 FROM messages WHERE answered;
+                 UPDATE accounts SET sent_tries = 1 WHERE id = 5;",
             )
             .unwrap();
         }
@@ -2632,17 +2816,30 @@ mod tests {
         if version >= 2 {
             queries.push("SELECT id, want_seen, want_flagged, want_answered, message_id, refs, reply_to FROM messages ORDER BY id");
             queries.push("SELECT id, move_after FROM messages WHERE move_after IS NOT NULL ORDER BY id");
-            queries.push("SELECT * FROM outbox ORDER BY id");
+            queries.push(
+                "SELECT id, account_id, state, recipients, cc, bcc, subject, body, in_reply_to, refs, answers, files,
+                        message_id, updated FROM outbox ORDER BY id",
+            );
         }
         if version >= 3 {
             queries.push("SELECT * FROM folders ORDER BY id");
             queries.push("SELECT * FROM parts ORDER BY message_id, idx");
-            queries.push("SELECT id, target, target_folder, busy_since, content_version, partial, html FROM messages ORDER BY id");
+            // Cele două invitații întregi se cer din nou: vezi `migration_keeps_everything`.
+            queries.push(
+                "SELECT id, target, target_folder, busy_since, iif(id IN (60, 72), 0, content_version), partial, html
+                 FROM messages ORDER BY id",
+            );
         }
         if version >= 4 {
             queries.push("SELECT id, signature FROM accounts ORDER BY id");
             queries.push("SELECT id, snoozed_until, asleep, preview_tries, unsubscribe FROM messages ORDER BY id");
             queries.push("SELECT * FROM links ORDER BY ref, message");
+        }
+        if version >= 5 {
+            queries.push("SELECT * FROM sorting ORDER BY message");
+            queries.push("SELECT * FROM senders ORDER BY address");
+            queries.push("SELECT * FROM contacts ORDER BY address, account_id");
+            queries.push("SELECT id, sent_tries FROM accounts ORDER BY id");
         }
         let mut out = Vec::new();
         for sql in queries {
@@ -2708,7 +2905,8 @@ mod tests {
             assert_eq!(s.snoozed_count().unwrap(), u32::from(version >= 4));
 
             // Felul mesajelor se bănuiește până se citesc antetele, iar cine a primit răspuns e om.
-            assert_eq!(s.unsorted(4, 9999, 9999).unwrap().len(), if version >= 2 { 497 } else { 499 }); // fără cele două care pleacă
+            let unsorted = if version >= 2 { 497 } else { 499 } - 2 * usize::from(version >= 5); // fără cele două care pleacă
+            assert_eq!(s.unsorted(4, 9999, 9999).unwrap().len(), unsorted);
             let known: i64 = s.db.query_row("SELECT count(*) FROM contacts", [], |r| r.get(0)).unwrap();
             assert_eq!(known, 71); // fiecare al șaptelea din 500
             if version >= 3 {
@@ -2716,7 +2914,17 @@ mod tests {
                 assert_eq!((content.html.as_deref(), content.parts.len(), content.partial), (Some("<p>corpul</p>"), 2, true));
                 assert_eq!(s.inline_images(48).unwrap().len(), 1);
                 assert!(!s.needs_refresh(48).unwrap());
+                // Invitațiile descărcate întregi se cer încă o dată; ce se vede din ele rămâne.
+                assert_eq!([60, 72, 84].map(|id| s.needs_refresh(id).unwrap()), [true, true, false]);
+                let old = s.content(60).unwrap().unwrap();
+                assert_eq!((old.parts.len(), old.invite), (1, None));
             }
+            // Conturile vechi intră tot cu parola, iar ciornele nu răspund la nicio invitație.
+            assert!(s.accounts().unwrap().iter().all(|a| a.settings.login == Login::Password));
+            if version >= 2 {
+                assert_eq!(s.draft(2).unwrap().unwrap().calendar, "");
+            }
+            assert_eq!((s.rules().unwrap(), s.strays(4).unwrap().len()), (vec![], 0));
 
             // Conținutul vechi se arată, dar se mai cere o dată.
             assert!(s.content(12).unwrap().is_some_and(|c| c.text.starts_with("corpul") && c.html.is_none()));
@@ -2750,7 +2958,7 @@ mod tests {
             let (dir, path) = old_file("refuse", version);
             let db = Connection::open(&path).unwrap();
             // Ultimul pas dă peste un tabel cu același nume, după ce toate celelalte au reușit.
-            db.execute_batch("CREATE TABLE contacts (a)").unwrap();
+            db.execute_batch("CREATE TABLE ruled (a)").unwrap();
             let before = (schema(&db), dump(&db, version));
             drop(db);
             assert!(Store::open(&path).is_err());
@@ -2759,13 +2967,199 @@ mod tests {
             let kept: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
             assert_eq!(kept as usize, version);
             assert_sound(&db);
-            db.execute_batch("DROP TABLE contacts").unwrap();
+            db.execute_batch("DROP TABLE ruled").unwrap();
             drop(db);
             let s = Store::open(&path).unwrap(); // iar după ce piedica dispare, merge
             assert_eq!(dump(&s.db, version), before.1);
             drop(s);
             std::fs::remove_dir_all(dir).unwrap();
         }
+    }
+
+    /// Aplicația sau calculatorul s-a oprit în mijlocul trecerii, cu o parte din ea deja pe disc.
+    #[test]
+    fn interrupted_migration_starts_again() {
+        for version in 1..MIGRATIONS.len() {
+            let (dir, path) = old_file("oprire", version);
+            let before = dump(&Connection::open(&path).unwrap(), version);
+            let after = dir.join("oprit.db");
+            {
+                let mut db = Connection::open(&path).unwrap();
+                db.pragma_update(None, "cache_size", 1).unwrap(); // paginile schimbate ajung repede în jurnal
+                let tx = db.transaction().unwrap();
+                for sql in &MIGRATIONS[version..] {
+                    tx.execute_batch(sql).unwrap();
+                }
+                tx.execute_batch("UPDATE messages SET preview = 'pe jumătate', content_version = 0").unwrap();
+                tx.pragma_update(None, "user_version", MIGRATIONS.len() as i64).unwrap();
+                let journal = dir.join("a.db-wal");
+                assert!(std::fs::metadata(&journal).unwrap().len() > 50_000);
+                std::fs::copy(&path, &after).unwrap();
+                std::fs::copy(journal, dir.join("oprit.db-wal")).unwrap();
+            }
+            // Și copia de siguranță a rămas scrisă pe jumătate.
+            let copy = backup_path(&after);
+            std::fs::write(&copy, vec![7; 5000]).unwrap();
+            std::fs::write(after.with_extension("db.backup-journal"), vec![7; 5000]).unwrap();
+
+            let s = Store::open(&after).unwrap();
+            assert_eq!(dump(&s.db, version), before);
+            assert_sound(&s.db);
+            let number = |db: &Connection| db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap() as usize;
+            assert_eq!(number(&s.db), MIGRATIONS.len());
+            // Copia are fișierul vechi, întreg.
+            let old = Connection::open(copy).unwrap();
+            assert_eq!((number(&old), dump(&old, version)), (version, before));
+            assert_sound(&old);
+            drop((s, old));
+            std::fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_new_tables_hold_their_rules() {
+        let (s, a, _) = sample();
+        let accepts = |sql: &str| s.db.execute(&sql.replace("{a}", &a.to_string()), []).is_ok();
+        let rule = |values: &str| {
+            accepts(&format!("INSERT INTO rules (field, value, action, account_id, folder, created) VALUES ({values}, 1)"))
+        };
+        assert!(rule("'from', 'ana@x.ro', 'folder', {a}, 'Facturi'"));
+        assert!(rule("'from', 'ana@x.ro', 'seen', {a}, ''")); // altă acțiune pentru aceeași condiție
+        assert!(rule("'from', 'ana@x.ro', 'archive', NULL, ''")); // alt domeniu: toate conturile
+        assert!(rule("'subject', 'ana@x.ro', 'archive', {a}, ''"));
+        for wrong in [
+            "'from', 'Ana@x.ro', 'archive', {a}, ''", // două locuri pentru același mesaj
+            "'from', 'ana@x.ro', 'archive', NULL, ''",
+            "'from', 'ana@x.ro', 'seen', {a}, ''",
+            "'from', 'dan@x.ro', 'folder', {a}, ''",
+            "'from', 'dan@x.ro', 'folder', NULL, 'Facturi'",
+            "'from', 'dan@x.ro', 'star', {a}, 'Facturi'",
+            "'from', 'dan@x.ro', 'trash', {a}, ''",
+            "'from', 'dan@x.ro', 'junk', {a}, ''",
+            "'body', 'dan@x.ro', 'star', {a}, ''",
+            "'from', ' a ', 'star', {a}, ''",
+            "'from', 'dan@x.ro', 'star', 99, ''",
+        ] {
+            assert!(!rule(wrong), "{wrong}");
+        }
+        assert!(accepts("INSERT INTO ruled VALUES ({a}, 'm@x', 1)"));
+        assert!(!accepts("INSERT INTO ruled VALUES ({a}, 'm@x', 2)"));
+        assert!(!accepts("INSERT INTO ruled VALUES ({a}, '', 1)"));
+        assert!(!accepts("INSERT INTO replies VALUES ({a}, 'e', '', 0, 3)"));
+        assert!(!accepts("INSERT INTO replies VALUES ({a}, '', '', 0, 1)"));
+        assert!(!accepts("INSERT INTO invites VALUES (999, 'x')"));
+        assert!(!accepts("INSERT INTO strays VALUES (999, 1)"));
+    }
+
+    #[test]
+    fn an_account_remembers_how_it_signs_in() {
+        let s = Store::in_memory();
+        let id = s.add_account(&NewAccount { login: Login::Browser, ..account("a@example.com") }).unwrap();
+        let login = |s: &Store| s.account(id).unwrap().unwrap().settings.login;
+        assert_eq!(login(&s), Login::Browser);
+        for other in [Login::System("account_7".into()), Login::Password] {
+            s.set_login(id, &other).unwrap();
+            assert_eq!(login(&s), other);
+        }
+    }
+
+    #[test]
+    fn found_mail_stays_apart_until_the_window_reaches_it() {
+        let (mut s, a, _) = sample();
+        let other = s.folder(a, "Vechi").unwrap().id;
+        let found = [header(5, "Ana", "vechi"), header(6, "Ana", "mai vechi")];
+        assert!(s.insert_found(other, 9, &found, 50).unwrap()); // dosar nedeschis: își ia numerotarea
+        assert_eq!(s.folder_state(other).unwrap().unwrap().uid_validity, Some(9));
+        assert!(!s.insert_found(other, 8, &[header(7, "Ana", "renumerotat")], 50).unwrap());
+        let inbox = s.folder(a, "INBOX").unwrap().id;
+        assert!(!s.insert_found(inbox, 9, &found, 50).unwrap()); // prima sincronizare e a motorului
+        assert_eq!((s.flags(inbox).unwrap().len(), s.strays(inbox).unwrap().len()), (2, 0));
+
+        assert_eq!((s.flags(other).unwrap().len(), s.strays(other).unwrap().len()), (0, 2));
+        assert!(s.insert_found(other, 9, &found[..1], 60).unwrap());
+        let times: Vec<i64> =
+            s.db.prepare("SELECT at FROM strays ORDER BY message").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_>>().unwrap();
+        assert_eq!(times, [60, 50]);
+
+        let id = id_of(&s, other, 5);
+        let mut same = found[0].clone();
+        same.flags.seen = true;
+        s.insert_headers(other, &[same.clone()]).unwrap();
+        assert_eq!(s.flags(other).unwrap(), HashMap::from([(5, same.flags)]));
+        assert_eq!((id_of(&s, other, 5), s.strays(other).unwrap().len()), (id, 1));
+        // Găsit din nou, un mesaj din fereastră rămâne în ea, iar starea lui o știe sincronizarea.
+        assert!(s.insert_found(other, 9, &found, 70).unwrap());
+        assert_eq!(s.flags(other).unwrap(), HashMap::from([(5, same.flags)]));
+        s.reset_folder(other, None).unwrap();
+        assert_eq!(s.strays(other).unwrap().len(), 0);
+        assert_sound(&s.db);
+    }
+
+    #[test]
+    fn an_invitation_stays_with_its_message() {
+        let (mut s, _, _) = sample();
+        let with = Content { text: "Ședință".into(), invite: Some("BEGIN:VCALENDAR\r\n".into()), ..Default::default() };
+        let without = Content { invite: None, ..with.clone() };
+        let invite = |s: &Store, id| s.content(id).unwrap().and_then(|c| c.invite);
+        s.set_start(1, &with, &[]).unwrap();
+        s.set_ahead(1, &without, &[]).unwrap();
+        assert_eq!(invite(&s, 1), with.invite);
+        s.set_content(2, &with, &[]).unwrap();
+        assert_eq!(s.content(2).unwrap(), Some(with.clone()));
+        assert_eq!(s.forget_ahead(i64::MAX, (0, 1000), 50).unwrap(), 1);
+        s.set_content(1, &without, &[]).unwrap();
+        assert_eq!((invite(&s, 1), invite(&s, 2)), (None, with.invite));
+    }
+
+    #[test]
+    fn an_answer_travels_with_its_draft_and_is_remembered() {
+        let (mut s, a, _) = sample();
+        let mut d = Draft { account_id: a, calendar: "BEGIN:VCALENDAR".into(), ..Default::default() };
+        d.id = Some(s.save_draft(&d, 1).unwrap());
+        let edited = Draft { body: "vin".into(), calendar: String::new(), ..d.clone() };
+        s.save_draft(&edited, 2).unwrap();
+        assert_eq!(s.draft(d.id.unwrap()).unwrap().unwrap(), Draft { body: "vin".into(), ..d });
+
+        s.set_reply(a, "e@x", "", 2, Answer::Yes).unwrap();
+        s.set_reply(a, "e@x", "20260101", 0, Answer::No).unwrap();
+        s.set_reply(a, "e@x", "", 1, Answer::No).unwrap(); // la o formă mai veche
+        assert_eq!(s.reply_to(a, "e@x", "").unwrap(), Some((2, Answer::Yes)));
+        s.set_reply(a, "e@x", "", 2, Answer::Maybe).unwrap(); // s-a răzgândit
+        assert_eq!(s.reply_to(a, "e@x", "").unwrap(), Some((2, Answer::Maybe)));
+        assert_eq!(s.reply_to(a, "e@x", "20260101").unwrap(), Some((0, Answer::No)));
+        assert_eq!(s.reply_to(a, "alt@x", "").unwrap(), None);
+    }
+
+    #[test]
+    fn rules_are_kept_in_order() {
+        let (mut s, a, _) = sample();
+        let rule = |value: &str, action, account| Rule { id: 0, field: Field::From, value: value.into(), action, account, created: 7 };
+        let mut first = rule("ana@x.ro", Action::Folder("Facturi".into()), Some(a));
+        let mut star = rule("ana@x.ro", Action::Star, Some(a));
+        let mut all = rule("@x.ro", Action::Archive, None);
+        for r in [&mut first, &mut star, &mut all] {
+            let (id, before) = s.add_rule(r).unwrap();
+            assert_eq!(before, None);
+            r.id = id;
+        }
+        assert_eq!(s.rules().unwrap(), [first.clone(), star.clone(), all.clone()]);
+        // Altă mutare pentru aceeași condiție o înlocuiește, iar „Anulează” o pune la locul ei.
+        let (id, before) = s.add_rule(&rule("Ana@x.ro", Action::Archive, Some(a))).unwrap();
+        assert_eq!((s.rules().unwrap().len(), before.as_ref()), (3, Some(&first)));
+        s.remove_rule(id).unwrap();
+        s.add_rule(&before.unwrap()).unwrap();
+        assert_eq!(s.rules().unwrap(), [first, star, all.clone()]);
+
+        let tx = s.write().unwrap();
+        assert!(first_time_ruled(&tx, a, "m@x", 5).unwrap());
+        assert!(!first_time_ruled(&tx, a, "m@x", 6).unwrap());
+        assert!(first_time_ruled(&tx, a, "n@x", 9).unwrap());
+        tx.commit().unwrap();
+        assert_eq!(s.forget_ruled(9).unwrap(), 1);
+        s.remove_account(a).unwrap();
+        assert_eq!(s.rules().unwrap(), [all]); // cea pentru toate conturile rămâne
+        assert_eq!(s.forget_ruled(i64::MAX).unwrap(), 0);
+        assert_sound(&s.db);
     }
 
     fn letter(uid: u32, from: &str, subject: &str, signals: Signals) -> Header {
@@ -3275,6 +3669,7 @@ mod tests {
             parts: vec![part(0, ""), part(1, "a"), part(2, "mare"), part(3, "b"), part(4, "c"), part(5, "d"), part(6, "e")],
             partial: true,
             unsubscribe: Some("https://x.ro/u".into()),
+            invite: None,
         };
         // Datele se țin doar pentru imaginile din text, cel mult 1 MB fiecare și 3 MB în total.
         let big = vec![1; MAX_IMAGE];

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use crate::compose::Person;
 use crate::kinds::Signals;
+use crate::login::Login;
 use crate::provider::Provider;
 use crate::text;
 
@@ -20,6 +21,7 @@ pub struct NewAccount {
     pub imap_port: u16,
     pub smtp_host: String,
     pub smtp_port: u16,
+    pub login: Login,
 }
 
 #[derive(Debug, Clone)]
@@ -307,6 +309,8 @@ pub struct Content {
     /// Unde se cere dezabonarea, dacă expeditorul spune: o pagină `https://` sau o adresă
     /// `mailto:`. Aplicația doar o deschide, după ce utilizatorul confirmă.
     pub unsubscribe: Option<String>,
+    /// Invitația din mesaj (iCalendar), așa cum a venit.
+    pub invite: Option<String>,
 }
 
 /// Un mesaj în lucru, păstrat local până pleacă.
@@ -330,4 +334,7 @@ pub struct Draft {
     pub unsure: bool,
     /// Message-ID-ul folosit la încercarea nesigură.
     pub message_id: Option<String>,
+    /// Răspunsul la o invitație (iCalendar) trimis odată cu textul; gol la celelalte mesaje. Se
+    /// scrie doar la prima salvare.
+    pub calendar: String,
 }

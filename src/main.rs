@@ -8,12 +8,15 @@ mod engine;
 mod faithful;
 mod gpu;
 mod imap;
+mod invite;
 mod kinds;
+mod login;
 mod model;
 #[cfg(test)]
 mod po;
 mod provider;
 mod rich;
+mod rules;
 mod secrets;
 mod settings;
 mod smtp;

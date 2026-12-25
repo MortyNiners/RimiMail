@@ -885,7 +885,7 @@ impl Window {
     /// Are conexiune vreun cont care își pune singur copiile în Trimise?
     fn can_copy(&self) -> bool {
         let states = self.states.borrow();
-        let copies = |a: &&Account| !matches!(a.settings.provider, Provider::Gmail | Provider::Yahoo);
+        let copies = |a: &&Account| !a.settings.provider.keeps_sent();
         let online = |a: &Account| matches!(states.get(&a.id), Some(State::Ready | State::Syncing));
         self.accounts.borrow().iter().filter(copies).any(online)
     }

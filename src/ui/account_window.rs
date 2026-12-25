@@ -10,6 +10,7 @@ use gtk::glib;
 use super::widgets;
 use crate::i18n;
 use crate::imap::MailError;
+use crate::login::Login;
 use crate::model::{Account, NewAccount};
 use crate::provider::Provider;
 
@@ -116,7 +117,7 @@ fn help(provider: Provider) -> Option<(String, [&'static str; 3])> {
             tr!("Generează o parolă de aplicație și numește-o RimiMail."),
             tr!("Copiaz-o și lipește-o mai jos."),
         ],
-        Provider::Other => return None,
+        Provider::Outlook | Provider::Other => return None,
     };
     let name = provider.label();
     Some((
@@ -283,6 +284,7 @@ impl Form {
             imap_port,
             smtp_host,
             smtp_port,
+            login: Login::Password,
         })
     }
 }

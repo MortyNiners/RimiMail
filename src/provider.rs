@@ -5,6 +5,8 @@ pub enum Provider {
     Gmail,
     ICloud,
     Yahoo,
+    /// Nu se poate alege încă în interfață: cere conectarea prin browser.
+    Outlook,
     Other,
 }
 
@@ -14,7 +16,7 @@ pub struct Server {
 }
 
 impl Provider {
-    pub const ALL: [Provider; 4] = [Self::Gmail, Self::ICloud, Self::Yahoo, Self::Other];
+    pub const ALL: [Provider; 5] = [Self::Gmail, Self::ICloud, Self::Yahoo, Self::Outlook, Self::Other];
 
     /// Identificator stabil, salvat în baza de date.
     pub fn id(self) -> &'static str {
@@ -22,6 +24,7 @@ impl Provider {
             Self::Gmail => "gmail",
             Self::ICloud => "icloud",
             Self::Yahoo => "yahoo",
+            Self::Outlook => "outlook",
             Self::Other => "other",
         }
     }
@@ -38,6 +41,7 @@ impl Provider {
             Self::Gmail => "Gmail",
             Self::ICloud => "iCloud",
             Self::Yahoo => "Yahoo",
+            Self::Outlook => "Outlook",
             Self::Other => tr!("Alt furnizor"),
         }
     }
@@ -47,6 +51,7 @@ impl Provider {
             Self::Gmail => "imap.gmail.com",
             Self::ICloud => "imap.mail.me.com",
             Self::Yahoo => "imap.mail.yahoo.com",
+            Self::Outlook => "outlook.office365.com",
             Self::Other => return None,
         };
         Some(Server { host, port: 993 })
@@ -57,6 +62,7 @@ impl Provider {
             Self::Gmail => ("smtp.gmail.com", 465),
             Self::ICloud => ("smtp.mail.me.com", 587),
             Self::Yahoo => ("smtp.mail.yahoo.com", 465),
+            Self::Outlook => ("smtp-mail.outlook.com", 587),
             Self::Other => return None,
         };
         Some(Server { host, port })
@@ -68,8 +74,13 @@ impl Provider {
             Self::Gmail => Some("https://myaccount.google.com/apppasswords"),
             Self::ICloud => Some("https://account.apple.com/account/manage"),
             Self::Yahoo => Some("https://login.yahoo.com/account/security"),
-            Self::Other => None,
+            Self::Outlook | Self::Other => None,
         }
+    }
+
+    /// Serverul pune singur în Trimise mesajele plecate prin el; o copie pusă de noi ar fi a doua.
+    pub fn keeps_sent(self) -> bool {
+        matches!(self, Self::Gmail | Self::Yahoo | Self::Outlook)
     }
 
     /// Numele de utilizator de încercat la autentificare, în ordine.
@@ -109,5 +120,14 @@ mod tests {
         assert_eq!(Provider::Gmail.clean_password("abcd efgh "), "abcdefgh");
         assert_eq!(Provider::ICloud.clean_password(" abcd-efgh-ijkl "), "abcd-efgh-ijkl");
         assert_eq!(Provider::Other.clean_password("a b"), "a b");
+    }
+
+    #[test]
+    fn every_provider_survives_the_database() {
+        for p in Provider::ALL {
+            assert_eq!(Provider::from_id(p.id()), p);
+            assert_eq!((p.imap().is_none(), p.smtp().is_none()), (p == Provider::Other, p == Provider::Other));
+        }
+        assert_eq!(Provider::ALL.map(Provider::keeps_sent), [true, false, true, true, false]);
     }
 }

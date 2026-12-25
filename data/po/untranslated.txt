@@ -42,6 +42,7 @@ src/imap.rs	Spam
 src/imap.rs	Trash
 src/imap.rs	info: 
 src/provider.rs	Gmail
+src/provider.rs	Outlook
 src/provider.rs	Yahoo
 src/system.rs	 (deleted)
 src/system.rs	Exec=

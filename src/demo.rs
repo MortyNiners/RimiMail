@@ -158,6 +158,7 @@ pub fn fill(store: &mut Store) -> Result<()> {
             imap_port: 993,
             smtp_host: String::new(),
             smtp_port: 465,
+            login: Default::default(),
         })?;
         folders.push((store.folder(id, "INBOX")?.id, email));
         accounts.push(id);

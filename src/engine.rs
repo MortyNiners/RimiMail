@@ -38,7 +38,6 @@ use crate::compose::{self, Attachment, ComposeError};
 use crate::imap::{self, Folders, Io, MailError, Result, Session};
 use crate::kinds::Category;
 use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Part, Place, Role, Thread};
-use crate::provider::Provider;
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
@@ -2384,7 +2383,7 @@ impl Engine {
             }
             self.ask(account_id, Request::Push);
         }
-        if matches!(settings.provider, Provider::Gmail | Provider::Yahoo) {
+        if settings.provider.keeps_sent() {
             self.ask(account_id, Request::SentElsewhere);
         } else {
             self.save_later(account_id, SentCopy::new(outgoing.raw, self.events.clone()));
@@ -3170,6 +3169,7 @@ mod tests {
                     imap_port: 993,
                     smtp_host: String::new(),
                     smtp_port: 465,
+                    login: Default::default(),
                 })
                 .unwrap();
             let account = store.account(id).unwrap().unwrap();
