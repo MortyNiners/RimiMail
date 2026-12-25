@@ -37,6 +37,18 @@ pub fn paragraph(text: &str, classes: &[&str]) -> gtk::Label {
         .build()
 }
 
+/// Textul unui mesaj scurt de jos: un rând, sau două când fereastra e îngustă.
+pub fn toast_title(text: &str) -> gtk::Label {
+    let title = paragraph(text, &[]);
+    title.set_lines(2);
+    // Pe lat rămâne un singur rând.
+    title.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    // Pe îngust, ce nu încape se vede ținând mouse-ul deasupra.
+    title.set_tooltip_text(Some(text));
+    title
+}
+
 pub fn row(spacing: i32) -> gtk::Box {
     gtk::Box::new(gtk::Orientation::Horizontal, spacing)
 }

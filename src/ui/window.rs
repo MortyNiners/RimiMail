@@ -520,18 +520,11 @@ impl Window {
 
     pub(super) fn toast(&self, text: &str) {
         // Textul poate veni de la server: `<` sau `&` ar goli mesajul dacă s-ar citi ca marcaj.
-        let title = widgets::paragraph(text, &[]);
-        title.set_lines(2);
-        // Pe lat rămâne un singur rând.
-        title.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-        title.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        // Pe îngust, ce nu încape se vede ținând mouse-ul deasupra.
-        title.set_tooltip_text(Some(text));
         let seconds = if text.chars().count() > 60 { 10 } else { 5 };
         // Lângă ce tocmai s-a făcut: poate în fereastra unui mesaj.
         let own = self.own.borrow().iter().find(|own| own.window.is_active()).map(|own| own.toasts.clone());
         let toasts = own.as_ref().unwrap_or(&self.toasts);
-        toasts.add_toast(adw::Toast::builder().title(text).use_markup(false).custom_title(&title).timeout(seconds).build());
+        toasts.add_toast(adw::Toast::builder().title(text).use_markup(false).custom_title(&widgets::toast_title(text)).timeout(seconds).build());
     }
 
     // --- legături ---

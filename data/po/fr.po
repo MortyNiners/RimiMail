@@ -2085,7 +2085,7 @@ msgstr "Navigation"
 #. en: Next or previous message
 #: src/ui/keys.rs
 msgid "Mesajul următor, cel dinainte"
-msgstr "Message suivant ou précédent"
+msgstr "Suivant ou précédent"
 
 #. en: Space
 #: src/ui/keys.rs
@@ -2855,6 +2855,7 @@ msgstr "Thème"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "Système"
 
@@ -3006,6 +3007,11 @@ msgstr "Contenu affiché"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "Également dans le menu de la barre supérieure."
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "Système"
 
 #. en: Run in the background
 #: src/ui/preferences.rs

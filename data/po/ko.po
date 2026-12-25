@@ -2831,6 +2831,7 @@ msgstr "테마"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "시스템"
 
@@ -2982,6 +2983,11 @@ msgstr "표시할 내용"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "상단 바 메뉴에도 적용돼요."
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "시스템"
 
 #. en: Run in the background
 #: src/ui/preferences.rs
@@ -3373,7 +3379,7 @@ msgstr "{who}의 메일을 항상 ‘{folder}’ 폴더로 이동할까요?"
 #. en: New ones go straight there while RimiMail is running.
 #: src/ui/rules.rs
 msgid "Cele noi ajung direct acolo, cât RimiMail e pornit."
-msgstr "RimiMail이 실행 중일 때 새 메일이 그 폴더로 바로 이동해요."
+msgstr "RimiMail 실행 중에는 새 메일이 바로 그곳으로 가요."
 
 #. en: Also move the message that is now in Inbox | Also move the {n} messages that are now in Inbox
 #: src/ui/rules.rs

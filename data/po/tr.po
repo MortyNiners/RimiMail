@@ -2855,6 +2855,7 @@ msgstr "Tema"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "Sistem"
 
@@ -3006,6 +3007,11 @@ msgstr "Gösterilecekler"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "Üst çubuktaki menüde de geçerlidir."
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "Sistem"
 
 #. en: Run in the background
 #: src/ui/preferences.rs

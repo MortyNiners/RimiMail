@@ -41,7 +41,10 @@ fn main() -> glib::ExitCode {
     // Setările se citesc și când limba e dată din afară: prima citire știe dacă e o actualizare.
     let language = if demo { String::new() } else { settings::Settings::load().language };
     i18n::start(&std::env::var("RIMIMAIL_LANG").ok().filter(|wanted| !wanted.is_empty()).unwrap_or(language));
-    gpu::prepare(&ui::WEB_ENVIRONMENT);
+    let mut environment = ui::WEB_ENVIRONMENT.to_vec();
+    // Aceleași semne se desenează altfel în chineză, japoneză și coreeană, iar fonturile se aleg după limba sistemului.
+    environment.extend(i18n::language().script().map(|tag| ("FC_LANG", tag)));
+    gpu::prepare(&environment);
     if !demo {
         system::leave_old_name();
     }

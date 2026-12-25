@@ -135,6 +135,15 @@ impl Language {
     pub fn group(&self, digits: usize) -> &'static str {
         if digits == 4 && matches!(self.code, "es" | "pl") { "" } else { self.group }
     }
+
+    /// Numele limbii pentru alegerea fontului, la cele cu semne chinezești.
+    pub fn script(&self) -> Option<&'static str> {
+        match self.code {
+            "zh_CN" => Some("zh-cn"),
+            "ja" | "ko" => Some(self.code),
+            _ => None,
+        }
+    }
 }
 
 const fn language_of(code: &'static str, name: &'static str, rule: Rule, group: &'static str, decimal: char) -> Language {
