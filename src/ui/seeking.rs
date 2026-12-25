@@ -177,6 +177,13 @@ fn ordered(mut folders: Vec<Folder>) -> Vec<Folder> {
     folders
 }
 
+/// La Gmail „Toate mesajele” le are pe toate, iar motorul caută doar acolo: etichetele lui ar fi căutate degeaba.
+fn without_labels(mut folders: Vec<Folder>, is_gmail: impl Fn(i64) -> bool) -> Vec<Folder> {
+    let whole: HashSet<i64> = folders.iter().filter(|f| f.role == Role::Archive && is_gmail(f.account_id)).map(|f| f.account_id).collect();
+    folders.retain(|f| f.role == Role::Archive || !whole.contains(&f.account_id));
+    folders
+}
+
 impl Window {
     /// Dosarele din care vine lista de acum, inclusiv când le cuprinde pe toate.
     pub(super) fn sources(&self) -> Vec<Folder> {
@@ -201,7 +208,10 @@ impl Window {
             let coming = f.role == Role::Inbox && !f.synced;
             !empty && !coming && !matches!(states.get(&f.account_id), Some(State::Failed(_)))
         };
-        ordered(self.sources().into_iter().filter(ready).collect())
+        let accounts = self.accounts.borrow();
+        // Și pe domenii proprii, conectate cu adresa serverului.
+        let is_gmail = |id| accounts.iter().any(|a| a.id == id && a.settings.imap_host.eq_ignore_ascii_case("imap.gmail.com"));
+        ordered(without_labels(self.sources().into_iter().filter(ready).collect(), is_gmail))
     }
 
     /// La fiecare listă refăcută: caută pe server pentru ea, dacă nu s-a căutat deja. Întoarce mesajele
@@ -362,6 +372,17 @@ mod tests {
         for (text, enough) in [("", false), ("ab", false), ("a - b", false), ("abc", true), ("ană", true), ("発票", true), ("a b 1", true)] {
             assert_eq!(is_enough(text), enough, "{text}");
         }
+    }
+
+    #[test]
+    fn gmail_labels_are_not_searched_again() {
+        let mut all = vec![folder(1, 1, Role::Inbox), folder(2, 1, Role::Archive), folder(3, 2, Role::Inbox), folder(4, 2, Role::Archive)];
+        all.extend(others(10..=59));
+        let ids = |folders: Vec<Folder>| folders.into_iter().map(|f| f.id).collect::<Vec<_>>();
+        assert_eq!(ids(without_labels(all.clone(), |id| id == 1)), [2, 3, 4]);
+        // „Toate mesajele” ascuns din setările Gmail: rămân etichetele.
+        all.retain(|f| f.id != 2);
+        assert_eq!(without_labels(all.clone(), |id| id == 1).len(), all.len());
     }
 
     #[test]

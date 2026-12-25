@@ -159,7 +159,8 @@ fn state(invite: &Invite, around: &Around) -> State {
         _ => None,
     };
     if let Some(who) = claimed.filter(|who| !who.email.is_empty() && !text::same_mailbox(&who.email, around.sender)) {
-        state.lines.push(trf!("Mesajul vine de la {sender}, nu de la {address}", sender = around.sender, address = who.email));
+        let sender = if around.sender.is_empty() { tr!("Expeditor necunoscut") } else { around.sender };
+        state.lines.push(trf!("Mesajul vine de la {sender}, nu de la {address}", sender = sender, address = who.email));
     }
     if invite.cancelled {
         return State { note: tr!("Eveniment anulat").to_owned(), can_open: false, ..state };
@@ -502,6 +503,7 @@ mod tests {
         let warning = "Mesajul vine de la hot@rau.example, nu de la ana@firma.example";
         assert_eq!(of(&cancel, stranger()).lines.last().unwrap(), warning);
         assert_eq!(of(&cancel, around()).lines.last().unwrap(), "Organizator: Ana Pop");
+        assert_eq!(of(&cancel, Around { sender: "", ..around() }).lines.last().unwrap(), "Mesajul vine de la Expeditor necunoscut, nu de la ana@firma.example");
         let answer = invite::reply(GOOGLE, "eu@example.com", "Directorul", Answer::Yes, NOW).unwrap();
         assert_eq!(of(&answer, stranger()).lines.last().unwrap(), "Mesajul vine de la hot@rau.example, nu de la eu@example.com");
         assert_eq!(of(&answer, Around { sender: "eu@example.com", ..around() }).lines.last().unwrap(), "Organizator: Ana Pop");

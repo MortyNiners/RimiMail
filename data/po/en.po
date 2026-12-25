@@ -1511,6 +1511,10 @@ msgstr "Organizer: {name}"
 msgid "Eveniment fără titlu"
 msgstr "Untitled event"
 
+#: src/ui/invite.rs src/ui/row.rs
+msgid "Expeditor necunoscut"
+msgstr "Unknown sender"
+
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Mesajul vine de la {sender}, nu de la {address}"
@@ -2713,10 +2717,6 @@ msgstr "Unread."
 #: src/ui/row.rs
 msgid "Bifat"
 msgstr "Selected"
-
-#: src/ui/row.rs
-msgid "Expeditor necunoscut"
-msgstr "Unknown sender"
 
 #: src/ui/row.rs
 msgid "(fără subiect)"

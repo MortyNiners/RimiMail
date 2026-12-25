@@ -748,6 +748,65 @@ pub mod tests {
     }
 
     #[test]
+    fn described_zones_match_the_known_ones() {
+        // Fusurile așa cum le scrie Outlook, comparate cu cele din sistem de-a lungul unui an.
+        let shift = |kind: &str, from: &str, to: &str, hour: &str, rule: &str| {
+            format!("BEGIN:{kind}\r\nDTSTART:16010101T{hour}\r\nTZOFFSETFROM:{from}\r\nTZOFFSETTO:{to}\r\nRRULE:FREQ=YEARLY;INTERVAL=1;{rule}\r\nEND:{kind}\r\n")
+        };
+        for (name, winter, summer, (back, back_rule), (forth, forth_rule)) in [
+            ("Australia/Sydney", "+1000", "+1100", ("030000", "BYDAY=1SU;BYMONTH=4"), ("020000", "BYDAY=1SU;BYMONTH=10")),
+            ("America/New_York", "-0500", "-0400", ("020000", "BYDAY=1SU;BYMONTH=11"), ("020000", "BYDAY=2SU;BYMONTH=3")),
+            ("Europe/London", "+0000", "+0100", ("020000", "BYDAY=-1SU;BYMONTH=10"), ("010000", "BYDAY=-1SU;BYMONTH=3")),
+            ("America/St_Johns", "-0330", "-0230", ("020000", "BYDAY=1SU;BYMONTH=11"), ("020000", "BYDAY=2SU;BYMONTH=3")),
+            ("Australia/Lord_Howe", "+1030", "+1100", ("020000", "BYDAY=1SU;BYMONTH=4"), ("020000", "BYDAY=1SU;BYMONTH=10")),
+        ] {
+            let shifts = shift("STANDARD", summer, winter, back, back_rule) + &shift("DAYLIGHT", winter, summer, forth, forth_rule);
+            for hour in (0..365 * 24).step_by(24).flat_map(|day| [day + 5, day + 23]) {
+                let d = DateTime::from_unix_utc(unix(2026, 1, 1, 0, 0) + hour * 3600).unwrap();
+                let stamp = d.format("%Y%m%dT%H%M%S").unwrap();
+                let start = |zone: &str| parse(&format!(
+                    "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Al lor\r\n{shifts}END:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART;TZID={zone}:{stamp}\r\nEND:VEVENT\r\nEND:VCALENDAR"
+                )).unwrap().start;
+                assert_eq!(start("Al lor"), start(name), "{name} {stamp}");
+            }
+        }
+    }
+
+    #[test]
+    fn broken_invitations_never_break_the_reply() {
+        const BITS: [&str; 19] = [
+            ";", ":", "\"", "\r\n", " ", "\t", "ș", "BEGIN:VEVENT\r\n", "END:VEVENT\r\n", "99999999", "-", "Z", "T", ",", "=", "\\", "\0", "\r",
+            "RECURRENCE-ID:20260101\r\n",
+        ];
+        let mut seed = 12_345_u64;
+        let mut dice = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        let mut replies = 0;
+        for _ in 0..1500 {
+            let mut ics = GOOGLE.to_owned();
+            for _ in 0..=dice(6) {
+                let at = ics.floor_char_boundary(dice(ics.len()));
+                if dice(3) == 0 {
+                    let end = ics.floor_char_boundary(at + dice(12));
+                    ics.replace_range(at..end, "");
+                } else {
+                    ics.insert_str(at, BITS[dice(BITS.len())]);
+                }
+            }
+            let Some(invite) = parse(&ics) else { continue };
+            let Some(reply) = reply(&ics, "eu@example.com", "Ștefan \"X\"", Answer::Yes, unix(2026, 12, 1, 0, 0)) else { continue };
+            assert!(reply.split("\r\n").all(|line| line.len() <= 75 && !line.contains(['\r', '\n'])), "{reply}");
+            assert_eq!(answered(&reply), Some((invite.uid, invite.instance, invite.sequence, Answer::Yes)), "{ics}");
+            replies += 1;
+        }
+        assert!(replies > 400, "{replies}");
+    }
+
+    #[test]
     fn hours_on_the_day_the_clock_changes() {
         for (time, hour, minute) in [
             ("20271107T003000", 4, 30), ("20271107T013000", 5, 30), ("20271107T020000", 7, 0), // 01:30 e de două ori

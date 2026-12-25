@@ -786,3 +786,86 @@ async fn opening_a_folder_keeps_what_a_search_just_found() {
     })
     .await;
 }
+
+/// Întâmplări la rând, apoi o conexiune nouă: ce e aici trebuie să fie exact ce e pe server.
+#[tokio::test]
+async fn any_history_ends_in_sync() {
+    local(async {
+        for seed in 1..=6_u64 {
+            let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let mut dice = |n: u64| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                x % n
+            };
+            let name = if seed % 2 == 0 { "Casa" } else { INBOX };
+            let b = Bench::new(filled(&["Casa", INBOX], 1300)).nothing_ahead();
+            b.fake.borrow_mut().next_uid = 5000;
+            b.visit(Vec::new()).await.unwrap();
+            let folder = b.folder(name);
+            b.visit(vec![b.open(name)]).await.unwrap();
+            b.seeker();
+            let mut task = b.start();
+            until(|| b.fake.borrow().count("IDLE") >= 3).await;
+            let mut story = Vec::new();
+            for ticket in 1..=12 {
+                let what = dice(8);
+                story.push(what);
+                match what {
+                    0..=2 => {
+                        b.drain();
+                        b.engine.obey(if what < 2 { Command::Older(folder) } else { Command::OpenFolder(folder) });
+                        expect(&b.events, |e| matches!(e, Event::FolderSynced { folder: f, .. } if *f == folder)).await;
+                    }
+                    3 => {
+                        let mut fake = b.fake.borrow_mut();
+                        for _ in 0..[1, 30, 700][dice(3) as usize] {
+                            let uid = fake.next_uid;
+                            fake.next_uid += 1;
+                            fake.put(name, uid, &[], mail("Ana <a@x.ro>", &format!("m{uid}"), "x"));
+                        }
+                    }
+                    4 => {
+                        let from = dice(1300) as u32;
+                        let gone = from..from + dice(150) as u32;
+                        b.fake.borrow_mut().folders.get_mut(name).unwrap().retain(|m| !gone.contains(&m.uid));
+                    }
+                    5 => drop(b.ask(b.quest(ticket, &format!("m{}", 1 + dice(130)), &[name])).await),
+                    6 => {
+                        let uids: Vec<u32> = b.store().strays(folder).unwrap().into_keys().take(3).collect();
+                        let ids: Vec<i64> = b.store().by_uid(folder, &uids).unwrap().iter().map(|m| m.id).collect();
+                        b.store().want(&ids, Mark::Flagged, true).unwrap();
+                        b.store().request_move(&ids[..ids.len().min(1)], Place::Archive, now()).unwrap();
+                        b.engine.obey(Command::Push);
+                    }
+                    _ => {
+                        for m in b.fake.borrow_mut().folders.get_mut(name).unwrap().iter_mut().filter(|m| m.uid % 97 == 3) {
+                            m.flags.insert("\\Seen".into());
+                        }
+                        task.abort();
+                        task = b.start();
+                        tokio::time::sleep(Duration::from_millis(30)).await;
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            task.abort();
+            tokio::task::yield_now().await;
+            for _ in 0..2 {
+                b.visit(vec![b.open(name)]).await.unwrap();
+            }
+            let there: HashMap<u32, bool> = b.fake.borrow().folders[name].iter().map(|m| (m.uid, m.flags.contains("\\Seen"))).collect();
+            let here = b.store().flags(folder).unwrap();
+            let strays = b.store().strays(folder).unwrap();
+            let lowest = here.keys().min().copied().unwrap_or(0);
+            let missing: Vec<_> = there.keys().filter(|uid| **uid >= lowest && !here.contains_key(uid)).collect();
+            let wrong: Vec<_> = here.iter().chain(&strays).filter(|(uid, f)| there.get(uid) != Some(&f.seen)).collect();
+            assert!(missing.is_empty() && wrong.is_empty(), "{seed} {story:?}: {missing:?} {wrong:?}");
+            let state = b.store().folders().unwrap().into_iter().find(|f| f.id == folder).unwrap();
+            assert_eq!((state.more, state.total), (there.keys().any(|uid| *uid < lowest), there.len() as u32), "{seed} {story:?}");
+            assert!(b.fake.borrow().wrong.is_empty());
+        }
+    })
+    .await;
+}
