@@ -208,14 +208,14 @@ mod imp {
             text(&self.snippet, &["t-snippet", "soft"]);
             text(&self.folder, &["t-meta", "folder-tag"]);
             text(&self.back, &["t-meta", "folder-tag", "back-tag"]);
-            self.back.set_text("Amânat");
+            self.back.set_text(tr!("Amânat"));
             self.back.set_ellipsize(pango::EllipsizeMode::None);
             self.back.set_valign(gtk::Align::Center);
             self.folder.set_max_width_chars(16);
             self.folder.set_valign(gtk::Align::Center);
-            icon(&self.answered, "rm-reply-symbolic", "Ai răspuns", "soft");
-            icon(&self.star, "rm-star-filled-symbolic", "Cu stea", "star");
-            icon(&self.clip, "rm-paperclip-symbolic", "Are atașament", "soft");
+            icon(&self.answered, "rm-reply-symbolic", tr!("Ai răspuns"), "soft");
+            icon(&self.star, "rm-star-filled-symbolic", tr!("Cu stea"), "star");
+            icon(&self.clip, "rm-paperclip-symbolic", tr!("Are atașament"), "soft");
             self.unread.add_css_class("new-dot");
             self.unread.set_halign(gtk::Align::Center);
             self.account_dot.set_valign(gtk::Align::Center);
@@ -231,7 +231,7 @@ mod imp {
             self.tick.add_css_class("tick");
             self.tick.set_halign(gtk::Align::Start);
             self.tick.set_valign(gtk::Align::Start);
-            self.tick.set_tooltip_text(Some("Bifează (X)"));
+            self.tick.set_tooltip_text(Some(&format!("{} (X)", tr!("Bifează"))));
             let mark = widgets::icon("check", 12);
             mark.set_hexpand(true);
             self.tick.append(&mark);
@@ -270,9 +270,9 @@ mod imp {
             // Butoanele acoperă și jumătate din rândul al doilea.
             self.actions.cover(&[self.meta.upcast_ref(), self.clip.upcast_ref(), self.back.upcast_ref(), self.folder.upcast_ref()]);
             for (icon, tooltip, what) in [
-                ("archive", "Arhivează", Click::Archive),
-                ("trash-2", "Șterge", Click::Trash),
-                ("star", "Stea", Click::Star),
+                ("archive", tr!("Arhivează"), Click::Archive),
+                ("trash-2", tr!("Șterge"), Click::Trash),
+                ("star", tr!("Stea"), Click::Star),
             ] {
                 let button = widgets::icon_button(icon, tooltip);
                 // Focusul rămâne pe listă, ca tastele să meargă mai departe.
@@ -432,7 +432,7 @@ impl MessageRow {
         w.folder.set_visible(context.folder.is_some());
         w.folder.set_text(context.folder.as_deref().unwrap_or_default());
         // Butoanele depind de dosar, iar rândurile se refolosesc.
-        let star = if h.flags.flagged { ("star-filled", "Scoate steaua") } else { ("star", "Stea") };
+        let star = if h.flags.flagged { ("star-filled", tr!("Scoate steaua")) } else { ("star", tr!("Stea")) };
         let (archive, trash) = (places::archive(message.role), places::trash(message.role));
         let mut button = w.actions.first_button();
         for (icon, title) in [(archive.icon, archive.title), (trash.icon, trash.title), star] {
@@ -468,7 +468,7 @@ pub fn key(widget: &gtk::Widget) -> Option<u64> {
 const TICK_ZONE: (f64, f64) = (30.0, 40.0);
 
 fn ticked_words(ticked: Option<bool>) -> &'static str {
-    if ticked == Some(true) { "Bifat" } else { "" }
+    if ticked == Some(true) { tr!("Bifat") } else { "" }
 }
 
 fn set_class(widget: &impl IsA<gtk::Widget>, class: &str, on: bool) {
@@ -549,12 +549,9 @@ pub fn factory(
             row.bind(message, &context);
             set_class(row.upcast_ref::<gtk::Widget>(), "tail", data.tail);
             item.set_accessible_description(ticked_words(context.ticked));
-            item.set_accessible_label(&format!(
-                "{}{}, {}",
-                if message.header.flags.seen { "" } else { "Necitit. " },
-                person(message),
-                subject_or_placeholder(&message.header.subject)
-            ));
+            let words = format!("{}, {}", person(message), subject_or_placeholder(&message.header.subject));
+            let words = if message.header.flags.seen { words } else { format!("{} {words}", tr!("Necitit.")) };
+            item.set_accessible_label(&words);
         }
     });
     let filler = glib::clone!(#[strong] fill, move |item: &gtk::ListItem| -> Option<Box<dyn Fn()>> {
@@ -701,7 +698,7 @@ pub fn someone(message: &Message, max: usize) -> String {
     let names = [honest_name(message), message.header.from_addr.clone()];
     let mut names = names.iter().map(|name| text::header_line(name, max));
     // Un nume doar din semne invizibile e tot gol.
-    names.find(|name| name.chars().any(char::is_alphanumeric)).unwrap_or_else(|| "Expeditor necunoscut".to_owned())
+    names.find(|name| name.chars().any(char::is_alphanumeric)).unwrap_or_else(|| tr!("Expeditor necunoscut").to_owned())
 }
 
 /// Culoarea cercului cu inițiale, `avatar-N` din style.css.
@@ -716,12 +713,12 @@ pub fn person(message: &Message) -> String {
         return honest_name(message);
     }
     match text::header_line(&message.header.recipients, 320) {
-        to if to.is_empty() => "Fără destinatar".to_owned(),
-        to => format!("Către: {to}"),
+        to if to.is_empty() => tr!("Fără destinatar").to_owned(),
+        to => text::addressed(&to),
     }
 }
 
 pub fn subject_or_placeholder(subject: &str) -> String {
     let subject = text::header_line(subject, 500);
-    if subject.is_empty() { "(fără subiect)".into() } else { subject }
+    if subject.is_empty() { tr!("(fără subiect)").to_owned() } else { subject }
 }

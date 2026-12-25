@@ -52,7 +52,8 @@ impl OwnWindow {
         }));
         let keys = gtk::EventControllerKey::new();
         keys.set_propagation_phase(gtk::PropagationPhase::Capture);
-        keys.connect_key_pressed(glib::clone!(#[weak] main, #[weak] this, #[upgrade_or] glib::Propagation::Proceed, move |_, key, _, held| {
+        keys.connect_key_pressed(glib::clone!(#[weak] main, #[weak] this, #[upgrade_or] glib::Propagation::Proceed, move |_, key, code, held| {
+            let key = keys::typed(&this.window, key, code);
             if this.key_pressed(&main, key, held) { glib::Propagation::Stop } else { glib::Propagation::Proceed }
         }));
         keys.connect_key_released(glib::clone!(#[weak] this, move |_, _, _, _| this.repeat.set(None)));

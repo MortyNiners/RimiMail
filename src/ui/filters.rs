@@ -8,14 +8,16 @@ use gtk::glib;
 
 use super::glass::{Glass, Optics};
 use super::{date, widgets};
+use crate::i18n;
 use crate::model::{Account, Filter};
 
 type Senders = dyn Fn(&str) -> Vec<(String, String)>;
 
+/// Numele din meniu, cel de pe filtru și de câte zile e vorba. Se citesc cu `i18n::of`.
 const PERIODS: [(&str, &str, i32); 3] = [
-    ("Azi", "azi", 0),
-    ("Ultimele 7 zile", "7 zile", 6),
-    ("Ultimele 30 de zile", "30 de zile", 29),
+    (mark!("Azi"), mark!("azi"), 0),
+    (mark!("Ultimele 7 zile"), mark!("7 zile"), 6),
+    (mark!("Ultimele 30 de zile"), mark!("30 de zile"), 29),
 ];
 
 #[derive(Clone, PartialEq)]
@@ -89,7 +91,8 @@ impl Drop {
     fn show(&self, value: Option<&str>) {
         match value {
             Some(value) => {
-                self.label.set_text(&format!("{}: {value}", self.name));
+                // traducere: numele unui filtru și ce s-a ales la el, ca „Cont: Personal”
+                self.label.set_text(&trf!("{name}: {value}", name = self.name, value = value));
                 self.button.add_css_class("on");
             }
             None => {
@@ -99,7 +102,7 @@ impl Drop {
         }
         let icon = if value.is_some() { "rm-x-symbolic" } else { "rm-chevron-down-symbolic" };
         self.icon.set_icon_name(Some(icon));
-        self.button.set_tooltip_text(value.map(|_| "Scoate filtrul"));
+        self.button.set_tooltip_text(value.map(|_| tr!("Scoate filtrul")));
     }
 }
 
@@ -124,12 +127,12 @@ impl Filters {
             .build();
         let this = Rc::new(Self {
             widget,
-            unread: toggle("Necitite"),
-            starred: toggle("Cu stea"),
-            attachments: toggle("Cu atașamente"),
-            account: Drop::new("Cont"),
-            sender: Drop::new("Expeditor"),
-            period: Drop::new("Dată"),
+            unread: toggle(tr!("Necitite")),
+            starred: toggle(tr!("Cu stea")),
+            attachments: toggle(tr!("Cu atașamente")),
+            account: Drop::new(tr!("Cont")),
+            sender: Drop::new(tr!("Expeditor")),
+            period: Drop::new(tr!("Dată")),
             accounts: RefCell::default(),
             chosen_accounts: RefCell::default(),
             chosen_sender: RefCell::default(),
@@ -191,13 +194,14 @@ impl Filters {
         let value = match chosen.as_slice() {
             [] => None,
             [one] => accounts.iter().find(|a| a.id == *one).map(|a| a.settings.name.clone()),
-            many => Some(format!("{} din {}", many.len(), accounts.len())),
+            // traducere: câte conturi sunt alese din câte sunt
+            many => Some(trf!("{chosen} din {all}", chosen = many.len(), all = accounts.len())),
         };
         self.account.show(value.as_deref());
         let sender = self.chosen_sender.borrow();
         self.sender.show(sender.as_ref().map(|(name, _)| name.as_str()));
         let period = self.chosen_period.borrow().as_ref().map(|p| match p {
-            Period::Recent(i) => PERIODS[*i].1.to_owned(),
+            Period::Recent(i) => i18n::of(PERIODS[*i].1).to_owned(),
             Period::Range(from, to) => date::range(from, to),
         });
         self.period.show(period.as_deref());
@@ -324,7 +328,7 @@ impl Filters {
         let menu = &self.sender.content;
         widgets::remove_children(menu);
         menu.set_spacing(4);
-        let search = widgets::search_field("Nume sau adresă");
+        let search = widgets::search_field(tr!("Nume sau adresă"));
         search.set_width_request(240);
         let results = widgets::menu();
         let fill = glib::clone!(
@@ -336,7 +340,7 @@ impl Filters {
                 widgets::remove_children(&results);
                 let found = (this.senders)(text);
                 if found.is_empty() {
-                    let none = widgets::label("Niciun expeditor găsit", &["t-ui", "ink-3"]);
+                    let none = widgets::label(tr!("Niciun expeditor găsit"), &["t-ui", "ink-3"]);
                     none.set_margin_start(8);
                     none.set_margin_top(6);
                     none.set_margin_bottom(6);
@@ -376,7 +380,7 @@ impl Filters {
         let menu = &self.period.content;
         widgets::remove_children(menu);
         for (i, (title, ..)) in PERIODS.iter().enumerate() {
-            let item = widgets::menu_item(&widgets::label(title, &["t-ui"]));
+            let item = widgets::menu_item(&widgets::label(i18n::of(title), &["t-ui"]));
             item.connect_clicked(glib::clone!(
                 #[weak(rename_to = this)]
                 self,
@@ -387,7 +391,7 @@ impl Filters {
         let line = gtk::Separator::new(gtk::Orientation::Horizontal);
         line.add_css_class("menu-line");
         menu.append(&line);
-        let item = widgets::menu_item(&widgets::label("Interval ales…", &["t-ui"]));
+        let item = widgets::menu_item(&widgets::label(tr!("Interval ales…"), &["t-ui"]));
         item.connect_clicked(glib::clone!(
             #[weak(rename_to = this)]
             self,
@@ -411,11 +415,12 @@ impl Filters {
         panel.set_margin_end(8);
         panel.set_margin_top(8);
         panel.set_margin_bottom(8);
-        panel.append(&widgets::label("Interval ales", &["t-sender"]));
+        panel.append(&widgets::label(tr!("Interval ales"), &["t-sender"]));
 
         let fields = widgets::row(8);
         let day = |title: &str, value: String| {
-            let entry = widgets::field("zz.ll.aaaa");
+            // traducere: cum se scrie o dată, cu aceleași semne ca în {d}.{m}.{y}: ziua, luna, anul
+            let entry = widgets::field(tr!("zz.ll.aaaa"));
             entry.set_width_chars(10);
             entry.set_max_width_chars(10);
             entry.set_text(&value);
@@ -427,19 +432,19 @@ impl Filters {
         };
         let now = date::now();
         let start = now.as_ref().and_then(|n| n.add_days(1 - n.day_of_month()).ok());
-        let from = day("De la", start.as_ref().map(date::numeric).unwrap_or_default());
-        let to = day("Până la", now.as_ref().map(date::numeric).unwrap_or_default());
+        let from = day(tr!("interval" => "De la"), start.as_ref().map(date::numeric).unwrap_or_default());
+        let to = day(tr!("Până la"), now.as_ref().map(date::numeric).unwrap_or_default());
         panel.append(&fields);
 
         let actions = widgets::row(4);
         actions.set_halign(gtk::Align::End);
-        let cancel = widgets::button("Renunță", None, "ghost");
+        let cancel = widgets::button(tr!("Renunță"), None, "ghost");
         cancel.connect_clicked(glib::clone!(
             #[weak(rename_to = this)]
             self,
             move |_| this.period.popover.popdown()
         ));
-        let apply = widgets::button("Aplică", None, "");
+        let apply = widgets::button(tr!("Aplică"), None, "");
         apply.connect_clicked(glib::clone!(
             #[weak(rename_to = this)]
             self,

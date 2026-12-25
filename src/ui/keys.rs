@@ -12,6 +12,7 @@ use super::row::Click;
 use super::sections::Slot;
 use super::window::Window;
 use super::{places, widgets};
+use crate::i18n;
 use crate::model::{Place, Role};
 
 /// Ce cere o tastă.
@@ -56,6 +57,30 @@ impl Do {
     pub fn repeats(self) -> bool {
         matches!(self, Self::Step(_) | Self::Extend(_) | Self::Scroll(_) | Self::Undo | Self::Back)
     }
+}
+
+/// Literele rămân aceleași și cu tastatura pe alt alfabet: în locul lui „ф” se ia „a” de pe aceeași
+/// tastă. `keys`: ce mai scrie tasta în toate așezările instalate, cu nivelul fiecăreia (0 e fără Shift).
+/// O literă latină cu semne, ca „ș”, nu se schimbă: ea se scrie dinadins.
+fn latin(key: Key, keys: &[(i32, Key)]) -> Key {
+    if !foreign(key) {
+        return key;
+    }
+    let mut plain = keys.iter().filter(|(level, _)| *level == 0).map(|(_, key)| *key);
+    plain.find(|key| key.to_unicode().is_some_and(|c| c.is_ascii_alphabetic())).unwrap_or(key)
+}
+
+fn foreign(key: Key) -> bool {
+    key.to_unicode().is_some_and(|c| c > '\u{36F}' && c.is_alphabetic())
+}
+
+/// Tasta apăsată, așa cum o înțelege `command`; `code` e numărul ei de pe tastatură.
+pub fn typed(window: &impl IsA<gtk::Widget>, key: Key, code: u32) -> Key {
+    if !foreign(key) {
+        return key;
+    }
+    let all = gtk::prelude::WidgetExt::display(window).map_keycode(code).unwrap_or_default();
+    latin(key, &all.iter().map(|(place, key)| (place.level(), *key)).collect::<Vec<_>>())
 }
 
 pub fn command(key: Key, modifiers: ModifierType) -> Option<Do> {
@@ -117,62 +142,62 @@ pub fn is_early(what: Do) -> bool {
     matches!(what, Do::Trash | Do::TickAll | Do::Untick | Do::Back)
 }
 
-/// Un grup din fereastra „Scurtături”: titlul, apoi tastele și ce fac.
+/// Un grup din fereastra „Scurtături”: titlul, apoi tastele și ce fac. Se citesc cu `i18n::of`.
 type Group = (&'static str, &'static [(&'static str, &'static str)]);
 
 /// Pe coloane: câte două grupuri una sub alta.
 const GROUPS: [Group; 4] = [
-    ("Prin mesaje", &[
-        ("J K · ↓ ↑", "Mesajul următor, cel dinainte"),
-        ("Spațiu", "Derulează mesajul"),
-        ("Enter", "Deschide în fereastra lui"),
-        ("Esc", "Înapoi"),
-        ("/ · Ctrl F", "Caută"),
-        ("Ctrl 1 … 9", "Dosarele din bara laterală"),
-        ("G", "Alt fel de listă în Inbox"),
-        ("F5", "Verifică mesajele noi"),
-        ("Ctrl W", "Închide fereastra"),
-        ("Ctrl Q", "Oprește aplicația"),
-        ("?", "Lista aceasta"),
+    (mark!("Prin mesaje"), &[
+        ("J K · ↓ ↑", mark!("Mesajul următor, cel dinainte")),
+        (mark!("Spațiu"), mark!("Derulează mesajul")),
+        ("Enter", mark!("Deschide în fereastra lui")),
+        ("Esc", mark!("Înapoi")),
+        ("/ · Ctrl F", mark!("Caută")),
+        ("Ctrl 1 … 9", mark!("Dosarele din bara laterală")),
+        ("G", mark!("Alt fel de listă în Inbox")),
+        ("F5", mark!("Verifică mesajele noi")),
+        ("Ctrl W", mark!("Închide fereastra")),
+        ("Ctrl Q", mark!("Oprește aplicația")),
+        ("?", mark!("Lista aceasta")),
     ]),
-    ("Scriere", &[
-        ("N · Ctrl N", "Mesaj nou"),
-        ("R · Ctrl R", "Răspunde"),
-        ("A · Ctrl Shift R", "Răspunde tuturor"),
-        ("F", "Redirecționează"),
-        ("Ctrl Enter", "Trimite mesajul scris"),
+    (mark!("Scriere"), &[
+        ("N · Ctrl N", mark!("Mesaj nou")),
+        ("R · Ctrl R", mark!("Răspunde")),
+        ("A · Ctrl Shift R", mark!("Răspunde tuturor")),
+        ("F", mark!("Redirecționează")),
+        ("Ctrl Enter", mark!("Trimite mesajul scris")),
     ]),
-    ("Pe mesaj", &[
-        ("E", "Arhivează"),
-        ("Delete", "Șterge"),
-        ("U", "Citit sau necitit"),
-        ("S", "Stea"),
-        ("M", "Mută în…"),
-        ("B", "Amână"),
-        ("!", "Marchează ca spam"),
-        ("Ctrl P", "Tipărește"),
-        ("Ctrl Z", "Anulează"),
+    (mark!("Pe mesaj"), &[
+        ("E", mark!("Arhivează")),
+        ("Delete", mark!("Șterge")),
+        ("U", mark!("Citit sau necitit")),
+        ("S", mark!("Stea")),
+        ("M", mark!("Mută în…")),
+        ("B", mark!("Amână")),
+        ("!", mark!("Marchează ca spam")),
+        ("Ctrl P", mark!("Tipărește")),
+        ("Ctrl Z", mark!("Anulează")),
     ]),
-    ("Mai multe deodată", &[
-        ("X · Ctrl clic", "Bifează"),
-        ("Shift ↑ ↓", "Bifează pe rând"),
-        ("Shift clic", "Bifează până aici"),
-        ("Ctrl A", "Selectează toate"),
-        ("Ctrl Shift A", "Renunță la selecție"),
-        ("Ctrl Shift U", "Tot dosarul citit"),
+    (mark!("Mai multe deodată"), &[
+        (mark!("X · Ctrl clic"), mark!("Bifează")),
+        ("Shift ↑ ↓", mark!("Bifează pe rând")),
+        (mark!("Shift clic"), mark!("Bifează până aici")),
+        ("Ctrl A", mark!("Selectează toate")),
+        ("Ctrl Shift A", mark!("Renunță la selecție")),
+        ("Ctrl Shift U", mark!("Tot dosarul citit")),
     ]),
 ];
 
-fn group(title: &str, lines: &[(&str, &str)]) -> gtk::Box {
+fn group(title: &'static str, lines: &[(&'static str, &'static str)]) -> gtk::Box {
     let group = widgets::column(8);
     group.set_width_request(304);
-    group.append(&widgets::label(title, &["t-title"]));
+    group.append(&widgets::label(i18n::of(title), &["t-title"]));
     for (keys, what) in lines {
-        let words = widgets::label(what, &["t-ui"]);
+        let words = widgets::label(i18n::of(what), &["t-ui"]);
         words.set_hexpand(true);
         let line = widgets::row(4);
         line.append(&words);
-        for key in keys.split_whitespace() {
+        for key in i18n::of(keys).split_whitespace() {
             // Semnele dintre taste nu sunt și ele taste.
             let sign = widgets::label(key, if matches!(key, "…" | "·") { &["t-meta", "ink-3"] } else { &["t-meta", "keycap"] });
             sign.set_xalign(0.5);
@@ -195,9 +220,9 @@ pub fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
     columns.set_margin_start(24);
     columns.set_margin_end(24);
     columns.set_margin_bottom(24);
-    let title = widgets::label("Scurtături", &["t-subject"]);
+    let title = widgets::label(tr!("Scurtături"), &["t-subject"]);
     title.set_hexpand(true);
-    let close = widgets::icon_button("x", "Închide");
+    let close = widgets::icon_button("x", tr!("Închide"));
     let head = widgets::row(8);
     head.set_margin_start(24);
     head.set_margin_end(12);
@@ -214,7 +239,7 @@ pub fn show_shortcuts(parent: &impl IsA<gtk::Widget>) {
     let content = widgets::column(0);
     content.append(&head);
     content.append(&scroller);
-    let dialog = adw::Dialog::builder().title("Scurtături").child(&content).content_width(704).build();
+    let dialog = adw::Dialog::builder().title(tr!("Scurtături")).child(&content).content_width(704).build();
     close.connect_clicked(glib::clone!(#[weak] dialog, move |_| {
         dialog.close();
     }));
@@ -234,9 +259,12 @@ impl Window {
             self,
             #[upgrade_or]
             glib::Propagation::Proceed,
-            move |_, key, _, modifiers| match command(key, modifiers) {
-                Some(what) if is_early(what) => this.key_pressed(key, modifiers),
-                _ => glib::Propagation::Proceed,
+            move |_, key, code, modifiers| {
+                let key = typed(&this.window, key, code);
+                match command(key, modifiers) {
+                    Some(what) if is_early(what) => this.key_pressed(key, modifiers),
+                    _ => glib::Propagation::Proceed,
+                }
             }
         ));
         first.connect_key_released(glib::clone!(#[weak(rename_to = this)] self, move |_, _, _, _| this.repeat.set(None)));
@@ -249,7 +277,7 @@ impl Window {
             self,
             #[upgrade_or]
             glib::Propagation::Proceed,
-            move |_, key, _, modifiers| this.key_pressed(key, modifiers)
+            move |_, key, code, modifiers| this.key_pressed(typed(&this.window, key, code), modifiers)
         ));
         self.window.add_controller(keys);
     }
@@ -534,6 +562,22 @@ mod tests {
             assert_eq!(command(key, CTRL), None, "{key:?}");
             assert_eq!(command(key, ModifierType::ALT_MASK), None, "{key:?}");
             assert_eq!(command(key, ModifierType::SUPER_MASK), None, "{key:?}");
+        }
+    }
+
+    #[test]
+    fn letters_work_with_another_alphabet() {
+        // Cu engleza și rusa instalate, tasta A dă „a” și „ф”, fiecare și cu Shift.
+        let a = [(0, Key::a), (1, Key::A), (0, Key::Cyrillic_ef), (1, Key::Cyrillic_EF)];
+        assert_eq!((latin(Key::Cyrillic_ef, &a), latin(Key::Cyrillic_EF, &a)), (Key::a, Key::a));
+        assert_eq!(command(latin(Key::Cyrillic_EF, &a), CTRL | SHIFT), Some(Do::Untick));
+        assert_eq!(latin(Key::Cyrillic_ef, &[(0, Key::Cyrillic_ef), (0, Key::q)]), Key::q);
+        // Fără o așezare latină, sau pe o tastă cu semne, rămâne ce s-a scris.
+        assert_eq!(latin(Key::Cyrillic_ef, &a[2..]), Key::Cyrillic_ef);
+        assert_eq!(latin(Key::Cyrillic_zhe, &[(0, Key::semicolon), (1, Key::A), (0, Key::Cyrillic_zhe)]), Key::Cyrillic_zhe);
+        assert_eq!(latin(Key::Greek_alpha, &a[..2]), Key::a);
+        for key in [Key::z, Key::Down, Key::question, Key::scedilla, Key::aogonek, Key::KP_9] {
+            assert_eq!(latin(key, &a), key, "{key:?}");
         }
     }
 

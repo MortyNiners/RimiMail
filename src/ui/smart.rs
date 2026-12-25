@@ -16,17 +16,18 @@ use super::sidebar::View;
 use super::triage::{Undone, marked};
 use super::window::{Window, or_default};
 use super::widgets;
+use crate::i18n;
 use crate::imap::MailError;
 use crate::model::{Kind, Mark, Message, Place, Role};
 use crate::settings::ListLook;
 use crate::text;
 
-/// Cum se numesc grupurile, cu iconița lor.
+/// Cum se numesc grupurile, cu iconița lor. Numele se citește cu `name`.
 pub const KINDS: [(Kind, &str, &str); 3] =
-    [(Kind::Person, "user", "Persoane"), (Kind::Notification, "bell", "Notificări"), (Kind::Newsletter, "newspaper", "Newslettere")];
+    [(Kind::Person, "user", mark!("Persoane")), (Kind::Notification, "bell", mark!("Notificări")), (Kind::Newsletter, "newspaper", mark!("Newslettere"))];
 
 pub fn name(kind: Kind) -> &'static str {
-    KINDS.iter().find(|(k, ..)| *k == kind).map_or("", |(_, _, name)| name)
+    KINDS.iter().find(|(k, ..)| *k == kind).map_or("", |(_, _, name)| i18n::of(name))
 }
 
 pub fn icon(kind: Kind) -> &'static str {
@@ -68,9 +69,10 @@ pub struct More {
 impl More {
     pub fn title(&self) -> String {
         if self.closed {
-            return format!("Vezi toate ({})", text::number(self.total));
+            return trf!("Vezi toate ({total})", total = text::number(self.total));
         }
-        format!("Încă {} (din {})", text::number(PAGE.min(self.total - self.shown)), text::number(self.total))
+        let next = PAGE.min(self.total - self.shown);
+        trn!(next, "Încă {n} (din {total})", "Încă {n} (din {total})", "Încă {n} (din {total})", total = text::number(self.total))
     }
 }
 
@@ -122,7 +124,8 @@ impl Pile {
         };
         let mut senders = self.senders[..self.senders.len().min(NAMED)].join(", ");
         if self.senders.len() > NAMED {
-            senders += " și alții";
+            // traducere: {names} sunt expeditori, despărțiți prin virgule
+            senders = trf!("{names} și alții", names = senders);
         }
         let all: Vec<Message> = self.new.into_iter().chain(self.seen).collect();
         let total = all.len();
@@ -174,23 +177,25 @@ pub fn arrange(messages: Vec<Message>, look: &Look) -> Vec<Item> {
 
 /// „Arhivezi 312 newslettere?” și ce se întâmplă cu ele.
 fn question(group: &Group, every_account: bool) -> (String, String) {
-    let count = group.ids.len();
-    let what = match (group.kind, count) {
-        (Kind::Newsletter, 1) => "un newsletter".to_owned(),
-        (Kind::Newsletter, n) => text::counted(n, "newsletter", "newslettere"),
-        (Kind::Person, 1) => "un mesaj de la oameni".to_owned(),
-        (Kind::Person, n) => format!("{} de la oameni", text::messages(n)),
-        (_, 1) => "o notificare".to_owned(),
-        (_, n) => text::counted(n, "notificare", "notificări"),
+    let title = match group.kind {
+        Kind::Newsletter => trn!(group.ids.len(), "Arhivezi un newsletter?", "Arhivezi {n} newslettere?", "Arhivezi {n} de newslettere?"),
+        Kind::Person => trn!(group.ids.len(), "Arhivezi un mesaj de la oameni?", "Arhivezi {n} mesaje de la oameni?", "Arhivezi {n} de mesaje de la oameni?"),
+        Kind::Notification => trn!(group.ids.len(), "Arhivezi o notificare?", "Arhivezi {n} notificări?", "Arhivezi {n} de notificări?"),
     };
-    let from = if every_account { ", din toate conturile" } else { "" };
-    let unread = match (group.unread.len(), group.kind) {
-        (0, _) => String::new(),
-        (1, Kind::Newsletter | Kind::Person) => " Unul e necitit.".to_owned(),
-        (1, _) => " Una e necitită.".to_owned(),
-        (n, _) => format!(" {} sunt necitite.", text::number(n)),
-    };
-    (format!("Arhivezi {what}?"), format!("Se mută din Inbox în arhivă{from}.{unread} Câteva secunde mai poți anula."))
+    let mut words = vec![if every_account {
+        tr!("Se mută din Inbox în arhivă, din toate conturile.").to_owned()
+    } else {
+        tr!("Se mută din Inbox în arhivă.").to_owned()
+    }];
+    words.extend(match (group.unread.len(), group.kind) {
+        (0, _) => None,
+        // traducere: din notificările unui grup
+        (n, Kind::Notification) => Some(trn!(n, "Una e necitită.", "{n} sunt necitite.", "{n} sunt necitite.")),
+        // traducere: din mesajele sau newsletterele unui grup
+        (n, _) => Some(trn!(n, "Unul e necitit.", "{n} sunt necitite.", "{n} sunt necitite.")),
+    });
+    words.push(tr!("Câteva secunde mai poți anula.").to_owned());
+    (title, words.join(" "))
 }
 
 impl Window {
@@ -307,7 +312,7 @@ impl Window {
         let every = matches!(self.sidebar.selected(), View::Common(_)) && self.accounts.borrow().len() > 1;
         let (title, words) = question(&group, every);
         let alert = adw::AlertDialog::new(Some(&title), Some(&words));
-        alert.add_responses(&[("cancel", "Renunță"), ("archive", "Arhivează")]);
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("archive", tr!("Arhivează"))]);
         alert.set_response_appearance("archive", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("archive"));
         alert.set_close_response("cancel");
@@ -327,10 +332,10 @@ impl Window {
     fn show_group_menu(self: &Rc<Self>, kind: Kind, at: (f64, f64)) {
         let mut acts = Vec::new();
         if self.group(kind).is_some_and(|g| !g.unread.is_empty()) {
-            acts.push(entry("mail-open", "Marchează citite", "U", move |w| w.read_group(kind)));
+            acts.push(entry("mail-open", tr!("Marchează citite"), "U", move |w| w.read_group(kind)));
         }
-        acts.push(entry("archive", "Arhivează grupul", "E", move |w| w.archive_group(kind)));
-        let pick = vec![entry("list-checks", "Selectează grupul", "X", move |w| w.pick_group(kind))];
+        acts.push(entry("archive", tr!("Arhivează grupul"), "E", move |w| w.archive_group(kind)));
+        let pick = vec![entry("list-checks", tr!("Selectează grupul"), "X", move |w| w.pick_group(kind))];
         self.popup_menu(self.list.widget.upcast_ref(), Some(at), vec![acts, pick]);
     }
 
@@ -346,8 +351,8 @@ impl Window {
             None => popover.set_halign(gtk::Align::End),
         }
         let who = row::someone(message, 40);
-        for (kind, _, title) in KINDS {
-            let item = widgets::menu_choice(title, kind == message.kind);
+        for (kind, ..) in KINDS {
+            let item = widgets::menu_choice(name(kind), kind == message.kind);
             let (address, who, now) = (message.header.from_addr.clone(), who.clone(), message.kind);
             item.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, #[weak] popover, move |_| {
                 popover.popdown();
@@ -364,7 +369,9 @@ impl Window {
         let result = self.store.borrow_mut().choose_kind(address, Some(kind));
         match result {
             Ok(before) => {
-                self.offer_undo(format!("{who} e acum la {}", name(kind)), Undone::Kind(address.to_owned(), before));
+                // traducere: {who} e un expeditor, iar {group} grupul lui de acum: Persoane, Notificări sau Newslettere
+                let title = trf!("{who} e acum la {group}", who = who, group = name(kind));
+                self.offer_undo(title, Undone::Kind(address.to_owned(), before));
                 self.relay(None);
             }
             Err(e) => self.toast(&MailError::from(e).to_string()),
@@ -385,6 +392,7 @@ pub fn has_kind(message: &Message) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{LANGUAGES, testing::with};
 
     fn mail(id: i64, kind: Kind, seen: bool) -> Message {
         let mut m = Message {
@@ -492,5 +500,15 @@ mod tests {
         assert_eq!(question(&group(N, 312, 9), true), ("Arhivezi 312 newslettere?".into(), "Se mută din Inbox în arhivă, din toate conturile. 9 sunt necitite. Câteva secunde mai poți anula.".into()));
         assert_eq!(question(&group(A, 40, 0), false), ("Arhivezi 40 de notificări?".into(), "Se mută din Inbox în arhivă. Câteva secunde mai poți anula.".into()));
         assert_eq!(question(&group(A, 1, 0), false).0, "Arhivezi o notificare?");
+        assert_eq!(question(&group(P, 21, 1), false), ("Arhivezi 21 de mesaje de la oameni?".into(), "Se mută din Inbox în arhivă. Unul e necitit. Câteva secunde mai poți anula.".into()));
+        assert!(question(&group(A, 2, 1), false).1.contains(" Una e necitită. "));
+        for language in &LANGUAGES {
+            for (kind, n) in [P, A, N].into_iter().flat_map(|kind| [1, 2, 21, 1200].map(|n| (kind, n))) {
+                let (title, words) = with(language.code, || question(&group(kind, n, n), true));
+                let count = with(language.code, || text::number(n as usize));
+                let whole = |text: &str| (n == 1 || text.contains(&count)) && !text.contains(['{', '}']);
+                assert!(whole(&title) && whole(&words), "{}: {title} {words}", language.code);
+            }
+        }
     }
 }

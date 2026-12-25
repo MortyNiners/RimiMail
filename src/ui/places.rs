@@ -21,17 +21,17 @@ pub struct Triage {
 /// Butonul de arhivare. Din Spam, Coș și Arhivă aduce mesajul înapoi în Inbox.
 pub fn archive(role: Role) -> Triage {
     match role {
-        Role::Junk => Triage { icon: "inbox", title: "Nu e spam", place: Place::Inbox },
-        Role::Trash | Role::Archive => Triage { icon: "inbox", title: "Mută în Inbox", place: Place::Inbox },
-        _ => Triage { icon: "archive", title: "Arhivează", place: Place::Archive },
+        Role::Junk => Triage { icon: "inbox", title: tr!("Nu e spam"), place: Place::Inbox },
+        Role::Trash | Role::Archive => Triage { icon: "inbox", title: tr!("Mută în Inbox"), place: Place::Inbox },
+        _ => Triage { icon: "archive", title: tr!("Arhivează"), place: Place::Archive },
     }
 }
 
 /// Butonul de ștergere.
 pub fn trash(role: Role) -> Triage {
     match role {
-        Role::Junk | Role::Trash => Triage { icon: "trash-2", title: "Șterge definitiv", place: Place::Delete },
-        _ => Triage { icon: "trash-2", title: "Șterge", place: Place::Trash },
+        Role::Junk | Role::Trash => Triage { icon: "trash-2", title: tr!("Șterge definitiv"), place: Place::Delete },
+        _ => Triage { icon: "trash-2", title: tr!("Șterge"), place: Place::Trash },
     }
 }
 
@@ -122,7 +122,7 @@ fn found<'a>(targets: &'a [Target], query: &str) -> Vec<&'a Target> {
 
 /// Meniul „Mută în…”, sub `parent` sau în locul `at` din el. Enter în câmp alege primul rezultat.
 pub fn open_menu(parent: &gtk::Widget, at: Option<(f64, f64)>, targets: Vec<Target>, choose: impl Fn(&Target) + 'static) {
-    let search = widgets::search_field("Caută un dosar");
+    let search = widgets::search_field(tr!("Caută un dosar"));
     search.set_width_request(240);
     let results = widgets::menu();
     let scroller = gtk::ScrolledWindow::builder()
@@ -146,7 +146,7 @@ pub fn open_menu(parent: &gtk::Widget, at: Option<(f64, f64)>, targets: Vec<Targ
         widgets::remove_children(&results);
         let found = found(&targets, query);
         if found.is_empty() {
-            let none = widgets::label("Niciun dosar găsit", &["t-ui", "ink-3"]);
+            let none = widgets::label(tr!("Niciun dosar găsit"), &["t-ui", "ink-3"]);
             none.set_margin_start(8);
             none.set_margin_top(6);
             none.set_margin_bottom(6);

@@ -139,15 +139,15 @@ impl Act {
     fn face(self, chosen: &[Message], role: Role) -> (&'static str, &'static str) {
         let triage = |t: Triage| (t.icon, t.title);
         match self {
-            Self::Read if chosen.iter().all(|m| m.header.flags.seen) && !chosen.is_empty() => ("mail", "Marchează necitite"),
-            Self::Read => ("mail-open", "Marchează citite"),
-            Self::Star if chosen.iter().all(|m| m.header.flags.flagged) && !chosen.is_empty() => ("star-filled", "Scoate steaua"),
-            Self::Star => ("star", "Adaugă stea"),
+            Self::Read if chosen.iter().all(|m| m.header.flags.seen) && !chosen.is_empty() => ("mail", tr!("Marchează necitite")),
+            Self::Read => ("mail-open", tr!("Marchează citite")),
+            Self::Star if chosen.iter().all(|m| m.header.flags.flagged) && !chosen.is_empty() => ("star-filled", tr!("Scoate steaua")),
+            Self::Star => ("star", tr!("Adaugă stea")),
             Self::Archive => triage(places::archive(role)),
-            Self::Move => ("folder-input", "Mută în…"),
-            Self::Snooze => ("clock", "Amână"),
+            Self::Move => ("folder-input", tr!("Mută în…")),
+            Self::Snooze => ("clock", tr!("Amână")),
             Self::Trash => triage(places::trash(role)),
-            Self::More => ("ellipsis-vertical", "Mai multe"),
+            Self::More => ("ellipsis-vertical", tr!("Mai multe")),
         }
     }
 
@@ -166,9 +166,8 @@ impl Act {
 
 pub fn selected(count: usize) -> String {
     match count {
-        0 => "Alege mesaje".to_owned(),
-        1 => "1 selectat".to_owned(),
-        n => format!("{} selectate", text::number(n)),
+        0 => tr!("Alege mesaje").to_owned(),
+        n => trn!(n, "1 selectat", "{n} selectate", "{n} selectate"),
     }
 }
 
@@ -187,7 +186,8 @@ fn people(messages: &[Message]) -> Vec<String> {
 fn in_words(names: &[String], shown: usize) -> String {
     match names.len().saturating_sub(shown) {
         0 => names.join(", "),
-        more => format!("{} și încă {}", names[..shown].join(", "), text::number(more)),
+        // traducere: {names} sunt oameni, despărțiți prin virgule, iar {n} câți mai sunt
+        more => trn!(more, "{names} și încă {n}", "{names} și încă {n}", "{names} și încă {n}", names = names[..shown].join(", ")),
     }
 }
 
@@ -250,7 +250,7 @@ impl Summary {
         for button in &actions {
             grid.append(button);
         }
-        let clear = widgets::link("Renunță la selecție", "t-ui");
+        let clear = widgets::link(tr!("Renunță la selecție"), "t-ui");
         clear.set_halign(gtk::Align::Center);
         clear.set_margin_top(8);
 
@@ -292,14 +292,13 @@ impl Summary {
         let count = text::messages(chosen.len());
         self.title.set_text(&match unread {
             0 => count,
-            1 => format!("{count}, 1 necitit"),
-            n => format!("{count}, {} necitite", text::number(n)),
+            n => trf!("{first}, {second}", first = count, second = text::unread(n)),
         });
         let names = people(chosen);
         self.people.set_text(&in_words(&names, 4));
         widgets::remove_children(&self.faces);
         for name in names.iter().take(FACES) {
-            let bare = name.strip_prefix("Către: ").unwrap_or(name);
+            let bare = text::bare(name);
             let color = row::avatar_color(bare);
             let face = gtk::Label::builder().label(text::initials(bare)).css_classes(["avatar".to_owned(), format!("avatar-{color}")]).build();
             self.faces.append(&face);
@@ -582,27 +581,27 @@ impl Window {
         let seen = chosen.iter().filter(|m| m.header.flags.seen).count();
         if seen > 0 && seen < chosen.len() {
             let chosen = chosen.to_vec();
-            add("mail", "Marchează necitite".into(), "", Box::new(move |w| w.mark_chosen(&chosen, Mark::Seen, false)));
+            add("mail", tr!("Marchează necitite").into(), "", Box::new(move |w| w.mark_chosen(&chosen, Mark::Seen, false)));
         }
         let starred = chosen.iter().filter(|m| m.header.flags.flagged).count();
         if starred > 0 && starred < chosen.len() {
             let chosen = chosen.to_vec();
-            add("star-filled", "Scoate steaua".into(), "", Box::new(move |w| w.mark_chosen(&chosen, Mark::Flagged, false)));
+            add("star-filled", tr!("Scoate steaua").into(), "", Box::new(move |w| w.mark_chosen(&chosen, Mark::Flagged, false)));
         }
         if chosen.iter().all(|m| !matches!(m.role, Role::Junk | Role::Sent | Role::Drafts)) {
-            add("shield-alert", "Marchează ca spam".into(), "!", Box::new(move |w| {
+            add("shield-alert", tr!("Marchează ca spam").into(), "!", Box::new(move |w| {
                 w.stop_picking();
                 w.move_messages(ids.clone(), Place::Junk);
             }));
         }
         if !waiting.is_empty() {
-            add("inbox", "Readu acum în listă".into(), "", Box::new(move |w| w.bring_back(&waiting)));
+            add("inbox", tr!("Readu acum în listă").into(), "", Box::new(move |w| w.bring_back(&waiting)));
         }
         let all: Run = |w| w.pick_all();
         if !self.all_picked() {
-            add("list-checks", format!("Selectează toate ({})", text::number(self.list.model.n_items() as usize)), "Ctrl+A", Box::new(all));
+            add("list-checks", trf!("Selectează toate ({total})", total = text::number(self.list.model.n_items() as usize)), "Ctrl+A", Box::new(all));
         }
-        add("x", "Renunță la selecție".into(), "Esc", Box::new(|w| w.stop_picking()));
+        add("x", tr!("Renunță la selecție").into(), "Esc", Box::new(|w| w.stop_picking()));
         self.popup_menu(button, None, vec![items]);
     }
 }
@@ -610,6 +609,7 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{LANGUAGES, testing::with};
 
     fn ids(picks: &Picks) -> Vec<i64> {
         picks.ids.iter().copied().collect()
@@ -698,6 +698,14 @@ mod tests {
         assert_eq!(in_words(&names[..2], 4), "Ana, Mihai");
         assert_eq!(in_words(&names, 4), "Ana, Mihai, Ioana, Radu și încă 2");
         assert_eq!((selected(1), selected(1234)), ("1 selectat".into(), "1.234 selectate".into()));
+        assert_eq!(selected(0), "Alege mesaje");
+        for language in &LANGUAGES {
+            with(language.code, || {
+                assert!(in_words(&names, 4).contains("Ana, Mihai, Ioana, Radu") && in_words(&names, 4).contains('2'), "{}", language.code);
+                assert!(selected(1234).contains(&text::number(1234)), "{}", language.code);
+                assert_eq!(text::bare(&text::addressed("Ana Pop")), "Ana Pop", "{}", language.code);
+            });
+        }
     }
 
     #[test]

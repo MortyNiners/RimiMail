@@ -107,7 +107,7 @@ mod imp {
             self.check.set_css_classes(&["rm", "card-check"]);
             self.check.set_valign(gtk::Align::Center);
             self.check.set_focus_on_click(false);
-            self.check.set_tooltip_text(Some("Marchează citite"));
+            self.check.set_tooltip_text(Some(tr!("Marchează citite")));
             self.check.connect_clicked(glib::clone!(#[weak] row, move |_| row.press(Press::Read)));
             first.append(&self.check);
             self.senders.set_hexpand(true);
@@ -128,7 +128,7 @@ mod imp {
             self.actions.set_halign(gtk::Align::End);
             self.actions.set_valign(gtk::Align::Center);
             self.actions.cover(&[self.time.upcast_ref()]);
-            for (icon, tooltip, what) in [("mail-open", "Marchează citite", Press::Read), ("archive", "Arhivează grupul", Press::Archive)] {
+            for (icon, tooltip, what) in [("mail-open", tr!("Marchează citite"), Press::Read), ("archive", tr!("Arhivează grupul"), Press::Archive)] {
                 let button = widgets::icon_button(icon, tooltip);
                 button.connect_clicked(glib::clone!(#[weak] row, move |_| row.press(what)));
                 self.actions.append(&button);
@@ -273,8 +273,11 @@ impl GroupRow {
         if let Some(read) = &*w.read.borrow() {
             read.set_visible(unread > 0);
         }
-        let news = if unread > 0 { format!(", {}", text::counted(unread, "necitit", "necitite")) } else { String::new() };
-        let state = if group.open { "deschis" } else { "închis" };
-        format!("{}, grup {state}, {}{news}. {}", smart::name(group.kind), text::messages(group.ids.len()), group.senders)
+        let mut count = text::messages(group.ids.len());
+        if unread > 0 {
+            count = trf!("{first}, {second}", first = count, second = text::unread(unread));
+        }
+        let state = if group.open { tr!("grup deschis") } else { tr!("grup închis") };
+        format!("{}, {state}, {count}. {}", smart::name(group.kind), group.senders)
     }
 }

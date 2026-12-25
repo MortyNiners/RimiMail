@@ -78,12 +78,13 @@ impl Window {
     }
 
     pub(super) fn confirm_delete(self: &Rc<Self>, ids: Vec<i64>) {
-        let (title, text) = match ids.len() {
-            1 => ("Ștergi definitiv mesajul?".to_owned(), "Dispare și de pe server. Nu se mai poate recupera."),
-            n => (format!("Ștergi definitiv {}?", text::messages(n)), "Dispar și de pe server. Nu se mai pot recupera."),
+        let title = trn!(ids.len(), "Ștergi definitiv mesajul?", "Ștergi definitiv {n} mesaje?", "Ștergi definitiv {n} de mesaje?");
+        let text = match ids.len() {
+            1 => tr!("Dispare și de pe server. Nu se mai poate recupera."),
+            _ => tr!("Dispar și de pe server. Nu se mai pot recupera."),
         };
         let alert = adw::AlertDialog::new(Some(&title), Some(text));
-        alert.add_responses(&[("cancel", "Renunță"), ("delete", "Șterge definitiv")]);
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("delete", tr!("Șterge definitiv"))]);
         alert.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
         alert.set_default_response(Some("cancel"));
         alert.set_close_response("cancel");
@@ -192,7 +193,7 @@ impl Window {
         let moved = match result {
             Ok(0) => {
                 self.schedule_reload();
-                return self.toast(if ids.len() == 1 { "Mesajul e deja acolo" } else { "Mesajele sunt deja acolo" });
+                return self.toast(if ids.len() == 1 { tr!("Mesajul e deja acolo") } else { tr!("Mesajele sunt deja acolo") });
             }
             Ok(moved) => moved,
             Err(e) => return self.toast(&MailError::from(e).to_string()),
@@ -200,23 +201,8 @@ impl Window {
         self.send(Command::Push);
         self.close_own(&ids);
 
-        let count = text::messages(moved);
         let folder = place.folder().and_then(|id| self.folders.borrow().iter().find(|f| f.id == id).map(|f| text::header_line(&f.title, 60)));
-        let folder = folder.unwrap_or_else(|| "alt dosar".to_owned());
-        let title = match (place, moved) {
-            (Place::Archive, 1) => "Mesaj arhivat".to_owned(),
-            (Place::Trash, 1) => "Mesaj șters".to_owned(),
-            (Place::Junk, 1) => "Mesaj marcat ca spam".to_owned(),
-            (Place::Archive, _) => format!("{count} arhivate"),
-            (Place::Trash, _) => format!("{count} șterse"),
-            (Place::Junk, _) => format!("{count} marcate ca spam"),
-            (Place::Inbox, 1) => "Mesaj mutat în Inbox".to_owned(),
-            (Place::Inbox, _) => format!("{count} mutate în Inbox"),
-            (Place::Folder(_), 1) => format!("Mesaj mutat în {folder}"),
-            (Place::Folder(_), _) => format!("{count} mutate în {folder}"),
-            (Place::Delete, 1) => "Mesaj șters definitiv".to_owned(),
-            (Place::Delete, _) => format!("{count} șterse definitiv"),
-        };
+        let title = moved_to(moved, place, folder.as_deref());
         // Altfel ar apărea din nou după cea cu „Anulează”.
         if let Some(old) = self.deleted.take() {
             old.dismiss();
@@ -237,7 +223,7 @@ impl Window {
         let toast = adw::Toast::builder()
             .title(title)
             .use_markup(false)
-            .button_label("Anulează")
+            .button_label(tr!("Anulează"))
             .timeout(5)
             .priority(adw::ToastPriority::High)
             .build();
@@ -305,7 +291,7 @@ impl Window {
         };
         let undone = or_default(self.store.borrow_mut().undo_move(&ids));
         if undone < moved {
-            self.toast("Prea târziu: mutarea e deja pe server");
+            self.toast(tr!("Prea târziu: mutarea e deja pe server"));
         }
         if undone > 0 {
             self.send(Command::Push);
@@ -324,29 +310,63 @@ impl Window {
     }
 }
 
+/// Ce s-a făcut cu mesajele mutate; `folder`: numele dosarului, dacă mai e știut.
+fn moved_to(moved: usize, place: Place, folder: Option<&str>) -> String {
+    match (place, folder) {
+        (Place::Archive, _) => trn!(moved, "Mesaj arhivat", "{n} mesaje arhivate", "{n} de mesaje arhivate"),
+        (Place::Trash, _) => trn!(moved, "Mesaj șters", "{n} mesaje șterse", "{n} de mesaje șterse"),
+        (Place::Junk, _) => trn!(moved, "Mesaj marcat ca spam", "{n} mesaje marcate ca spam", "{n} de mesaje marcate ca spam"),
+        (Place::Inbox, _) => trn!(moved, "Mesaj mutat în Inbox", "{n} mesaje mutate în Inbox", "{n} de mesaje mutate în Inbox"),
+        (Place::Folder(_), Some(folder)) => {
+            trn!(moved, "Mesaj mutat în {folder}", "{n} mesaje mutate în {folder}", "{n} de mesaje mutate în {folder}", folder = folder)
+        }
+        (Place::Folder(_), None) => trn!(moved, "Mesaj mutat în alt dosar", "{n} mesaje mutate în alt dosar", "{n} de mesaje mutate în alt dosar"),
+        (Place::Delete, _) => trn!(moved, "Mesaj șters definitiv", "{n} mesaje șterse definitiv", "{n} de mesaje șterse definitiv"),
+    }
+}
+
 /// Ce scrie lângă „Anulează” după ce s-au marcat mai multe deodată.
 pub(super) fn marked(changed: usize, mark: Mark, on: bool) -> String {
-    let count = text::messages(changed);
-    match (mark, on, changed) {
-        (Mark::Seen, true, 1) => "Un mesaj marcat citit".to_owned(),
-        (Mark::Seen, false, 1) => "Un mesaj marcat necitit".to_owned(),
-        (Mark::Seen, true, _) => format!("{count} marcate citite"),
-        (Mark::Seen, false, _) => format!("{count} marcate necitite"),
-        (_, true, 1) => "Un mesaj a primit stea".to_owned(),
-        (_, false, 1) => "Un mesaj a rămas fără stea".to_owned(),
-        (_, true, _) => format!("{count} au primit stea"),
-        (_, false, _) => format!("{count} au rămas fără stea"),
+    match (mark, on) {
+        (Mark::Seen, true) => trn!(changed, "Un mesaj marcat citit", "{n} mesaje marcate citite", "{n} de mesaje marcate citite"),
+        (Mark::Seen, false) => trn!(changed, "Un mesaj marcat necitit", "{n} mesaje marcate necitite", "{n} de mesaje marcate necitite"),
+        (_, true) => trn!(changed, "Un mesaj a primit stea", "{n} mesaje au primit stea", "{n} de mesaje au primit stea"),
+        (_, false) => trn!(changed, "Un mesaj a rămas fără stea", "{n} mesaje au rămas fără stea", "{n} de mesaje au rămas fără stea"),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::{LANGUAGES, testing::with};
 
     #[test]
     fn what_was_marked_reads_naturally() {
         assert_eq!(marked(1, Mark::Seen, true), "Un mesaj marcat citit");
         assert_eq!(marked(3, Mark::Seen, false), "3 mesaje marcate necitite");
         assert_eq!(marked(499, Mark::Flagged, true), "499 de mesaje au primit stea");
+        assert_eq!(moved_to(1, Place::Folder(1), Some("Casă")), "Mesaj mutat în Casă");
+        assert_eq!(moved_to(3, Place::Folder(1), None), "3 mesaje mutate în alt dosar");
+        assert_eq!(moved_to(1200, Place::Junk, None), "1.200 de mesaje marcate ca spam");
+    }
+
+    #[test]
+    fn every_language_says_how_many() {
+        for language in &LANGUAGES {
+            for n in [1, 2, 5, 20, 21, 1200] {
+                let texts = with(language.code, || {
+                    let mut texts = vec![moved_to(n, Place::Folder(1), Some("{n}"))];
+                    assert!(texts[0].contains("{n}"), "{}: {}", language.code, texts[0]);
+                    texts[0] = texts[0].replace("{n}", "");
+                    texts.extend([Place::Archive, Place::Trash, Place::Junk, Place::Inbox, Place::Folder(1), Place::Delete].map(|place| moved_to(n, place, None)));
+                    texts.extend([(Mark::Seen, true), (Mark::Seen, false), (Mark::Flagged, true), (Mark::Flagged, false)].map(|(mark, on)| marked(n, mark, on)));
+                    texts
+                });
+                let count = with(language.code, || text::number(n));
+                for text in texts {
+                    assert!((n == 1 || text.contains(&count)) && !text.contains(['{', '}']), "{}: {text}", language.code);
+                }
+            }
+        }
     }
 }
