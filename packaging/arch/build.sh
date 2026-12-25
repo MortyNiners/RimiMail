@@ -11,6 +11,8 @@ trap 'rm -rf "$work"' EXIT
 file=rimimail-$version
 stamp=${SOURCE_DATE_EPOCH:-$(date -u -d "$(sed -n 's/.*<release version="[^"]*" date="\([^"]*\)".*/\1/p' data/org.rimimail.RimiMail.metainfo.xml | head -n 1)" +%s)}
 export SOURCE_DATE_EPOCH="$stamp"
+# Pachetul descărcat de pe pagina versiunilor nu e înnoit de nimeni, deci anunță singur.
+export RIMIMAIL_UPDATES=on
 tar --create --file "$work/$file.tar" --sort=name --mtime="@$stamp" --owner=0 --group=0 --numeric-owner --transform="s|^|RimiMail-$version/|" \
     Cargo.toml Cargo.lock build.rs LICENSE README.md src data tests-data \
     packaging/install.sh packaging/build-release.sh packaging/licenses.py
@@ -28,7 +30,7 @@ RUN pacman -Syu --noconfirm --needed ca-certificates cargo cmake gtk4 libadwaita
 RUN useradd --create-home build
 EOF
     # Containerul primește doar dosarul de lucru, prin copiere, nu și proiectul.
-    box=$(docker create --env SOURCE_DATE_EPOCH --workdir /home/build/work rimimail-arch-build sh -ec '
+    box=$(docker create --env SOURCE_DATE_EPOCH --env RIMIMAIL_UPDATES --workdir /home/build/work rimimail-arch-build sh -ec '
         chown -R build .
         runuser -u build -- sh -ec "makepkg --noconfirm; makepkg --printsrcinfo > .SRCINFO; namcap PKGBUILD ./*.pkg.tar.zst"')
     trap 'docker rm --force "$box" >/dev/null; rm -rf "$work"' EXIT

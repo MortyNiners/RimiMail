@@ -13,7 +13,7 @@ use crate::i18n::{self, LANGUAGES};
 use crate::imap::MailError;
 use crate::model::Account;
 use crate::settings::{MarkRead, Reveal, Settings, Theme};
-use crate::system;
+use crate::{system, update};
 
 /// Ce îi trebuie ferestrei de setări de la aplicație.
 pub trait Host {
@@ -514,6 +514,10 @@ impl Preferences {
         });
         let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
         pref(&card, &label(tr!("Aplicația implicită de email")), note, &control);
+        if update::possible() {
+            let control = switch(tr!("Anunță versiunile noi"), now.updates, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.updates = on)));
+            pref(&card, &label(tr!("Anunță versiunile noi")), tr!("Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."), &control);
+        }
         page.append(&system_section);
 
         let (reading, card) = section(tr!("Citire"));

@@ -41,7 +41,7 @@ use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, P
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
-use crate::text;
+use crate::{text, update};
 
 const INBOX: &str = "INBOX";
 const BATCH: usize = 100;
@@ -144,6 +144,8 @@ pub enum Command {
     Source { message: i64, ticket: u64 },
     /// Creează un dosar: „Nume” sau „Părinte / Nume”. Urmează `FoldersChanged` sau `ActionFailed`.
     CreateFolder { account: i64, name: String },
+    /// Întreabă care e ultima versiune publicată. Dacă se află, urmează `Newest`.
+    LookForUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -185,6 +187,8 @@ pub enum Event {
     Awake(Vec<Message>),
     /// Răspunsul la `Fetch` și `Source`: fișierele, în ordinea cerută.
     Fetched { ticket: u64, result: Result<Vec<PathBuf>> },
+    /// Ultima versiune publicată, de exemplu „0.2.0”; poate fi chiar cea de acum.
+    Newest(String),
 }
 
 /// De ce nu a plecat un mesaj, în cuvinte pentru utilizator.
@@ -626,6 +630,13 @@ impl Engine {
                 tokio::task::spawn_local(async move {
                     let result = this.send(id).await;
                     this.emit(Event::Sent { draft: id, result });
+                });
+            }
+            Command::LookForUpdate => {
+                tokio::task::spawn_local(async move {
+                    if let Some(version) = update::newest().await {
+                        this.emit(Event::Newest(version));
+                    }
                 });
             }
             Command::Refresh => self.ask_all(|| Request::Refresh),

@@ -18,7 +18,7 @@ use crate::engine::State;
 use crate::imap::MailError;
 use crate::model::{Account, Folder, Role};
 use crate::provider::Provider;
-use crate::text;
+use crate::{text, update};
 
 /// Câte dosare proprii se văd fără „Alte dosare”.
 const FEW_FOLDERS: usize = 3;
@@ -242,6 +242,7 @@ pub struct Sidebar {
     glider: Glider,
     status_icon: gtk::Image,
     status: gtk::Label,
+    update: gtk::Button,
     shown: RefCell<Vec<Section>>,
     items: RefCell<Vec<Shown>>,
     others: RefCell<Vec<Others>>,
@@ -298,6 +299,14 @@ impl Sidebar {
             .child(&glider)
             .build();
 
+        let update = widgets::link("", "t-meta");
+        update.set_visible(false);
+        update.set_halign(gtk::Align::Start);
+        update.set_margin_start(16);
+        update.set_margin_end(16);
+        update.set_margin_top(8);
+        update.connect_clicked(|button| widgets::open_link(button, update::PAGE));
+
         let status_icon = widgets::icon("check", 14);
         let status = widgets::label("", &["t-meta"]);
         status.set_hexpand(true);
@@ -316,6 +325,7 @@ impl Sidebar {
         widget.append(&widgets::toolbar(&bar, 14, 8));
         widget.append(&compose);
         widget.append(&scroller);
+        widget.append(&update);
         widget.append(&foot);
         Rc::new(Self {
             widget,
@@ -325,6 +335,7 @@ impl Sidebar {
             glider,
             status_icon,
             status,
+            update,
             shown: RefCell::default(),
             items: RefCell::default(),
             others: RefCell::default(),
@@ -618,6 +629,14 @@ impl Sidebar {
         for others in self.others.borrow().iter() {
             let hidden = |v: &View| if others.list.reveals_child() { 0 } else { count(*v, &folders, Own::default()).0 };
             others.count.set(others.views.iter().map(hidden).sum());
+        }
+    }
+
+    /// Versiunea mai nouă care se poate lua de pe pagina ei, dacă există.
+    pub fn set_update(&self, version: Option<&str>) {
+        self.update.set_visible(version.is_some());
+        if let Some(version) = version {
+            self.update.set_child(Some(&widgets::label(&trf!("Versiunea {version} e gata", version = version), &["t-meta"])));
         }
     }
 

@@ -42,7 +42,8 @@ prepare() {
 build() {
   cd "RimiMail-$pkgver"
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR="$PWD/target" CARGO_ARGS=--offline
-  packaging/build-release.sh
+  # Cine instalează din AUR află de acolo de versiunile noi.
+  RIMIMAIL_UPDATES=${RIMIMAIL_UPDATES:-off} packaging/build-release.sh
   packaging/licenses.py > THIRD-PARTY.txt
 }
 

@@ -634,7 +634,7 @@ fn metainfo(old: &str, translations: &Translations) -> String {
 // --- verificările ---
 
 /// Fișierele în care doar textele cu litere românești sau arătate direct sunt suspecte: restul e protocol, SQL sau HTML.
-const LENIENT: [&str; 12] = ["store", "tray", "faithful", "rich", "kinds", "compose", "secrets", "settings", "gpu", "model", "demo", "ui/frames"];
+const LENIENT: [&str; 13] = ["store", "tray", "faithful", "rich", "kinds", "compose", "secrets", "settings", "gpu", "model", "demo", "web", "ui/frames"];
 
 /// Are litere mici (sau din alte alfabete) în afara acoladelor?
 fn has_words(text: &str) -> bool {
