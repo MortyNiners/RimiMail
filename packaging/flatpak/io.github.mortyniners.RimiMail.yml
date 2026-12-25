@@ -1,0 +1,30 @@
+# Doar pentru pachetul .flatpak de pe pagina proiectului, făcut cu build.sh de alături; nu este pentru Flathub.
+id: io.github.mortyniners.RimiMail
+branch: stable
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: rimimail
+separate-locales: false
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --share=network
+  # Iconița din bara de sus. Restul trece prin portaluri, care nu cer nicio permisiune.
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: rimimail
+    buildsystem: simple
+    build-options:
+      # Programul vine deja fără simboluri.
+      no-debuginfo: true
+      strip: false
+    build-commands:
+      - PREFIX=/app packaging/install.sh rimimail
+      - install -Dm644 -t /app/share/licenses/io.github.mortyniners.RimiMail LICENSE THIRD-PARTY.txt data/licenses/*.txt
+    sources:
+      # Le pregătește build.sh: programul, compilat în același Sdk, și fișierele lui.
+      - type: dir
+        path: ../../target/flatpak/files
