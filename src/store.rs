@@ -257,8 +257,7 @@ impl Store {
         Ok(())
     }
 
-    #[cfg_attr(not(test), expect(dead_code))]
-    pub fn set_login(&self, id: i64, login: &Login) -> Result<()> {
+    pub fn set_login(&self, id: i64, login: Login) -> Result<()> {
         self.db.execute("UPDATE accounts SET login = ?2 WHERE id = ?1", params![id, login.id()])?;
         Ok(())
     }
@@ -3057,8 +3056,8 @@ mod tests {
         let id = s.add_account(&NewAccount { login: Login::Browser, ..account("a@example.com") }).unwrap();
         let login = |s: &Store| s.account(id).unwrap().unwrap().settings.login;
         assert_eq!(login(&s), Login::Browser);
-        for other in [Login::System("account_7".into()), Login::Password] {
-            s.set_login(id, &other).unwrap();
+        for other in [Login::Password, Login::Browser] {
+            s.set_login(id, other).unwrap();
             assert_eq!(login(&s), other);
         }
     }

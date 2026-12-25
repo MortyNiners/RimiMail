@@ -5,7 +5,7 @@ pub enum Provider {
     Gmail,
     ICloud,
     Yahoo,
-    /// Nu se poate alege încă în interfață: cere conectarea prin browser.
+    /// Doar prin browser: Microsoft nu mai primește parole.
     Outlook,
     Other,
 }
@@ -57,12 +57,14 @@ impl Provider {
         Some(Server { host, port: 993 })
     }
 
-    pub fn smtp(self) -> Option<Server> {
+    /// La Microsoft depinde de adresă: conturile de serviciu trimit prin alt server.
+    pub fn smtp(self, email: &str) -> Option<Server> {
         let (host, port) = match self {
             Self::Gmail => ("smtp.gmail.com", 465),
             Self::ICloud => ("smtp.mail.me.com", 587),
             Self::Yahoo => ("smtp.mail.yahoo.com", 465),
-            Self::Outlook => ("smtp-mail.outlook.com", 587),
+            Self::Outlook if is_personal(email) => ("smtp-mail.outlook.com", 587),
+            Self::Outlook => ("smtp.office365.com", 587),
             Self::Other => return None,
         };
         Some(Server { host, port })
@@ -102,6 +104,15 @@ impl Provider {
     }
 }
 
+/// O adresă dată de Microsoft oamenilor, ca `ana@hotmail.co.uk`; altfel e a unei organizații.
+pub fn is_personal(email: &str) -> bool {
+    const NAMES: [&str; 6] = ["outlook", "hotmail", "live", "msn", "windowslive", "passport"];
+    let domain = email.rsplit('@').next().unwrap_or_default().to_ascii_lowercase();
+    let Some((name, end)) = domain.split_once('.') else { return false };
+    let country = end.strip_prefix("com.").or_else(|| end.strip_prefix("co.")).unwrap_or(end);
+    NAMES.contains(&name) && !country.contains('.') && country.len() <= 3
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,8 +137,19 @@ mod tests {
     fn every_provider_survives_the_database() {
         for p in Provider::ALL {
             assert_eq!(Provider::from_id(p.id()), p);
-            assert_eq!((p.imap().is_none(), p.smtp().is_none()), (p == Provider::Other, p == Provider::Other));
+            assert_eq!((p.imap().is_none(), p.smtp("").is_none()), (p == Provider::Other, p == Provider::Other));
         }
         assert_eq!(Provider::ALL.map(Provider::keeps_sent), [true, false, true, true, false]);
+    }
+
+    #[test]
+    fn work_accounts_send_through_another_server() {
+        let host = |email| Provider::Outlook.smtp(email).unwrap().host;
+        for email in ["ana@outlook.com", "Ana@Hotmail.co.uk", "ana@live.nl", "ana@outlook.com.br", "ana@msn.com"] {
+            assert_eq!(host(email), "smtp-mail.outlook.com", "{email}");
+        }
+        for email in ["ana@firma.ro", "ana@firma.onmicrosoft.com", "ana@live.firma.com", "ana@outlook.company", "ana"] {
+            assert_eq!(host(email), "smtp.office365.com", "{email}");
+        }
     }
 }

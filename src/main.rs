@@ -12,6 +12,7 @@ mod invite;
 mod kinds;
 mod login;
 mod model;
+mod oauth;
 #[cfg(test)]
 mod po;
 mod provider;

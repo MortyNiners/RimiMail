@@ -1,5 +1,5 @@
 //! Cont nou: bun venit → date de conectare → verificare → gata.
-//! Aceeași fereastră cere și parola nouă pentru un cont care nu mai e acceptat.
+//! Aceeași fereastră cere și altă parolă sau încă o conectare pentru un cont care nu mai e acceptat.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -12,6 +12,7 @@ use crate::i18n;
 use crate::imap::MailError;
 use crate::login::Login;
 use crate::model::{Account, NewAccount};
+use crate::oauth::{self, App};
 use crate::provider::Provider;
 
 /// Se citesc cu `i18n::of`.
@@ -22,7 +23,8 @@ const COLORS: [&str; 8] = [
 
 pub enum Action {
     Connect { settings: NewAccount, password: String },
-    UpdatePassword { account: i64, password: String },
+    Renew { account: i64, login: Login, password: String },
+    CancelSignIn,
     SetColor { account: i64, color: u8 },
 }
 
@@ -36,7 +38,11 @@ pub struct AccountWindow {
     form: Form,
     result: gtk::Box,
     provider: Cell<Provider>,
-    /// Contul existent, când se schimbă doar parola.
+    /// Cum se conectează formularul de acum.
+    way: Cell<Login>,
+    /// Pagina furnizorului, cât se așteaptă browserul.
+    page: RefCell<Option<String>>,
+    /// Contul existent, când se schimbă doar felul în care intră.
     updating: RefCell<Option<Account>>,
     on_action: Box<dyn Fn(Action)>,
 }
@@ -48,15 +54,20 @@ struct Form {
     help: gtk::Box,
     help_text: gtk::Label,
     steps: gtk::Box,
+    help_link: gtk::Button,
     identity: gtk::Widget,
     name: gtk::Entry,
     email: gtk::Entry,
+    password_field: gtk::Box,
     password_label: gtk::Label,
     password: gtk::PasswordEntry,
     servers: gtk::Widget,
     imap: (gtk::Entry, gtk::Entry),
     smtp: (gtk::Entry, gtk::Entry),
+    note: gtk::Label,
     submit: gtk::Button,
+    /// Trece de la browser la parola de aplicație și înapoi.
+    other_way: gtk::Button,
 }
 
 fn labelled(title: &str, field: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label) {
@@ -66,6 +77,13 @@ fn labelled(title: &str, field: &impl IsA<gtk::Widget>) -> (gtk::Box, gtk::Label
     column.append(&label);
     column.append(field);
     (column, label)
+}
+
+/// Alt text pe un buton făcut cu `widgets::button`.
+fn retitle(button: &gtk::Button, text: &str) {
+    if let Some(title) = button.child().and_then(|content| content.last_child()).and_downcast::<gtk::Label>() {
+        title.set_text(text);
+    }
 }
 
 /// Pagină centrată cu lățimea din design.
@@ -228,13 +246,19 @@ impl Form {
         ));
 
         let submit = widgets::button(tr!("Conectează"), None, "primary");
-        let note = widgets::paragraph(tr!("Parola se păstrează în keyring-ul sistemului."), &["t-snippet", "ink-3"]);
+        let note = widgets::paragraph("", &["t-snippet", "ink-3"]);
         note.set_hexpand(true);
         let end = widgets::row(12);
         end.append(&note);
         end.append(&submit);
+        let other_way = widgets::button("", None, "ghost");
+        other_way.set_halign(gtk::Align::Start);
 
         let content = widgets::column(20);
+        // Un text lung trece pe rândul următor, în loc să lățească formularul.
+        for text in [&alert_title, &alert_text, &help_text] {
+            text.set_max_width_chars(56);
+        }
         for part in [
             alert.upcast_ref::<gtk::Widget>(),
             help.upcast_ref(),
@@ -242,18 +266,19 @@ impl Form {
             password_field.upcast_ref(),
             servers.upcast_ref(),
             end.upcast_ref(),
+            other_way.upcast_ref(),
         ] {
             content.append(part);
         }
         let form = Self {
-            alert, alert_title, alert_text, help, help_text, steps, identity: identity.upcast(), name,
-            email, password_label, password, servers: servers.upcast(), imap, smtp, submit,
+            alert, alert_title, alert_text, help, help_text, steps, help_link, identity: identity.upcast(), name, email,
+            password_field, password_label, password, servers: servers.upcast(), imap, smtp, note, submit, other_way,
         };
         (form, page(&content, 480, false))
     }
 
     /// `Err` spune ce câmp e de corectat.
-    fn read(&self, provider: Provider) -> Result<NewAccount, gtk::Entry> {
+    fn read(&self, provider: Provider, login: Login) -> Result<NewAccount, gtk::Entry> {
         let text = |entry: &gtk::Entry| entry.text().trim().to_owned();
         let email = text(&self.email);
         let valid = email
@@ -270,7 +295,7 @@ impl Form {
             }
         };
         let (imap_host, imap_port) = server(provider.imap(), &self.imap)?;
-        let (smtp_host, smtp_port) = server(provider.smtp(), &self.smtp)?;
+        let (smtp_host, smtp_port) = server(provider.smtp(&email), &self.smtp)?;
         Ok(NewAccount {
             name: match provider {
                 Provider::Other => email.split_once('@').map_or(email.clone(), |(_, host)| host.to_owned()),
@@ -284,7 +309,7 @@ impl Form {
             imap_port,
             smtp_host,
             smtp_port,
-            login: Login::Password,
+            login,
         })
     }
 }
@@ -330,6 +355,8 @@ impl AccountWindow {
             form,
             result,
             provider: Cell::new(Provider::Gmail),
+            way: Cell::default(),
+            page: RefCell::default(),
             updating: RefCell::default(),
             on_action: Box::new(on_action),
         });
@@ -349,7 +376,7 @@ impl AccountWindow {
             &["t-body", "ink-2"],
         ));
         let list = widgets::column(8);
-        let entry = |glyph: &str, name: &str, provider: Option<Provider>| {
+        let entry = |glyph: &str, name: &str, provider: Provider| {
             let mark = gtk::Label::builder().label(glyph).css_classes(["glyph", "t-sender"]).build();
             mark.set_valign(gtk::Align::Center);
             let row = widgets::row(12);
@@ -357,33 +384,22 @@ impl AccountWindow {
             let label = widgets::label(name, &["t-ui"]);
             label.set_hexpand(true);
             row.append(&label);
-            match provider {
-                Some(_) => row.append(&widgets::icon("chevron-right", 16)),
-                None => {
-                    let badge = widgets::label(tr!("În curând"), &["badge", "t-meta"]);
-                    badge.set_valign(gtk::Align::Center);
-                    row.append(&badge);
-                }
-            }
-            let button = gtk::Button::builder()
-                .child(&row)
-                .css_classes(["rm", "provider"])
-                .sensitive(provider.is_some())
-                .build();
-            if let Some(provider) = provider {
-                button.connect_clicked(glib::clone!(
-                    #[weak(rename_to = this)]
-                    self,
-                    move |_| this.show_form(provider)
-                ));
-            }
+            row.append(&widgets::icon("chevron-right", 16));
+            let button = gtk::Button::builder().child(&row).css_classes(["rm", "provider"]).build();
+            button.connect_clicked(glib::clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.show_form(provider)
+            ));
             list.append(&button);
         };
-        entry("G", "Gmail", Some(Provider::Gmail));
-        entry("iC", "iCloud", Some(Provider::ICloud));
-        entry("Y", "Yahoo", Some(Provider::Yahoo));
-        entry("O", "Outlook", None);
-        entry("@", tr!("Alt furnizor"), Some(Provider::Other));
+        entry("G", "Gmail", Provider::Gmail);
+        entry("iC", "iCloud", Provider::ICloud);
+        entry("Y", "Yahoo", Provider::Yahoo);
+        if App::of(Provider::Outlook).is_some() {
+            entry("O", "Outlook", Provider::Outlook);
+        }
+        entry("@", tr!("Alt furnizor"), Provider::Other);
         let content = widgets::column(20);
         content.append(&intro);
         content.append(&list);
@@ -413,18 +429,33 @@ impl AccountWindow {
         form.password.connect_activate(move |_| submit());
         form.password.connect_changed(|entry| entry.remove_css_class("bad"));
 
-        let help_link = form.steps.next_sibling().and_downcast::<gtk::Button>();
-        if let Some(button) = help_link {
-            button.connect_clicked(glib::clone!(
-                #[weak(rename_to = this)]
-                self,
-                move |_| {
-                    if let Some(url) = this.provider.get().app_password_url() {
-                        widgets::open_link(&this.window, url);
-                    }
+        form.help_link.connect_clicked(glib::clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| {
+                if let Some(url) = this.provider.get().app_password_url() {
+                    widgets::open_link(&this.window, url);
                 }
-            ));
-        }
+            }
+        ));
+        form.other_way.connect_clicked(glib::clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| {
+                this.show_way(if this.way.get() == Login::Browser { Login::Password } else { Login::Browser });
+                this.form.alert.set_visible(false);
+            }
+        ));
+        self.window.connect_close_request(glib::clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_| {
+                this.cancel_sign_in();
+                glib::Propagation::Proceed
+            }
+        ));
         let key = gtk::EventControllerKey::new();
         key.connect_key_pressed(glib::clone!(
             #[weak(rename_to = this)]
@@ -451,6 +482,7 @@ impl AccountWindow {
     }
 
     pub fn close(&self) {
+        self.waiting.set(false);
         self.window.close();
     }
 
@@ -476,10 +508,8 @@ impl AccountWindow {
         f.identity.set_visible(true);
         f.servers.set_visible(provider == Provider::Other);
         f.password_label.set_text(if provider == Provider::Other { tr!("Parola") } else { tr!("Parola de aplicație") });
-        let help = help(provider);
-        f.help.set_visible(help.is_some());
         widgets::remove_children(&f.steps);
-        if let Some((text, steps)) = help {
+        if let Some((text, steps)) = help(provider) {
             f.help_text.set_text(&text);
             for (i, step) in steps.iter().enumerate() {
                 let number = gtk::Label::builder().label((i + 1).to_string()).css_classes(["step"]).build();
@@ -489,45 +519,96 @@ impl AccountWindow {
                 line.append(&widgets::paragraph(step, &["t-ui"]));
                 f.steps.append(&line);
             }
+        } else if provider == Provider::Outlook {
+            f.help_text.set_text(tr!("La adresele Outlook.com, Hotmail și Live, IMAP e oprit la început. Pornește-l înainte, în Outlook.com, la Setări, E-mail, Redirecționare și IMAP."));
         }
+        self.show_way(if App::of(provider).is_some() { Login::Browser } else { Login::Password });
         self.stack.set_visible_child_name("form");
         self.update_back();
         f.name.grab_focus();
     }
 
-    /// Cere o parolă nouă pentru un cont existent. `refused`: cea veche nu mai merge.
+    /// Partea formularului care ține de felul conectării.
+    fn show_way(&self, way: Login) {
+        self.way.set(way);
+        let f = &self.form;
+        let provider = self.provider.get();
+        let browser = way == Login::Browser;
+        f.password_field.set_visible(!browser);
+        f.password.remove_css_class("bad");
+        f.help.set_visible(if browser { provider == Provider::Outlook } else { help(provider).is_some() });
+        f.help_link.set_visible(!browser);
+        f.steps.set_visible(!browser);
+        f.note.set_text(if browser {
+            tr!("Te conectezi pe pagina furnizorului; RimiMail nu îți vede parola.")
+        } else {
+            tr!("Parola se păstrează în keyring-ul sistemului.")
+        });
+        let sign_in = if provider == Provider::Outlook { tr!("Conectează-te cu Microsoft") } else { tr!("Conectează-te cu Google") };
+        retitle(&f.submit, if browser { sign_in } else { tr!("Conectează") });
+        retitle(&f.other_way, if browser { tr!("Folosesc o parolă de aplicație") } else { sign_in });
+        f.other_way.set_visible(provider == Provider::Gmail && App::of(provider).is_some());
+        if let Some(account) = &*self.updating.borrow() {
+            let name = &account.settings.name;
+            self.title.set_text(&if browser { trf!("Conectează din nou {name}", name = name) } else { trf!("Schimbă parola, {name}", name = name) });
+        }
+    }
+
+    /// Cere altă parolă sau încă o conectare pentru un cont existent. `refused`: cea veche nu mai merge.
     pub fn show_update(&self, account: &Account, refused: bool) {
         self.updating.replace(Some(account.clone()));
         self.show_form(account.settings.provider);
         let f = &self.form;
         let name = &account.settings.name;
-        self.title.set_text(&if refused { trf!("Actualizează {name}", name = name) } else { trf!("Schimbă parola, {name}", name = name) });
+        // Fără browser în programul de acum, un cont Gmail poate trece la parola de aplicație.
+        let provider = account.settings.provider;
+        let browser = account.settings.login == Login::Browser && (App::of(provider).is_some() || provider == Provider::Outlook);
+        self.show_way(if browser { Login::Browser } else { Login::Password });
+        if refused && !browser {
+            self.title.set_text(&trf!("Actualizează {name}", name = name));
+        }
         f.identity.set_visible(false);
         f.servers.set_visible(false);
-        if refused {
+        if refused && browser {
+            self.show_alert(
+                &trf!("{name} cere să te conectezi din nou", name = name),
+                &trf!("Alege în browser contul {email}.", email = account.settings.email),
+            );
+        } else if refused {
             self.show_alert(
                 &trf!("{name} nu mai acceptă parola", name = name),
                 &trf!("Scrie o parolă nouă pentru {email}.", email = account.settings.email),
             );
         }
-        f.password.remove_css_class("bad");
-        f.password.grab_focus();
+        self.focus_way();
+    }
+
+    fn focus_way(&self) {
+        let f = &self.form;
+        if self.way.get() == Login::Browser {
+            f.submit.grab_focus();
+        } else {
+            f.password.grab_focus();
+        }
     }
 
     fn show_alert(&self, title: &str, text: &str) {
         self.form.alert_title.set_text(title);
         self.form.alert_text.set_text(text);
         self.form.alert.set_visible(true);
-        self.form.password.add_css_class("bad");
+        if self.way.get() == Login::Password {
+            self.form.password.add_css_class("bad");
+        }
     }
 
-    fn submit(&self) {
+    fn submit(self: &Rc<Self>) {
         let f = &self.form;
-        let password = f.password.text().to_string();
+        let login = self.way.get();
+        let password = if login == Login::Password { f.password.text().to_string() } else { String::new() };
         let provider = self.provider.get();
         let action = match &*self.updating.borrow() {
-            Some(account) => Action::UpdatePassword { account: account.id, password: password.clone() },
-            None => match f.read(provider) {
+            Some(account) => Action::Renew { account: account.id, login, password: password.clone() },
+            None => match f.read(provider, login) {
                 Ok(settings) => Action::Connect { settings, password: password.clone() },
                 Err(field) => {
                     field.add_css_class("bad");
@@ -536,7 +617,7 @@ impl AccountWindow {
                 }
             },
         };
-        if password.is_empty() {
+        if login == Login::Password && password.is_empty() {
             f.password.add_css_class("bad");
             f.password.grab_focus();
             return;
@@ -545,7 +626,26 @@ impl AccountWindow {
         (self.on_action)(action);
     }
 
-    fn show_checking(&self) {
+    /// Adresa contului de acum.
+    fn email(&self) -> String {
+        let known = self.updating.borrow().as_ref().map(|a| a.settings.email.clone());
+        known.unwrap_or_else(|| self.form.email.text().trim().to_owned())
+    }
+
+    /// Motorul așteaptă răspunsul acestei pagini.
+    pub fn browse(&self, page: &str) {
+        self.page.replace(Some(page.to_owned()));
+        widgets::open_link(&self.window, page);
+    }
+
+    /// Nimeni nu mai așteaptă browserul.
+    fn cancel_sign_in(&self) {
+        if self.way.get() == Login::Browser && self.waiting.replace(false) {
+            (self.on_action)(Action::CancelSignIn);
+        }
+    }
+
+    fn show_checking(self: &Rc<Self>) {
         self.waiting.set(true);
         let r = &self.result;
         widgets::remove_children(r);
@@ -573,11 +673,48 @@ impl AccountWindow {
             ),
         );
         r.append(&bar);
-        r.append(&centered(tr!("Verificăm contul"), &["t-subject"]));
-        r.append(&centered(
-            &trf!("Ne conectăm la {name}. Durează câteva secunde.", name = name),
-            &["t-body", "ink-2"],
-        ));
+        if self.way.get() == Login::Browser {
+            r.append(&centered(tr!("Continuă în browser"), &["t-subject"]));
+            r.append(&centered(&trf!("Alege acolo contul {email}, apoi întoarce-te aici.", email = self.email()), &["t-body", "ink-2"]));
+            if oauth::is_managed(self.provider.get(), &self.email()) {
+                r.append(&centered(
+                    tr!("La un cont de serviciu sau de școală, administratorul trebuie uneori să aprobe întâi RimiMail."),
+                    &["t-snippet", "ink-3"],
+                ));
+            }
+            self.page.take();
+            let reopen = widgets::button(tr!("Deschide din nou pagina"), None, "");
+            reopen.connect_clicked(glib::clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| {
+                    if let Some(page) = &*this.page.borrow() {
+                        widgets::open_link(&this.window, page);
+                    }
+                }
+            ));
+            let stop = widgets::button(tr!("Renunță"), None, "ghost");
+            stop.connect_clicked(glib::clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| {
+                    this.cancel_sign_in();
+                    this.stack.set_visible_child_name("form");
+                    this.update_back();
+                }
+            ));
+            let actions = widgets::row(8);
+            actions.set_halign(gtk::Align::Center);
+            actions.append(&reopen);
+            actions.append(&stop);
+            r.append(&actions);
+        } else {
+            r.append(&centered(tr!("Verificăm contul"), &["t-subject"]));
+            r.append(&centered(
+                &trf!("Ne conectăm la {name}. Durează câteva secunde.", name = name),
+                &["t-body", "ink-2"],
+            ));
+        }
         self.stack.set_visible_child_name("result");
         self.update_back();
     }
@@ -589,7 +726,13 @@ impl AccountWindow {
         if *error == MailError::Auth {
             self.stack.set_visible_child_name("form");
             self.update_back();
-            if provider == Provider::Other {
+            if self.way.get() == Login::Browser {
+                let mut text = trf!("Serverul nu acceptă {email}. Alege în browser același cont.", email = self.email());
+                if provider == Provider::Outlook {
+                    text = format!("{text} {}", tr!("Verifică și dacă IMAP e pornit în Outlook.com."));
+                }
+                self.show_alert(tr!("Ai intrat cu alt cont?"), &text);
+            } else if provider == Provider::Other {
                 self.show_alert(tr!("Serverul nu a acceptat parola"), tr!("Verifică adresa și parola."));
             } else {
                 self.show_alert(
@@ -597,7 +740,7 @@ impl AccountWindow {
                     tr!("Verifică dacă ai copiat parola de aplicație, nu parola obișnuită."),
                 );
             }
-            self.form.password.grab_focus();
+            self.focus_way();
             return;
         }
         let online = gtk::gio::NetworkMonitor::default().is_network_available();

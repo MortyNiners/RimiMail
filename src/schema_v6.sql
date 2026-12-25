@@ -1,4 +1,4 @@
--- Cum intră contul: 'password', 'browser' sau 'goa:<id>'. Secretul stă în keyring, nu aici.
+-- Cum intră contul: 'password' sau 'browser'. Secretul stă în keyring, nu aici.
 ALTER TABLE accounts ADD COLUMN login TEXT NOT NULL DEFAULT 'password';
 
 -- Mesaje vechi găsite pe server, în afara ferestrei sincronizate. Sincronizarea nu ține seama de

@@ -1,4 +1,5 @@
 # Texte din cod care nu se traduc: fișierul, un Tab și textul. Le compară `nothing_escapes`.
+src/engine.rs	SmtpClientAuthentication
 src/i18n.rs	Comment
 src/i18n.rs	Deutsch
 src/i18n.rs	English
@@ -41,6 +42,14 @@ src/imap.rs	Some("
 src/imap.rs	Spam
 src/imap.rs	Trash
 src/imap.rs	info: 
+src/login.rs	user={user}\u{1}auth=Bearer {token}\u{1}\u{1}
+src/oauth.rs	400 Bad Request
+src/oauth.rs	404 Not Found
+src/oauth.rs	<!doctype html><html lang="{}">{head}<p>{words}</p></html>
+src/oauth.rs	<meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>RimiMail</title>
+src/oauth.rs	HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\n{page}
+src/oauth.rs	POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{form}
+src/oauth.rs	offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send
 src/provider.rs	Gmail
 src/provider.rs	Outlook
 src/provider.rs	Yahoo

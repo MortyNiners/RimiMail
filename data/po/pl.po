@@ -118,6 +118,22 @@ msgstr ""
 msgid "Fișierul „{name}” nu poate fi citit."
 msgstr ""
 
+#. en: This copy of the app can’t sign in through the browser.
+#: src/engine.rs
+msgid "Această copie a aplicației nu se poate conecta prin browser."
+msgstr ""
+
+#. en: Your organization doesn’t let apps send from this account. Ask the administrator to turn on “Authenticated SMTP” for your mailbox.
+#: src/engine.rs
+msgid "Organizația ta nu lasă aplicațiile să trimită din acest cont. Cere administratorului să pornească „Authenticated SMTP” pentru căsuța ta."
+msgstr ""
+
+#. en: The server doesn’t accept the account for sending: {reply}
+#: src/engine.rs
+#, python-brace-format
+msgid "Serverul nu acceptă contul pentru trimitere: {reply}"
+msgstr ""
+
 #. en: The server doesn’t accept the account’s password for sending.
 #: src/engine.rs
 msgid "Serverul nu acceptă parola contului pentru trimitere."
@@ -226,6 +242,16 @@ msgstr ""
 #. en: The server doesn’t accept the address or the password.
 #: src/imap.rs
 msgid "Serverul nu acceptă adresa sau parola."
+msgstr ""
+
+#. en: The account needs you to sign in again.
+#: src/imap.rs
+msgid "Contul cere să te conectezi din nou."
+msgstr ""
+
+#. en: Microsoft recognizes your account but won’t open the mailbox. Check that IMAP is on in Outlook.com, under Settings, Mail, Forwarding and IMAP. If it already is, the problem is at Microsoft: try again later.
+#: src/imap.rs
+msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
 msgstr ""
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
@@ -385,19 +411,49 @@ msgstr ""
 msgid "RimiMail e instalat ca pachet: {program}. O copie pornită dinainte trebuie închisă (Ctrl+Q)."
 msgstr ""
 
+#. en: The sign-in was refused. For a work or school account, the administrator must approve RimiMail first.
+#: src/oauth.rs
+msgid "Conectarea a fost refuzată. La un cont de serviciu sau de școală, administratorul trebuie întâi să aprobe RimiMail."
+msgstr ""
+
+#. en: The sign-in was refused in the browser.
+#: src/oauth.rs
+msgid "Conectarea a fost refuzată în browser."
+msgstr ""
+
+#. en: The sign-in wasn’t finished in the browser. For a work or school account, the administrator must approve RimiMail first.
+#: src/oauth.rs
+msgid "Conectarea nu s-a încheiat în browser. La un cont de serviciu sau de școală, administratorul trebuie întâi să aprobe RimiMail."
+msgstr ""
+
+#. en: The sign-in wasn’t finished in the browser. Try again.
+#: src/oauth.rs
+msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
+msgstr ""
+
+#. en: The reply made no sense.
+#: src/oauth.rs src/smtp.rs
+msgid "Răspuns de neînțeles."
+msgstr ""
+
+#. en: You can go back to RimiMail.
+#: src/oauth.rs
+msgid "Te poți întoarce la RimiMail."
+msgstr ""
+
 #. en: Other provider
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr ""
 
-#. en: The reply made no sense.
-#: src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr ""
-
 #. en: Invalid command.
 #: src/smtp.rs
 msgid "Comandă nevalidă."
+msgstr ""
+
+#. en: The server doesn’t accept signing in through the browser.
+#: src/smtp.rs
+msgid "Serverul nu acceptă conectarea prin browser."
 msgstr ""
 
 #. en: The server doesn’t accept signing in with a password.
@@ -614,11 +670,6 @@ msgstr ""
 msgid "Conectează"
 msgstr ""
 
-#. en: The password is kept in the system keyring.
-#: src/ui/account_window.rs
-msgid "Parola se păstrează în keyring-ul sistemului."
-msgstr ""
-
 #. en: Back
 #: src/ui/account_window.rs src/ui/keys.rs
 msgid "Înapoi"
@@ -639,11 +690,6 @@ msgstr ""
 msgid "Toate adresele tale de email, într-un singur loc liniștit."
 msgstr ""
 
-#. en: Coming soon
-#: src/ui/account_window.rs
-msgid "În curând"
-msgstr ""
-
 #. en: Connect {name}
 #: src/ui/account_window.rs
 #, python-brace-format
@@ -655,16 +701,64 @@ msgstr ""
 msgid "Parola de aplicație"
 msgstr ""
 
-#. en: Update password for {name}
+#. en: For Outlook.com, Hotmail and Live addresses, IMAP is off to begin with. Turn it on first, in Outlook.com, under Settings, Mail, Forwarding and IMAP.
+#: src/ui/account_window.rs
+msgid "La adresele Outlook.com, Hotmail și Live, IMAP e oprit la început. Pornește-l înainte, în Outlook.com, la Setări, E-mail, Redirecționare și IMAP."
+msgstr ""
+
+#. en: You sign in on the provider’s page; RimiMail never sees your password.
+#: src/ui/account_window.rs
+msgid "Te conectezi pe pagina furnizorului; RimiMail nu îți vede parola."
+msgstr ""
+
+#. en: The password is kept in the system keyring.
+#: src/ui/account_window.rs
+msgid "Parola se păstrează în keyring-ul sistemului."
+msgstr ""
+
+#. en: Sign in with Microsoft
+#: src/ui/account_window.rs
+msgid "Conectează-te cu Microsoft"
+msgstr ""
+
+#. en: Sign in with Google
+#: src/ui/account_window.rs
+msgid "Conectează-te cu Google"
+msgstr ""
+
+#. en: Use an app password
+#: src/ui/account_window.rs
+msgid "Folosesc o parolă de aplicație"
+msgstr ""
+
+#. en: Sign in to {name} again
 #: src/ui/account_window.rs
 #, python-brace-format
-msgid "Actualizează {name}"
+msgid "Conectează din nou {name}"
 msgstr ""
 
 #. en: Change password for {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Schimbă parola, {name}"
+msgstr ""
+
+#. en: Update password for {name}
+#: src/ui/account_window.rs
+#, python-brace-format
+msgid "Actualizează {name}"
+msgstr ""
+
+#. en: {name} needs you to sign in again
+#: src/ui/account_window.rs src/ui/window.rs
+#, python-brace-format
+msgid "{name} cere să te conectezi din nou"
+msgstr ""
+
+#. en: Choose the {email} account in the browser.
+#: src/ui/account_window.rs
+#, python-brace-format
+msgid "Alege în browser contul {email}."
 msgstr ""
 
 #. en: {name} no longer accepts the password
@@ -679,6 +773,32 @@ msgstr ""
 msgid "Scrie o parolă nouă pentru {email}."
 msgstr ""
 
+#. en: Continue in the browser
+#: src/ui/account_window.rs
+msgid "Continuă în browser"
+msgstr ""
+
+#. en: Choose the {email} account there, then come back here.
+#: src/ui/account_window.rs
+#, python-brace-format
+msgid "Alege acolo contul {email}, apoi întoarce-te aici."
+msgstr ""
+
+#. en: For a work or school account, the administrator may have to approve RimiMail first.
+#: src/ui/account_window.rs
+msgid "La un cont de serviciu sau de școală, administratorul trebuie uneori să aprobe întâi RimiMail."
+msgstr ""
+
+#. en: Open the page again
+#: src/ui/account_window.rs
+msgid "Deschide din nou pagina"
+msgstr ""
+
+#. en: Cancel
+#: src/ui/account_window.rs src/ui/attachments.rs src/ui/filters.rs src/ui/folder_menu.rs src/ui/later.rs src/ui/output.rs src/ui/rich_view.rs src/ui/smart.rs src/ui/triage.rs
+msgid "Renunță"
+msgstr ""
+
 #. en: Checking the account
 #: src/ui/account_window.rs
 msgid "Verificăm contul"
@@ -688,6 +808,22 @@ msgstr ""
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Ne conectăm la {name}. Durează câteva secunde."
+msgstr ""
+
+#. en: The server doesn’t accept {email}. Choose the same account in the browser.
+#: src/ui/account_window.rs
+#, python-brace-format
+msgid "Serverul nu acceptă {email}. Alege în browser același cont."
+msgstr ""
+
+#. en: Also check that IMAP is on in Outlook.com.
+#: src/ui/account_window.rs
+msgid "Verifică și dacă IMAP e pornit în Outlook.com."
+msgstr ""
+
+#. en: Did you sign in with another account?
+#: src/ui/account_window.rs
+msgid "Ai intrat cu alt cont?"
 msgstr ""
 
 #. en: The server didn’t accept the password
@@ -837,11 +973,6 @@ msgstr ""
 #: src/ui/attachments.rs
 #, python-brace-format
 msgid "„{name}” poate rula programe sau arăta o pagină falsă, așa că RimiMail nu îl deschide. Salvează-l doar dacă ai încredere în cine l-a trimis."
-msgstr ""
-
-#. en: Cancel
-#: src/ui/attachments.rs src/ui/filters.rs src/ui/folder_menu.rs src/ui/later.rs src/ui/output.rs src/ui/rich_view.rs src/ui/smart.rs src/ui/triage.rs
-msgid "Renunță"
 msgstr ""
 
 #. en: Save…
@@ -2318,6 +2449,11 @@ msgstr ""
 msgid "Conturile tale"
 msgstr ""
 
+#. en: Needs sign-in
+#: src/ui/preferences.rs
+msgid "Cere conectare"
+msgstr ""
+
 #. en: Password rejected
 #: src/ui/preferences.rs
 msgid "Parolă refuzată"
@@ -2376,6 +2512,11 @@ msgstr ""
 #. en: Color
 #: src/ui/preferences.rs
 msgid "Culoare"
+msgstr ""
+
+#. en: Sign in again
+#: src/ui/preferences.rs
+msgid "Conectează-te din nou"
 msgstr ""
 
 #. en: Change password
@@ -3443,6 +3584,11 @@ msgstr ""
 msgid "Parola a fost actualizată"
 msgstr ""
 
+#. en: The account is connected again
+#: src/ui/window.rs
+msgid "Contul e conectat din nou"
+msgstr ""
+
 #. en: The action failed. {e}
 #: src/ui/window.rs
 #, python-brace-format
@@ -3537,9 +3683,25 @@ msgstr ""
 msgid "Ești offline. Vezi mesajele descărcate."
 msgstr ""
 
+#. en: Sign in
+#: src/ui/window.rs
+msgid "Conectează-te"
+msgstr ""
+
 #. en: Update
 #: src/ui/window.rs
 msgid "Actualizează"
+msgstr ""
+
+#. en: {name}: the mailbox won’t open
+#: src/ui/window.rs
+#, python-brace-format
+msgid "{name}: căsuța nu se deschide"
+msgstr ""
+
+#. en: Check that IMAP is on in Outlook.com. If it is, the problem is at Microsoft.
+#: src/ui/window.rs
+msgid "Verifică dacă IMAP e pornit în Outlook.com. Dacă este, problema e la Microsoft."
 msgstr ""
 
 #. en: {name}: older messages didn’t load

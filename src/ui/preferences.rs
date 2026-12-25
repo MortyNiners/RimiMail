@@ -10,7 +10,7 @@ use super::segments::Segments;
 use super::{account_window, date, keys, later, list_choice, widgets};
 use crate::engine::State;
 use crate::i18n::{self, LANGUAGES};
-use crate::imap::MailError;
+use crate::login::Login;
 use crate::model::Account;
 use crate::settings::{MarkRead, Reveal, Settings, Theme};
 use crate::system;
@@ -224,7 +224,10 @@ impl Preferences {
                 title.append(&names);
 
                 let (icon, tone, text) = match self.host.state(account.id) {
-                    Some(State::Failed(MailError::Auth)) => ("triangle-alert", "tone-warning", tr!("Parolă refuzată")),
+                    Some(State::Failed(e)) if e.needs_login() => {
+                        let text = if account.settings.login == Login::Browser { tr!("Cere conectare") } else { tr!("Parolă refuzată") };
+                        ("triangle-alert", "tone-warning", text)
+                    }
                     Some(State::Failed(_)) => ("cloud-off", "tone-warning", tr!("Offline")),
                     Some(State::Syncing) => ("refresh-cw", "ink-3", tr!("Se sincronizează")),
                     Some(State::Ready) => ("check", "ink-3", tr!("În regulă")),
@@ -337,7 +340,7 @@ impl Preferences {
         color.append(&account_window::swatches(account.color, move |c| host.set_color(id, c)));
         page.append(&color);
 
-        let password = widgets::button(tr!("Schimbă parola"), None, "");
+        let password = widgets::button(if account.settings.login == Login::Browser { tr!("Conectează-te din nou") } else { tr!("Schimbă parola") }, None, "");
         password.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
             this.window.close();
             this.host.change_password(id);

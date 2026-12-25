@@ -32,6 +32,7 @@ use tokio_rustls::rustls::{self, ClientConfig, pki_types::ServerName};
 
 use crate::i18n;
 use crate::kinds::{self, Category, Signals};
+use crate::login::{self, Proof};
 use crate::model::{Content, Flags, Header, Listed, NewAccount, Part, Place, Role, Thread};
 use crate::store::{MAX_HTML, MAX_IMAGE, MAX_IMAGES};
 use crate::{rich, text};
@@ -59,6 +60,10 @@ const GLIMPSE_TIMEOUT: Duration = Duration::from_secs(20);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MailError {
     Auth,
+    /// Furnizorul nu mai recunoaște conectarea făcută în browser.
+    SignIn,
+    /// Microsoft a primit contul, dar nu deschide căsuța. Nu e o parolă greșită.
+    NotConnected,
     Network,
     Certificate,
     Server(String),
@@ -76,12 +81,23 @@ pub enum MailError {
 }
 
 impl MailError {
+    /// Un refuz al serverului, după textul lui.
+    fn refusal(text: String) -> Self {
+        // La Microsoft vine și când IMAP e oprit în Outlook.com, și când e o problemă la ei.
+        if text.to_uppercase().contains("AUTHENTICATED BUT NOT CONNECTED") { Self::NotConnected } else { Self::Server(text) }
+    }
+
+    /// Doar utilizatorul poate repara: altă parolă sau încă o conectare în browser.
+    pub fn needs_login(&self) -> bool {
+        matches!(self, Self::Auth | Self::SignIn)
+    }
+
     /// Serverul e doar ocupat: cererea rămâne valabilă și se reia.
     pub fn is_temporary(&self) -> bool {
         const BUSY: [&str; 7] =
             ["UNAVAILABLE", "LIMIT", "INUSE", "THROTTLED", "TOO MANY", "TRY AGAIN", "TEMPORAR"];
         match self {
-            Self::Network => true,
+            Self::Network | Self::NotConnected => true,
             Self::Server(text) => {
                 let text = text.to_uppercase();
                 BUSY.iter().any(|word| text.contains(word))
@@ -96,7 +112,11 @@ impl MailError {
             let text = text.trim_start().to_uppercase();
             text.starts_with("[LIMIT]") || text.starts_with("[OVERQUOTA]")
         };
-        matches!(self, Self::Server(text) if self.is_temporary() && !full(text))
+        match self {
+            Self::NotConnected => true,
+            Self::Server(text) => self.is_temporary() && !full(text),
+            _ => false,
+        }
     }
 }
 
@@ -104,6 +124,10 @@ impl fmt::Display for MailError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Auth => f.write_str(tr!("Serverul nu acceptă adresa sau parola.")),
+            Self::SignIn => f.write_str(tr!("Contul cere să te conectezi din nou.")),
+            Self::NotConnected => f.write_str(tr!(
+                "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
+            )),
             Self::Network => f.write_str(tr!("Serverul nu răspunde. Verifică internetul și adresa serverului.")),
             Self::Certificate => f.write_str(tr!("Conexiunea nu e sigură: certificatul serverului nu e valid.")),
             Self::Server(m) => f.write_str(&trf!("Serverul a răspuns cu o eroare: {error}", error = m)),
@@ -136,7 +160,7 @@ impl From<ImapError> for MailError {
     fn from(e: ImapError) -> Self {
         match e {
             ImapError::Io(_) | ImapError::ConnectionLost => Self::Network,
-            ImapError::No(m) | ImapError::Bad(m) => Self::Server(explained(&m)),
+            ImapError::No(m) | ImapError::Bad(m) => Self::refusal(explained(&m)),
             other => Self::Server(other.to_string()),
         }
     }
@@ -301,19 +325,19 @@ pub async fn open_tls(host: &str, port: u16) -> Result<TlsStream<TcpStream>> {
 pub async fn connect(
     settings: &NewAccount,
     usernames: &[String],
-    password: &str,
+    proof: &Proof,
 ) -> Result<(Session<TlsStream<TcpStream>>, String)> {
-    login_each(async || open_tls(&settings.imap_host, settings.imap_port).await, usernames, password).await
+    login_each(async || open_tls(&settings.imap_host, settings.imap_port).await, usernames, proof).await
 }
 
 /// Fiecare nume are conexiunea lui: unele servere închid după primul refuz.
 pub async fn login_each<S: Io>(
     open: impl AsyncFn() -> Result<S>,
     usernames: &[String],
-    password: &str,
+    proof: &Proof,
 ) -> Result<(Session<S>, String)> {
     for username in usernames {
-        match login(open().await?, std::slice::from_ref(username), password).await {
+        match login(open().await?, std::slice::from_ref(username), proof).await {
             Err(MailError::Auth) => {}
             other => return other,
         }
@@ -329,11 +353,23 @@ fn is_server_fault(text: &str) -> bool {
     FAULTS.iter().any(|word| text.contains(word))
 }
 
+/// Răspunsul la XOAUTH2. O a doua întrebare a serverului e explicația refuzului și se
+/// încheie cu un rând gol.
+struct Xoauth2(Option<String>);
+
+impl async_imap::Authenticator for Xoauth2 {
+    type Response = String;
+
+    fn process(&mut self, _: &[u8]) -> String {
+        self.0.take().unwrap_or_default()
+    }
+}
+
 /// Încearcă pe rând numele de utilizator date, pe aceeași conexiune.
 pub async fn login<S: Io>(
     stream: S,
     usernames: &[String],
-    password: &str,
+    proof: &Proof,
 ) -> Result<(Session<S>, String)> {
     let mut client = async_imap::Client::new(stream);
     within(TIMEOUT, client.read_response())
@@ -341,7 +377,15 @@ pub async fn login<S: Io>(
         .ok_or(MailError::Network)?;
 
     for username in usernames {
-        let attempt = tokio::time::timeout(TIMEOUT, client.login(username, password)).await;
+        let attempt = async {
+            match proof {
+                Proof::Password(password) => client.login(username, password).await,
+                Proof::Token(token) => {
+                    client.authenticate("XOAUTH2", Xoauth2(Some(login::xoauth2(username, token)))).await
+                }
+            }
+        };
+        let attempt = tokio::time::timeout(TIMEOUT, attempt).await;
         match attempt.map_err(|_| MailError::Network)? {
             Ok(mut inner) => {
                 let caps = within(TIMEOUT, inner.capabilities()).await?;
@@ -357,8 +401,8 @@ pub async fn login<S: Io>(
                 return Ok((session, username.clone()));
             }
             // Un server ocupat nu înseamnă parolă greșită.
-            Err((ImapError::No(m), _)) if is_server_fault(&m) || MailError::Server(m.clone()).is_temporary() => {
-                return Err(MailError::Server(explained(&m)));
+            Err((ImapError::No(m), _)) if is_server_fault(&m) || MailError::refusal(m.clone()).is_temporary() => {
+                return Err(MailError::refusal(explained(&m)));
             }
             Err((ImapError::No(_) | ImapError::Validate(_), c)) => client = c,
             Err((e, _)) => return Err(e.into()),
@@ -386,7 +430,7 @@ impl<S: Io> Session<S> {
                             return Ok(());
                         }
                         let text = outcome.information.as_deref().unwrap_or(tr!("comandă refuzată"));
-                        return Err(MailError::Server(text.to_owned()));
+                        return Err(MailError::refusal(text.to_owned()));
                     }
                     Response::Data { status: Status::Bye, .. } => return Err(MailError::Network),
                     Response::MailboxData(MailboxDatum::Exists(_)) | Response::Expunge(_) => {

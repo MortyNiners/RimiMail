@@ -15,7 +15,6 @@ use super::bubble::Glider;
 use super::motion::{self, Counter, Icon};
 use super::widgets;
 use crate::engine::State;
-use crate::imap::MailError;
 use crate::model::{Account, Folder, Role};
 use crate::provider::Provider;
 use crate::text;
@@ -640,7 +639,7 @@ impl Sidebar {
         for (id, note) in self.notes.borrow().iter() {
             widgets::remove_children(note);
             match states.get(id) {
-                Some(State::Failed(MailError::Auth)) => {
+                Some(State::Failed(error)) if error.needs_login() => {
                     let fix = widgets::button(tr!("Rezolvă"), Some("triangle-alert"), "ghost");
                     let id = *id;
                     fix.connect_clicked(glib::clone!(

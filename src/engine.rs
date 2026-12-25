@@ -37,7 +37,9 @@ use crate::ahead::{Ahead, Half, Next, Why, Wish};
 use crate::compose::{self, Attachment, ComposeError};
 use crate::imap::{self, Folders, Io, MailError, Result, Session};
 use crate::kinds::Category;
+use crate::login::{Login, Proof};
 use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Part, Place, Role, Thread};
+use crate::oauth::{self, Token, Web};
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
@@ -110,9 +112,13 @@ const SNOOZE_CHECK: Duration = Duration::from_secs(60);
 pub const MAX_ATTACHMENTS: u64 = 25 * 1024 * 1024;
 
 pub enum Command {
+    /// `password` e gol când contul intră prin browser; atunci urmează întâi `Browse`.
     AddAccount { settings: NewAccount, password: String },
     RemoveAccount(i64),
-    UpdatePassword { account: i64, password: String },
+    /// Altă parolă sau încă o conectare în browser; contul poate trece și de la una la alta.
+    Renew { account: i64, login: Login, password: String },
+    /// Utilizatorul nu mai așteaptă conectarea din browser.
+    CancelSignIn,
     Refresh,
     LoadBody(i64),
     /// Interfața a notat acțiuni noi în baza de date.
@@ -150,7 +156,10 @@ pub enum Command {
 pub enum Event {
     AccountAdded(Result<i64>),
     AccountRemoved(Result<()>),
-    PasswordUpdated(Result<()>),
+    /// Răspunsul la `Renew`: cum intră contul de acum.
+    Renewed(Result<Login>),
+    /// Pagina furnizorului, de deschis în browser.
+    Browse(String),
     State(i64, State),
     /// Prima sincronizare: câte mesaje din câte s-au descărcat.
     Progress { account: i64, done: usize, total: usize },
@@ -422,6 +431,12 @@ pub fn start(db: PathBuf) -> (Sender<Command>, Receiver<Event>) {
 struct Engine {
     store: RefCell<Store>,
     secrets: Secrets,
+    web: Web,
+    /// Jetonul fiecărui cont care intră prin browser. Cine îl ține încuiat poate schimba și secretul
+    /// din keyring, deci IMAP și trimiterea nu îl reînnoiesc de două ori.
+    tokens: RefCell<HashMap<i64, Slot>>,
+    /// Conectarea din browser care se mai poate opri.
+    signing: RefCell<Option<AbortHandle>>,
     events: Sender<Event>,
     workers: RefCell<HashMap<i64, Worker>>,
     started: i64,
@@ -454,6 +469,8 @@ struct Engine {
     snoozes: tokio::sync::Notify,
 }
 
+type Slot = Rc<tokio::sync::Mutex<Option<Token>>>;
+
 struct Worker {
     requests: Sender<Request>,
     task: AbortHandle,
@@ -468,6 +485,9 @@ impl Engine {
         Self {
             store: RefCell::new(store),
             secrets,
+            web: Web::Real,
+            tokens: RefCell::default(),
+            signing: RefCell::default(),
             events,
             workers: RefCell::default(),
             started: now(),
@@ -599,13 +619,17 @@ impl Engine {
         }
         match command {
             Command::AddAccount { settings, password } => {
-                tokio::task::spawn_local(async move {
-                    let result = this.add_account(settings, &password).await;
+                let browser = settings.login == Login::Browser;
+                let task = tokio::task::spawn_local(async move {
+                    let result = this.add_account(settings, &password, imap::connect).await;
                     if let Ok(account) = &result {
                         this.clone().spawn(account.clone());
                     }
                     this.emit(Event::AccountAdded(result.map(|a| a.id)));
                 });
+                if browser {
+                    self.sign_in_task(Some(task.abort_handle()));
+                }
             }
             Command::RemoveAccount(id) => {
                 tokio::task::spawn_local(async move {
@@ -613,15 +637,19 @@ impl Engine {
                     this.emit(Event::AccountRemoved(result));
                 });
             }
-            Command::UpdatePassword { account, password } => {
-                tokio::task::spawn_local(async move {
-                    let result = this.update_password(account, &password).await;
+            Command::Renew { account, login, password } => {
+                let task = tokio::task::spawn_local(async move {
+                    let result = this.renew_account(account, login, &password, imap::connect).await;
                     if result.is_ok() {
                         this.ask(account, Request::Refresh);
                     }
-                    this.emit(Event::PasswordUpdated(result));
+                    this.emit(Event::Renewed(result.map(|()| login)));
                 });
+                if login == Login::Browser {
+                    self.sign_in_task(Some(task.abort_handle()));
+                }
             }
+            Command::CancelSignIn => self.sign_in_task(None),
             Command::Send(id) => {
                 tokio::task::spawn_local(async move {
                     let result = this.send(id).await;
@@ -724,27 +752,130 @@ impl Engine {
 
     // --- conturi ---
 
-    async fn add_account(&self, mut settings: NewAccount, password: &str) -> Result<Account> {
+    /// O singură conectare în browser odată: cea nouă o oprește pe cea veche.
+    fn sign_in_task(&self, new: Option<AbortHandle>) {
+        if let Some(old) = self.signing.replace(new) {
+            old.abort();
+        }
+    }
+
+    async fn add_account<S: Io>(
+        &self,
+        mut settings: NewAccount,
+        password: &str,
+        connect: impl AsyncFn(&NewAccount, &[String], &Proof) -> Result<(Session<S>, String)>,
+    ) -> Result<Account> {
         if self.store.borrow().has_account(&settings.email)? {
             return Err(MailError::Duplicate);
         }
-        let password = settings.provider.clean_password(password);
         let usernames = settings.provider.usernames(&settings.email);
-        let (_, username) = imap::connect(&settings, &usernames, &password).await?;
+        let (username, secret, token) = self.try_login(&settings, &usernames, password, connect).await?;
         settings.username = username;
-        // Întâi parola: un cont fără parolă salvată nu ar fi de folos.
-        self.secrets.set(&settings.email, &password).await?;
+        // Întâi secretul: un cont fără el nu ar fi de folos.
+        self.secrets.set(&settings.email, &secret).await?;
         let store = self.store.borrow();
         let id = store.add_account(&settings)?;
+        self.tokens.borrow_mut().insert(id, Rc::new(tokio::sync::Mutex::new(token)));
         store.account(id)?.ok_or(MailError::Gone)
     }
 
-    async fn update_password(&self, id: i64, password: &str) -> Result<()> {
+    async fn renew_account<S: Io>(
+        &self,
+        id: i64,
+        login: Login,
+        password: &str,
+        connect: impl AsyncFn(&NewAccount, &[String], &Proof) -> Result<(Session<S>, String)>,
+    ) -> Result<()> {
         let account = self.store.borrow().account(id)?.ok_or(MailError::Gone)?;
-        let s = &account.settings;
-        let password = s.provider.clean_password(password);
-        imap::connect(s, std::slice::from_ref(&s.username), &password).await?;
-        self.secrets.set(&s.email, &password).await
+        let s = NewAccount { login, ..account.settings };
+        let (_, secret, token) = self.try_login(&s, std::slice::from_ref(&s.username), password, connect).await?;
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        // Cât s-a așteptat, contul putea fi șters.
+        self.store.borrow().account(id)?.ok_or(MailError::Gone)?;
+        self.secrets.set(&s.email, &secret).await?;
+        self.store.borrow().set_login(id, login)?;
+        *held = token;
+        Ok(())
+    }
+
+    /// Verifică pe server o parolă sau o conectare în browser. Întoarce numele de utilizator acceptat,
+    /// ce se pune în keyring și jetonul de acum.
+    async fn try_login<S: Io>(
+        &self,
+        s: &NewAccount,
+        usernames: &[String],
+        password: &str,
+        connect: impl AsyncFn(&NewAccount, &[String], &Proof) -> Result<(Session<S>, String)>,
+    ) -> Result<(String, String, Option<Token>)> {
+        if s.login == Login::Password {
+            let password = s.provider.clean_password(password);
+            let (_, username) = connect(s, usernames, &Proof::Password(password.clone())).await?;
+            return Ok((username, password, None));
+        }
+        let app = browser_app(s)?;
+        let (token, refresh) = oauth::sign_in(&self.web, &app, &s.email, |page| self.emit(Event::Browse(page))).await?;
+        let (mut session, username) = connect(s, usernames, &Proof::Token(token.access.clone())).await?;
+        // Outlook.com lasă contul să intre și cu IMAP oprit; refuzul vine abia la prima comandă.
+        session.open(INBOX).await?;
+        // De aici se salvează, deci nu se mai poate opri.
+        self.signing.take();
+        Ok((username, refresh, Some(token)))
+    }
+
+    fn slot(&self, account: i64) -> Slot {
+        self.tokens.borrow_mut().entry(account).or_default().clone()
+    }
+
+    /// Ce se arată acum serverelor contului. Jetonul se reînnoiește doar când e nevoie.
+    async fn proof(&self, id: i64) -> Result<(NewAccount, Proof)> {
+        let slot = self.slot(id);
+        let mut held = slot.lock().await;
+        // Citit abia acum: cât s-a așteptat, contul putea trece la alt fel de conectare.
+        let s = self.store.borrow().account(id)?.ok_or(MailError::Gone)?.settings;
+        if s.login == Login::Password {
+            let password = self.secrets.get(&s.email).await?;
+            return Ok((s, Proof::Password(password)));
+        }
+        if let Some(token) = held.as_ref().filter(|t| t.until > now()) {
+            return Ok((s, Proof::Token(token.access.clone())));
+        }
+        let app = browser_app(&s)?;
+        let refresh = self.secrets.get(&s.email).await.map_err(|e| if e == MailError::Auth { MailError::SignIn } else { e })?;
+        let (token, next) = oauth::renew(&self.web, &app, &refresh).await?;
+        if let Some(next) = next.filter(|next| *next != refresh)
+            && let Err(e) = self.secrets.set(&s.email, &next).await
+        {
+            // Cel vechi rămâne bun: nu se anulează la folosire.
+            eprintln!("salvarea jetonului de reînnoire: {e}");
+        }
+        let proof = Proof::Token(token.access.clone());
+        *held = Some(token);
+        Ok((s, proof))
+    }
+
+    /// Uită jetonul refuzat de server. True: merită încă o încercare, cu altul.
+    fn refuse_token(&self, id: i64, proof: &Proof) -> bool {
+        let Proof::Token(refused) = proof else { return false };
+        // Încuiat, cineva îl înnoiește deja.
+        if let Ok(mut held) = self.slot(id).try_lock()
+            && held.as_ref().is_some_and(|t| t.access == *refused)
+        {
+            *held = None;
+        }
+        true
+    }
+
+    /// Conectarea unui cont existent. Un jeton refuzat se schimbă o singură dată.
+    async fn log_in<T>(&self, id: i64, connect: impl AsyncFn(&NewAccount, &[String], &Proof) -> Result<T>) -> Result<T> {
+        let (s, proof) = self.proof(id).await?;
+        match connect(&s, std::slice::from_ref(&s.username), &proof).await {
+            Err(MailError::Auth) if self.refuse_token(id, &proof) => {
+                let (s, proof) = self.proof(id).await?;
+                connect(&s, std::slice::from_ref(&s.username), &proof).await
+            }
+            other => other,
+        }
     }
 
     async fn remove_account(&self, id: i64) -> Result<()> {
@@ -761,9 +892,13 @@ impl Engine {
         for folder in std::fs::read_dir(&self.cache).into_iter().flatten().flatten() {
             let _ = std::fs::remove_dir_all(folder.path());
         }
+        // O reînnoire începută ar pune secretul la loc după ștergere.
+        let slot = self.slot(id);
+        let _held = slot.lock().await;
         if let Err(e) = self.secrets.delete(&account.settings.email).await {
             eprintln!("ștergerea parolei: {e}");
         }
+        self.tokens.borrow_mut().remove(&id);
         Ok(())
     }
 
@@ -771,7 +906,7 @@ impl Engine {
         let (requests, rx) = async_channel::unbounded();
         let (id, this) = (account.id, self.clone());
         let task = tokio::task::spawn_local(async move {
-            this.keep_connected(account.id, rx, async || this.connect(&account).await).await;
+            this.keep_connected(id, rx, async || this.connect(id).await).await;
         });
         let worker = Worker { requests, task: task.abort_handle() };
         self.workers.borrow_mut().insert(id, worker);
@@ -816,7 +951,7 @@ impl Engine {
                 Err(e) => e,
             };
             let retry = match error {
-                MailError::Auth => {
+                MailError::Auth | MailError::SignIn => {
                     refused += 1;
                     AUTH_AGAIN.get(refused - 1).copied()
                 }
@@ -833,10 +968,8 @@ impl Engine {
         }
     }
 
-    async fn connect(&self, account: &Account) -> Result<Session<impl Io + use<>>> {
-        let s = &account.settings;
-        let password = self.secrets.get(&s.email).await?;
-        let (session, _) = imap::connect(s, std::slice::from_ref(&s.username), &password).await?;
+    async fn connect(&self, account: i64) -> Result<Session<impl Io + use<>>> {
+        let (session, _) = self.log_in(account, imap::connect).await?;
         Ok(session)
     }
 
@@ -849,7 +982,7 @@ impl Engine {
         error: &MailError,
     ) -> Pause {
         // Cererile obișnuite nu grăbesc încă o încercare cu o parolă refuzată.
-        let eager = limit.is_some() && *error != MailError::Auth;
+        let eager = limit.is_some() && !error.needs_login();
         let mut unsaved = Vec::new();
         let wait = async {
             loop {
@@ -2328,7 +2461,7 @@ impl Engine {
         let draft = draft.ok_or_else(|| tr!("Ciorna nu mai există.").to_owned())?;
         let account = self.store.borrow().account(draft.account_id).map_err(stored)?;
         let settings = account.ok_or_else(|| tr!("Contul nu mai există.").to_owned())?.settings;
-        let password = self.secrets.get(&settings.email).await.map_err(|e| e.to_string())?;
+        let (_, mut proof) = self.proof(draft.account_id).await.map_err(|e| e.to_string())?;
 
         let (account_id, answers, was_unsure) = (draft.account_id, draft.answers, draft.unsure);
         let files = draft.files;
@@ -2358,19 +2491,27 @@ impl Engine {
         if settings.username != settings.email {
             usernames.push(settings.username.clone());
         }
-        let tls = smtp::connector().map_err(|e| describe(&e))?;
+        let tls = smtp::connector().map_err(|e| describe(&e, &proof))?;
         if !self.store.borrow().begin_send(id, &outgoing.message_id).map_err(stored)? {
             return Err(tr!("Mesajul tocmai se trimite.").to_owned().into());
         }
         let port = settings.smtp_port;
         let security = smtp::Security::for_port(port);
-        let sent =
-            smtp::send(&tls, &settings.smtp_host, port, security, &usernames, &password, &outgoing).await;
+        let send = async |proof: &Proof| smtp::send(&tls, &settings.smtp_host, port, security, &usernames, proof, &outgoing).await;
+        let mut sent = send(&proof).await;
+        // Refuzat la intrare, mesajul sigur nu a plecat.
+        if matches!(sent, Err(SendError::Auth(_)))
+            && self.refuse_token(account_id, &proof)
+            && let Ok((_, fresh)) = self.proof(account_id).await
+        {
+            proof = fresh;
+            sent = send(&proof).await;
+        }
         if let Err(e) = sent {
             // Dacă prima încercare poate a plecat, un eșec acum nu schimbă asta.
             let unsure = was_unsure || e == SendError::Unconfirmed;
             self.store.borrow().fail_send(id, unsure).map_err(stored)?;
-            return Err(SendFailure { text: describe(&e), unsure });
+            return Err(SendFailure { text: describe(&e, &proof), unsure });
         }
 
         // De aici mesajul a plecat; nicio eroare nu îl mai poate întoarce în ciorne.
@@ -2460,8 +2601,21 @@ fn read_files(files: &[PathBuf]) -> std::result::Result<Vec<Attachment>, String>
         .collect()
 }
 
-fn describe(e: &SendError) -> String {
+/// Un cont care intră prin browser, într-un program compilat fără identificatorul furnizorului.
+fn browser_app(s: &NewAccount) -> Result<oauth::App> {
+    let missing = || MailError::Refused(tr!("Această copie a aplicației nu se poate conecta prin browser.").to_owned());
+    oauth::App::of(s.provider).ok_or_else(missing)
+}
+
+fn describe(e: &SendError, proof: &Proof) -> String {
     match e {
+        // Codul 5.7.139 de la Microsoft 365.
+        SendError::Auth(text) if text.contains("SmtpClientAuthentication") => {
+            tr!("Organizația ta nu lasă aplicațiile să trimită din acest cont. Cere administratorului să pornească „Authenticated SMTP” pentru căsuța ta.").into()
+        }
+        SendError::Auth(text) if matches!(proof, Proof::Token(_)) => {
+            trf!("Serverul nu acceptă contul pentru trimitere: {reply}", reply = text)
+        }
         SendError::Auth(_) => tr!("Serverul nu acceptă parola contului pentru trimitere.").into(),
         SendError::Network => tr!("Serverul nu a răspuns. Textul e păstrat în Ciorne.").into(),
         SendError::Certificate => MailError::Certificate.to_string(),
@@ -2636,6 +2790,8 @@ mod tests {
         strict: bool,
         /// Octeți citiți pe secundă la APPEND.
         slow_append: Option<usize>,
+        /// Jetonul primit la XOAUTH2.
+        token: Option<&'static str>,
         /// Încheie sesiunea după atâta timp de IDLE.
         bye_after: Option<Duration>,
         /// Închide conexiunea când i se cere începutul textului acestor mesaje.
@@ -3049,6 +3205,24 @@ mod tests {
                     io.write_all(format!("{reply}* BYE la revedere\r\n").as_bytes()).await.unwrap();
                     return;
                 }
+            } else if command == "AUTHENTICATE XOAUTH2" {
+                let mut said = String::new();
+                io.write_all(b"+ \r\n").await.unwrap();
+                io.read_line(&mut said).await.unwrap();
+                let said = encodify::base64::STANDARD.decode(said.trim_end()).unwrap();
+                let said = String::from_utf8(said).unwrap();
+                let token = fake.borrow().token.unwrap_or_default();
+                if said.starts_with("user=") && said.ends_with(&format!("\x01auth=Bearer {token}\x01\x01")) {
+                    reply = format!("{tag} OK intrat\r\n");
+                } else {
+                    let mut end = String::new();
+                    io.write_all(b"+ eyJzdGF0dXMiOiI0MDAifQ==\r\n").await.unwrap();
+                    io.read_line(&mut end).await.unwrap();
+                    if end != "\r\n" {
+                        fake.borrow_mut().wrong.push(format!("după refuz: {end}"));
+                    }
+                    reply = format!("{tag} NO [AUTHENTICATIONFAILED] refuzat\r\n");
+                }
             } else if command == "IDLE" {
                 if selected.as_deref() != Some("INBOX") {
                     fake.borrow_mut().wrong.push(format!("IDLE în {selected:?}"));
@@ -3300,7 +3474,7 @@ mod tests {
     async fn connect(fake: &Shared) -> Result<Session<DuplexStream>> {
         let (client, remote) = tokio::io::duplex(1 << 16);
         tokio::task::spawn_local(server(remote, fake.clone()));
-        Ok(imap::login(client, &["ana".to_owned()], "secret").await?.0)
+        Ok(imap::login(client, &["ana".to_owned()], &Proof::Password("secret".into())).await?.0)
     }
 
     fn ready(e: &Event) -> bool {
@@ -3848,7 +4022,7 @@ mod tests {
                 let (client, remote) = tokio::io::duplex(1 << 16);
                 tokio::task::spawn_local(server(remote, fake));
                 let names = ["ana@example.com".to_owned(), "ana".to_owned()];
-                imap::login(client, &names, password).await.map(|(_, used)| used)
+                imap::login(client, &names, &Proof::Password(password.into())).await.map(|(_, used)| used)
             };
             assert_eq!(try_login(None, "secret").await.unwrap(), "ana");
             assert_eq!(try_login(None, "gresit").await.unwrap_err(), MailError::Auth);
@@ -4982,10 +5156,251 @@ mod tests {
                 Ok(client)
             };
             let names = ["scurt".to_owned(), "ana".to_owned()];
-            assert_eq!(imap::login_each(open, &names, "secret").await.unwrap().1, "ana");
-            assert_eq!(imap::login_each(open, &names, "alta").await.err(), Some(MailError::Auth));
+            assert_eq!(imap::login_each(open, &names, &Proof::Password("secret".into())).await.unwrap().1, "ana");
+            assert_eq!(imap::login_each(open, &names, &Proof::Password("alta".into())).await.err(), Some(MailError::Auth));
         })
         .await;
+    }
+
+    // --- conectarea prin browser ---
+
+    type Script = Rc<RefCell<oauth::testing::Script>>;
+
+    async fn connect_with(fake: &Shared, names: &[String], proof: &Proof) -> Result<(Session<DuplexStream>, String)> {
+        let (client, remote) = tokio::io::duplex(1 << 16);
+        tokio::task::spawn_local(server(remote, fake.clone()));
+        imap::login(client, names, proof).await
+    }
+
+    impl Bench {
+        /// Contul de test intră prin browser: în keyring are `r1`, iar serverul primește jetonul `bun`.
+        async fn browser(fake: Shared) -> (Self, Script) {
+            fake.borrow_mut().token = Some("bun");
+            let (mut b, script) = (Self::new(fake), Script::default());
+            Rc::get_mut(&mut b.engine).unwrap().web = Web::Fake(script.clone());
+            let gmail = NewAccount { email: "eu@gmail.com".into(), provider: Provider::Gmail, login: Login::Browser, ..b.account.settings.clone() };
+            let id = b.store().add_account(&gmail).unwrap();
+            let account = b.store().account(id).unwrap().unwrap();
+            b.account = account;
+            b.engine.secrets.set("eu@gmail.com", "r1").await.unwrap();
+            (b, script)
+        }
+
+        /// Sarcina contului, cu dovada luată de motor.
+        fn start_real(&self) {
+            let (requests, rx) = async_channel::unbounded();
+            let (engine, fake, id) = (self.engine.clone(), self.fake.clone(), self.account.id);
+            let task = tokio::task::spawn_local(async move {
+                let connect = async || {
+                    let logged = engine.log_in(id, async |_: &NewAccount, names: &[String], proof: &Proof| connect_with(&fake, names, proof).await);
+                    Ok(logged.await?.0)
+                };
+                engine.keep_connected(id, rx, connect).await;
+            });
+            self.engine.workers.borrow_mut().insert(id, Worker { requests, task: task.abort_handle() });
+        }
+
+        async fn token(&self) -> Result<String> {
+            self.engine.proof(self.account.id).await.map(|(_, proof)| match proof {
+                Proof::Token(token) => token,
+                Proof::Password(_) => panic!("parolă"),
+            })
+        }
+
+        async fn secret(&self, email: &str) -> Option<String> {
+            self.engine.secrets.get(email).await.ok()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_token_is_renewed_only_when_needed() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            script.borrow_mut().give("bun", "r2");
+            // IMAP și o trimitere, deodată: o singură cerere, iar jetonul nou de reînnoire rămâne.
+            let (one, two) = tokio::join!(b.token(), b.token());
+            assert_eq!((one, two), (Ok("bun".into()), Ok("bun".into())));
+            assert_eq!((script.borrow().asked.len(), script.borrow().sent(0, "refresh_token")), (1, "r1"));
+            assert_eq!(b.secret("eu@gmail.com").await.as_deref(), Some("r2"));
+            // Expirat.
+            b.engine.slot(b.account.id).lock().await.as_mut().unwrap().until = now();
+            script.borrow_mut().give("altul", "");
+            assert_eq!(b.token().await, Ok("altul".into()));
+            assert_eq!(script.borrow().sent(1, "refresh_token"), "r2");
+            assert_eq!(b.secret("eu@gmail.com").await.as_deref(), Some("r2"));
+            // Fără secret, contul cere o conectare, nu o parolă.
+            b.engine.secrets.delete("eu@gmail.com").await.unwrap();
+            b.engine.tokens.borrow_mut().clear();
+            assert_eq!(b.token().await, Err(MailError::SignIn));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_refused_token_is_changed_once() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            *b.engine.slot(b.account.id).lock().await = Some(Token { access: "vechi".into(), until: now() + 900 });
+            script.borrow_mut().give("bun", "");
+            b.start_real();
+            expect(&b.events, ready).await;
+            assert_eq!((b.fake.borrow().count("AUTHENTICATE XOAUTH2"), b.fake.borrow().count("LOGIN")), (2, 0));
+            assert_eq!(script.borrow().asked.len(), 1);
+            assert_eq!(b.fake.borrow().wrong, [""; 0]);
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lost_sign_in_waits_for_the_user() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            for _ in 0..3 {
+                script.borrow_mut().refuse(400, "invalid_grant");
+            }
+            b.start_real();
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            assert!(b.drain().contains(&Event::State(b.account.id, State::Failed(MailError::SignIn))));
+            b.engine.ask_all(|| Request::Reconnect);
+            tokio::time::sleep(Duration::from_secs(24 * 3600)).await;
+            assert_eq!(script.borrow().asked.len(), 3);
+            assert!(b.fake.borrow().log.is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_closed_mailbox_is_not_a_wrong_password() {
+        const TEXT: &str = "User is authenticated but not connected.";
+        for command in ["AUTHENTICATE", "LIST", "SELECT"] {
+            local(async {
+                let (b, script) = Bench::browser(two_mails()).await;
+                script.borrow_mut().give("bun", "");
+                b.fake.borrow_mut().refuse = Some((command, TEXT));
+                b.start_real();
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let failure = Event::State(b.account.id, State::Failed(MailError::NotConnected));
+                assert!(b.drain().contains(&failure), "{command}");
+                // Se reia singur, cu același jeton.
+                b.fake.borrow_mut().refuse = None;
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                assert!(b.drain().iter().any(ready), "{command}");
+                assert_eq!(script.borrow().asked.len(), 1);
+            })
+            .await;
+        }
+    }
+
+    fn outlook(email: &str) -> NewAccount {
+        let known = Bench::new(Fake::new()).account.settings;
+        NewAccount { email: email.into(), provider: Provider::Outlook, login: Login::Browser, ..known }
+    }
+
+    /// Browserul: acceptă pagina cerută de motor.
+    async fn accept(b: &Bench) {
+        let Event::Browse(page) = expect(&b.events, |e| matches!(e, Event::Browse(_))).await else { unreachable!() };
+        assert!(oauth::testing::browse(&page, "code=cod").await.starts_with("HTTP/1.1 200"));
+    }
+
+    #[tokio::test]
+    async fn an_account_is_added_through_the_browser() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            let fake = b.fake.clone();
+            let connect = async |_: &NewAccount, names: &[String], proof: &Proof| connect_with(&fake, names, proof).await;
+            let new = outlook("ana@outlook.com");
+            script.borrow_mut().give("bun", "r9");
+            let (added, ()) = tokio::join!(b.engine.add_account(new.clone(), "", connect), accept(&b));
+            let added = added.unwrap();
+            assert_eq!((added.settings.login, added.settings.username.as_str()), (Login::Browser, "ana@outlook.com"));
+            assert_eq!(b.secret("ana@outlook.com").await.as_deref(), Some("r9"));
+            // Jetonul de acum e bun și pentru prima sincronizare.
+            assert!(matches!(b.engine.proof(added.id).await, Ok((_, Proof::Token(t))) if t == "bun"));
+            assert_eq!(script.borrow().asked.len(), 1);
+            assert_eq!(b.engine.add_account(new, "", connect).await.err(), Some(MailError::Duplicate));
+
+            // IMAP oprit în Outlook.com se vede abia după conectare; nu rămâne nimic salvat.
+            b.fake.borrow_mut().refuse = Some(("SELECT", "User is authenticated but not connected."));
+            script.borrow_mut().give("bun", "r9");
+            let (added, ()) = tokio::join!(b.engine.add_account(outlook("ion@outlook.com"), "", connect), accept(&b));
+            assert_eq!(added.err(), Some(MailError::NotConnected));
+            assert_eq!((b.secret("ion@outlook.com").await, b.store().has_account("ion@outlook.com")), (None, Ok(false)));
+            // Ștergerea ia și jetoanele.
+            b.engine.remove_account(added_id(&b, "ana@outlook.com")).await.unwrap();
+            assert_eq!(b.secret("ana@outlook.com").await, None);
+        })
+        .await;
+    }
+
+    fn added_id(b: &Bench, email: &str) -> i64 {
+        b.store().accounts().unwrap().iter().find(|a| a.settings.email == email).unwrap().id
+    }
+
+    #[tokio::test]
+    async fn an_abandoned_sign_in_leaves_nothing() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            let add = |email: &str| b.engine.obey(Command::AddAccount { settings: outlook(email), password: String::new() });
+            add("ana@outlook.com");
+            let Event::Browse(page) = expect(&b.events, |e| matches!(e, Event::Browse(_))).await else { unreachable!() };
+            b.engine.obey(Command::CancelSignIn);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            // Nimeni nu mai ascultă după răspuns.
+            let port = page.split("localhost%3A").nth(1).unwrap().split('&').next().unwrap().parse().unwrap();
+            assert!(tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_err());
+            // O conectare nouă o oprește pe cea dinainte.
+            add("ion@outlook.com");
+            expect(&b.events, |e| matches!(e, Event::Browse(_))).await;
+            add("dan@outlook.com");
+            expect(&b.events, |e| matches!(e, Event::Browse(_))).await;
+            b.engine.obey(Command::CancelSignIn);
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert_eq!(b.drain(), []);
+            assert_eq!(b.store().accounts().unwrap().len(), 2);
+            assert!(script.borrow().asked.is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_password_account_moves_to_the_browser_and_back() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            let id = b.account.id;
+            b.store().set_login(id, Login::Password).unwrap();
+            b.engine.secrets.set("eu@gmail.com", "parola veche").await.unwrap();
+            b.fake.borrow_mut().refuse = Some(("LOGIN", "[AUTHENTICATIONFAILED] nu"));
+            b.start_real();
+            expect(&b.events, |e| *e == Event::State(id, State::Failed(MailError::Auth))).await;
+            let fake = b.fake.clone();
+            let connect = async |_: &NewAccount, names: &[String], proof: &Proof| connect_with(&fake, names, proof).await;
+            script.borrow_mut().give("bun", "r5");
+            let (renewed, ()) = tokio::join!(b.engine.renew_account(id, Login::Browser, "", connect), accept(&b));
+            assert_eq!(renewed, Ok(()));
+            b.engine.ask(id, Request::Refresh);
+            expect(&b.events, ready).await;
+            assert_eq!((b.fake.borrow().count("LOGIN"), script.borrow().asked.len()), (1, 1));
+            assert_eq!(b.secret("eu@gmail.com").await.as_deref(), Some("r5"));
+
+            // Și înapoi; jetonul nu mai e folosit.
+            b.fake.borrow_mut().refuse = None;
+            assert_eq!(b.engine.renew_account(id, Login::Password, "gresit", connect).await, Err(MailError::Auth));
+            assert_eq!(b.token().await, Ok("bun".into()));
+            b.engine.renew_account(id, Login::Password, "sec ret", connect).await.unwrap();
+            assert!(matches!(b.engine.proof(id).await, Ok((_, Proof::Password(p))) if p == "secret"));
+        })
+        .await;
+    }
+
+    #[test]
+    fn a_refused_sending_says_why() {
+        let (password, token) = (Proof::Password(String::new()), Proof::Token(String::new()));
+        let refused = |text: &str| SendError::Auth(text.into());
+        assert!(describe(&refused("535 5.7.8 nu"), &password).contains("parola"));
+        let text = describe(&refused("535 5.7.3 nu"), &token);
+        assert!(text.contains("535 5.7.3 nu") && !text.contains("parola"));
+        let text = "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.";
+        assert!(describe(&refused(text), &token).contains("administratorului"));
     }
 
     #[tokio::test]
@@ -5004,7 +5419,7 @@ mod tests {
 
     #[test]
     fn size_limit_speaks_about_files() {
-        let text = describe(&SendError::TooLarge { limit: Some(28_319_744) });
+        let text = describe(&SendError::TooLarge { limit: Some(28_319_744) }, &Proof::Password(String::new()));
         assert!(text.contains("cel mult 20 MB"), "{text}");
     }
 

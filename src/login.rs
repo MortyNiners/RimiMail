@@ -1,37 +1,29 @@
 //! Cum intră un cont pe serverele lui.
 
 /// Felul conectării, salvat odată cu contul. Secretul stă în keyring.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Login {
     #[default]
     Password,
     /// Pe pagina furnizorului; în keyring stă jetonul de reînnoire.
     Browser,
-    /// Prin contul cu acest id din Setările sistemului.
-    System(String),
 }
 
 impl Login {
     /// Numele din baza de date.
-    pub fn id(&self) -> String {
+    pub fn id(self) -> &'static str {
         match self {
-            Self::Password => "password".to_owned(),
-            Self::Browser => "browser".to_owned(),
-            Self::System(id) => format!("goa:{id}"),
+            Self::Password => "password",
+            Self::Browser => "browser",
         }
     }
 
     pub fn from_id(id: &str) -> Self {
-        match (id, id.strip_prefix("goa:")) {
-            ("browser", _) => Self::Browser,
-            (_, Some(id)) if !id.is_empty() => Self::System(id.to_owned()),
-            _ => Self::Password,
-        }
+        if id == "browser" { Self::Browser } else { Self::Password }
     }
 }
 
 /// Ce se arată serverului acum.
-#[expect(dead_code)]
 #[derive(Clone)]
 pub enum Proof {
     Password(String),
@@ -48,16 +40,21 @@ impl std::fmt::Debug for Proof {
     }
 }
 
+/// Ce trimite clientul la XOAUTH2, înainte de base64.
+pub fn xoauth2(user: &str, token: &str) -> String {
+    format!("user={user}\x01auth=Bearer {token}\x01\x01")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn the_kind_survives_the_database() {
-        for login in [Login::Password, Login::Browser, Login::System("account_1:2".into())] {
-            assert_eq!(Login::from_id(&login.id()), login);
+        for login in [Login::Password, Login::Browser] {
+            assert_eq!(Login::from_id(login.id()), login);
         }
-        for unknown in ["", "goa:", "altceva"] {
+        for unknown in ["", "altceva"] {
             assert_eq!(Login::from_id(unknown), Login::Password);
         }
     }
@@ -65,5 +62,13 @@ mod tests {
     #[test]
     fn a_secret_is_never_printed() {
         assert_eq!(format!("{:?}", [Proof::Password("abc".into()), Proof::Token("abc".into())]), "[password, token]");
+    }
+
+    #[test]
+    fn xoauth2_is_the_documented_one() {
+        // Exemplul din documentația Google.
+        let text = xoauth2("someuser@example.com", "ya29.vF9dft4qmTc2Nvb3RlckBhdHRhdmlzdGEuY29tCg");
+        let coded = encodify::base64::STANDARD.encode(text);
+        assert_eq!(coded, "dXNlcj1zb21ldXNlckBleGFtcGxlLmNvbQFhdXRoPUJlYXJlciB5YTI5LnZGOWRmdDRxbVRjMk52YjNSbGNrQmhkSFJoZG1semRHRXVZMjl0Q2cBAQ==");
     }
 }

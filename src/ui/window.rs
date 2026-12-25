@@ -35,6 +35,7 @@ use super::triage::Undo;
 use super::{attachments, date, row, widgets};
 use crate::engine::{self, Command, Event, State};
 use crate::imap::MailError;
+use crate::login::Login;
 use crate::model::{Account, Filter, Folder, Kind, Mark, Message, Role, Scope, Sort};
 use crate::provider::Provider;
 use crate::settings::{ListLook, Settings, Theme};
@@ -943,13 +944,22 @@ impl Window {
                     _ => {}
                 }
             }
-            Event::PasswordUpdated(Ok(())) => {
+            Event::Browse(page) => {
+                if let Some(setup) = self.waiting_setup() {
+                    setup.browse(&page);
+                }
+            }
+            Event::Renewed(Ok(login)) => {
+                self.reload_accounts();
                 if let Some(setup) = self.waiting_setup() {
                     setup.close();
                 }
-                self.toast(tr!("Parola a fost actualizată"));
+                self.toast(match login {
+                    Login::Password => tr!("Parola a fost actualizată"),
+                    Login::Browser => tr!("Contul e conectat din nou"),
+                });
             }
-            Event::AccountAdded(Err(e)) | Event::PasswordUpdated(Err(e)) => {
+            Event::AccountAdded(Err(e)) | Event::Renewed(Err(e)) => {
                 match self.waiting_setup() {
                     Some(setup) => setup.show_error(&e),
                     None => self.toast(&e.to_string()),
@@ -1422,20 +1432,31 @@ impl Window {
             for (account, error) in &failed {
                 let name = &account.settings.name;
                 let id = account.id;
-                if **error == MailError::Auth {
-                    let fix = widgets::button(tr!("Actualizează"), None, "");
+                if error.needs_login() {
+                    let browser = account.settings.login == Login::Browser;
+                    let fix = widgets::button(if browser { tr!("Conectează-te") } else { tr!("Actualizează") }, None, "");
                     fix.connect_clicked(glib::clone!(
                         #[weak(rename_to = this)]
                         self,
                         move |_| this.ask_password(id)
                     ));
-                    let text = trf!("{name} nu mai acceptă parola", name = name);
+                    let text = if browser {
+                        trf!("{name} cere să te conectezi din nou", name = name)
+                    } else {
+                        trf!("{name} nu mai acceptă parola", name = name)
+                    };
                     self.list.bands.append(&widgets::band("triangle-alert", "danger", &text, "", &[&fix]));
                 } else {
                     let retry = widgets::button(tr!("Reîncearcă"), None, "");
                     retry.set_action_name(Some("win.refresh"));
-                    let text = format!("{name}: {error}");
-                    self.list.bands.append(&widgets::band("cloud-off", "warning", &text, "", &[&retry]));
+                    let (title, text) = match error {
+                        MailError::NotConnected => (
+                            trf!("{name}: căsuța nu se deschide", name = name),
+                            tr!("Verifică dacă IMAP e pornit în Outlook.com. Dacă este, problema e la Microsoft.").to_owned(),
+                        ),
+                        _ => (format!("{name}: {error}"), String::new()),
+                    };
+                    self.list.bands.append(&widgets::band("cloud-off", "warning", &title, &text, &[&retry]));
                 }
             }
         }
@@ -1535,8 +1556,10 @@ impl Window {
                 let settings = self.unique_name(settings);
                 self.send(Command::AddAccount { settings, password })
             }
-            Action::UpdatePassword { account, password } => {
-                self.send(Command::UpdatePassword { account, password })
+            Action::Renew { account, login, password } => self.send(Command::Renew { account, login, password }),
+            Action::CancelSignIn => {
+                self.send(Command::CancelSignIn);
+                true
             }
             Action::SetColor { account, color } => {
                 self.set_color(account, color);
@@ -1559,7 +1582,7 @@ impl Window {
     fn ask_password(self: &Rc<Self>, id: i64) {
         let account = self.accounts.borrow().iter().find(|a| a.id == id).cloned();
         if let Some(account) = account {
-            let refused = self.states.borrow().get(&id) == Some(&State::Failed(MailError::Auth));
+            let refused = matches!(self.states.borrow().get(&id), Some(State::Failed(e)) if e.needs_login());
             self.show_setup().show_update(&account, refused);
         }
     }

@@ -15,6 +15,7 @@ use tokio_rustls::rustls::{ClientConfig, crypto::aws_lc_rs, pki_types::ServerNam
 
 use crate::compose::Outgoing;
 use crate::imap;
+use crate::login::{self, Proof};
 
 const CONNECT: Duration = Duration::from_secs(30);
 const COMMAND: Duration = Duration::from_secs(60);
@@ -51,7 +52,7 @@ impl Security {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendError {
-    /// Utilizatorul sau parola nu sunt acceptate.
+    /// Utilizatorul, parola sau jetonul nu sunt acceptate.
     Auth(String),
     /// Mesajul sigur nu a plecat.
     Network,
@@ -93,7 +94,7 @@ pub async fn send(
     port: u16,
     security: Security,
     usernames: &[String],
-    password: &str,
+    proof: &Proof,
     mail: &Outgoing,
 ) -> Result<()> {
     let tcp = timeout(CONNECT, imap::open_tcp(host, port))
@@ -105,7 +106,7 @@ pub async fn send(
         Security::StartTls => start_tls(tcp).await?,
     };
     let stream = handshake(tls, host, tcp).await?;
-    deliver(stream, security == Security::Tls, usernames, password, mail).await
+    deliver(stream, security == Security::Tls, usernames, proof, mail).await
 }
 
 async fn handshake(tls: &TlsConnector, host: &str, tcp: TcpStream) -> Result<TlsStream<TcpStream>> {
@@ -138,14 +139,14 @@ async fn deliver<S: AsyncRead + AsyncWrite + Unpin>(
     stream: S,
     greeting: bool,
     usernames: &[String],
-    password: &str,
+    proof: &Proof,
     mail: &Outgoing,
 ) -> Result<()> {
     let mut c = Client::new(stream);
     if greeting {
         c.greeting().await?;
     }
-    let result = c.session(usernames, password, mail).await;
+    let result = c.session(usernames, proof, mail).await;
     // La erori de rețea nu mai are cine răspunde.
     if !matches!(result, Err(SendError::Network | SendError::Unconfirmed)) {
         let _ = timeout(QUIT, async {
@@ -162,6 +163,7 @@ struct Caps {
     starttls: bool,
     plain: bool,
     login: bool,
+    xoauth2: bool,
     /// Zero înseamnă fără limită declarată.
     size: Option<u64>,
 }
@@ -340,6 +342,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
                     for w in words {
                         caps.plain |= w == "PLAIN";
                         caps.login |= w == "LOGIN";
+                        caps.xoauth2 |= w == "XOAUTH2";
                     }
                 }
                 _ => {}
@@ -348,27 +351,25 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
         Ok(caps)
     }
 
-    async fn auth(&mut self, caps: &Caps, username: &str, password: &str) -> Result<()> {
+    async fn auth(&mut self, caps: &Caps, username: &str, proof: &Proof) -> Result<()> {
         let b64 = |s: &str| base64::STANDARD.encode(s);
-        let reply = if caps.plain {
-            self.command(&format!(
-                "AUTH PLAIN {}",
-                b64(&format!("\0{username}\0{password}"))
-            ))
-            .await?
-        } else if caps.login {
-            let mut reply = self.command("AUTH LOGIN").await?;
-            for answer in [username, password] {
+        let reply = match proof {
+            Proof::Password(password) => self.auth_password(caps, username, password).await?,
+            Proof::Token(token) if caps.xoauth2 => {
+                let mut reply = self.command(&format!("AUTH XOAUTH2 {}", b64(&login::xoauth2(username, token)))).await?;
+                // Explicația refuzului; codul lui vine după un rând gol.
                 if reply.code == 334 {
-                    reply = self.command(&b64(answer)).await?;
+                    reply = self.command("").await?;
                 }
+                reply
             }
-            reply
-        } else {
-            return Err(SendError::Server {
-                text: tr!("Serverul nu acceptă autentificarea cu parolă.").to_owned(),
-                temporary: false,
-            });
+            // Niciodată altfel: jetonul nu e o parolă.
+            Proof::Token(_) => {
+                return Err(SendError::Server {
+                    text: tr!("Serverul nu acceptă conectarea prin browser.").to_owned(),
+                    temporary: false,
+                });
+            }
         };
         match reply.code {
             235 => Ok(()),
@@ -378,10 +379,34 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
         }
     }
 
-    async fn login(&mut self, caps: &Caps, usernames: &[String], password: &str) -> Result<()> {
+    async fn auth_password(&mut self, caps: &Caps, username: &str, password: &str) -> Result<Reply> {
+        let b64 = |s: &str| base64::STANDARD.encode(s);
+        if caps.plain {
+            self.command(&format!(
+                "AUTH PLAIN {}",
+                b64(&format!("\0{username}\0{password}"))
+            ))
+            .await
+        } else if caps.login {
+            let mut reply = self.command("AUTH LOGIN").await?;
+            for answer in [username, password] {
+                if reply.code == 334 {
+                    reply = self.command(&b64(answer)).await?;
+                }
+            }
+            Ok(reply)
+        } else {
+            Err(SendError::Server {
+                text: tr!("Serverul nu acceptă autentificarea cu parolă.").to_owned(),
+                temporary: false,
+            })
+        }
+    }
+
+    async fn login(&mut self, caps: &Caps, usernames: &[String], proof: &Proof) -> Result<()> {
         let mut refused = None;
         for username in usernames {
-            match (self.auth(caps, username, password).await, refused.take()) {
+            match (self.auth(caps, username, proof).await, refused.take()) {
                 (Ok(()), _) => return Ok(()),
                 (Err(SendError::Auth(text)), _) => refused = Some(SendError::Auth(text)),
                 // Serverul a închis după primul refuz: motivul rămâne refuzul.
@@ -395,11 +420,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
     async fn session(
         &mut self,
         usernames: &[String],
-        password: &str,
+        proof: &Proof,
         mail: &Outgoing,
     ) -> Result<()> {
         let caps = self.ehlo().await?;
-        self.login(&caps, usernames, password).await?;
+        self.login(&caps, usernames, proof).await?;
 
         let size = mail.raw.len() as u64;
         let limit = caps.size.filter(|&n| n > 0);
@@ -569,6 +594,15 @@ mod tests {
         rules: Vec<(&'static str, &'static str)>,
         mail: &Outgoing,
     ) -> (Result<()>, Vec<String>, Vec<u8>) {
+        talk_as(&Proof::Password("parolă".into()), caps, rules, mail).await
+    }
+
+    async fn talk_as(
+        proof: &Proof,
+        caps: &'static str,
+        rules: Vec<(&'static str, &'static str)>,
+        mail: &Outgoing,
+    ) -> (Result<()>, Vec<String>, Vec<u8>) {
         let fake = Fake {
             caps,
             rules,
@@ -578,7 +612,7 @@ mod tests {
         let (client, server) = tokio::io::duplex(1024);
         let users = ["eu".to_owned(), "eu@example.org".to_owned()];
         let (result, ()) = tokio::join!(
-            deliver(client, true, &users, "parolă", mail),
+            deliver(client, true, &users, proof, mail),
             fake.run(server, true)
         );
         let seen = seen.lock().unwrap().clone();
@@ -661,6 +695,23 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_token_never_passes_for_a_password() {
+        let (m, token) = (mail(b"x\r\n"), Proof::Token("jeton".into()));
+        let line = format!("AUTH XOAUTH2 {}", base64::STANDARD.encode("user=eu\x01auth=Bearer jeton\x01\x01"));
+        let (r, seen, _) = talk_as(&token, CAPS, vec![], &m).await;
+        assert_eq!((r, &seen[1]), (Ok(()), &line));
+        // Refuzul vine după explicația lui și un rând gol, pentru fiecare nume.
+        let rules = vec![("AUTH", "334 eyJzdGF0dXMiOiI0MDEifQ=="), ("", "535 5.7.8 nu")];
+        let rules = [vec![("EHLO", "250-fals\r\n250 AUTH XOAUTH2"), ("QUIT", "221 pa")], rules].concat();
+        let (r, seen, _) = talk_as(&token, "", rules, &m).await;
+        assert_eq!(r, Err(SendError::Auth("535 5.7.8 nu".into())));
+        assert_eq!((&seen[1], seen[2].as_str(), seen.last().unwrap().as_str()), (&line, "", "QUIT"));
+        let (r, seen, _) = talk_as(&token, "250-AUTH LOGIN PLAIN\r\n", vec![], &m).await;
+        assert!(matches!(r, Err(SendError::Server { temporary: false, .. })));
+        assert_eq!(seen, ["EHLO [127.0.0.1]", "QUIT"]);
     }
 
     #[tokio::test(flavor = "current_thread")]

@@ -35,7 +35,7 @@ struct Now<'a> {
 }
 
 fn needs_user(error: &MailError) -> bool {
-    matches!(error, MailError::Auth | MailError::Certificate | MailError::Keyring(_) | MailError::KeyringLocked)
+    error.needs_login() || matches!(error, MailError::Certificate | MailError::Keyring(_) | MailError::KeyringLocked)
 }
 
 fn face(now: &Now) -> Face {

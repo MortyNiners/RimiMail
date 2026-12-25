@@ -78,6 +78,17 @@ cargo run --release            # aplicația
 cargo run --release -- --demo  # conturi și mesaje inventate, fără internet
 ```
 
+### Conectarea prin browser
+
+Outlook și „Conectează-te cu Google” apar doar dacă programul e compilat cu identificatorul primit la înscrierea
+aplicației la Microsoft, respectiv la Google:
+
+```bash
+RIMIMAIL_MICROSOFT_ID=… RIMIMAIL_GOOGLE_ID=… cargo build --release
+```
+
+`RIMIMAIL_GOOGLE_SECRET` e nevoie doar dacă Google îl cere. Fără ele, Gmail merge cu o parolă de aplicație.
+
 Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utilizatorul curent. Dacă muți programul, rulează
 `--install` din locul nou. Dacă treci la pachet, închide copia veche cu `Ctrl+Q` și rulează o dată
 `rimimail --install`: intrarea din meniu trece la pachet.
