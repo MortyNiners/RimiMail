@@ -49,7 +49,9 @@ sudo apt install ./rimimail_*_amd64.deb
 sudo pacman -U rimimail-*-x86_64.pkg.tar.zst
 ```
 
-RimiMail apare apoi în meniul de aplicații.
+RimiMail apare apoi în meniul de aplicații. O dată pe zi întreabă GitHub care e ultima versiune și o anunță cu un rând
+discret, fără să descarce nimic. Nu trimite nici versiunea ta, nici altceva despre tine; GitHub vede, ca la orice pagină,
+adresa IP. Se oprește din Setări, Comportament.
 
 ## Compilare
 
@@ -95,6 +97,9 @@ Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utiliz
 `--install` din locul nou. Dacă treci la pachet, închide copia veche cu `Ctrl+Q` și rulează o dată
 `rimimail --install`: intrarea din meniu trece la pachet.
 
+Un pachet înnoit de un magazin sau de o distribuție se compilează cu `RIMIMAIL_UPDATES=off`, ca să nu mai anunțe el
+versiunile noi. În Flatpak nu le anunță niciodată.
+
 ## Conturi
 
 Gmail, iCloud și Yahoo cer o **parolă de aplicație**, nu parola obișnuită; fereastra de adăugare a contului arată unde
@@ -128,6 +133,9 @@ Lista completă se deschide cu `?`.
 ## Pentru cine vrea să schimbe ceva
 
 `cargo test` rulează testele; niciunul nu are nevoie de internet sau de un cont.
+
+`scripts/check.sh` verifică tot, de rulat înainte de un pull request: clippy, testele, traducerile și fișierele pentru
+sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verifică singur ce trimite.
 
 | Fișier | Rol |
 |---|---|

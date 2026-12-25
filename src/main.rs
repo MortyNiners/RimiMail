@@ -26,6 +26,8 @@ mod system;
 mod text;
 mod tray;
 mod ui;
+mod update;
+mod web;
 
 use gtk::glib;
 

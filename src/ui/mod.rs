@@ -46,6 +46,7 @@ mod smart;
 mod split;
 mod topbar;
 mod triage;
+mod updates;
 mod tiles;
 mod web_scale;
 mod web_view;

@@ -77,6 +77,12 @@ pub struct Settings {
     pub images: bool,
     /// Limba interfeței, un cod din `i18n::LANGUAGES`; gol = ca sistemul. Se aplică la pornire.
     pub language: String,
+    /// Anunță versiunile noi.
+    pub updates: bool,
+    /// Când s-a întrebat ultima dată (secunde Unix).
+    pub update_checked: i64,
+    /// Ultima versiune aflată; gol = niciuna.
+    pub update_found: String,
 }
 
 /// Între ce limite rămâne lista, oricât s-ar trage de margine.
@@ -105,6 +111,9 @@ impl Default for Settings {
             undo_send: 10,
             images: true,
             language: String::new(),
+            updates: true,
+            update_checked: 0,
+            update_found: String::new(),
         }
     }
 }
@@ -203,6 +212,9 @@ impl Settings {
             undo_send: text("undo-send").parse().ok().filter(|s| UNDO_SENDS.contains(s)).unwrap_or(base.undo_send),
             images: file.boolean(GROUP, "images").unwrap_or(base.images),
             language: Some(text("language")).filter(|code| i18n::known(code).is_some()).unwrap_or(base.language),
+            updates: file.boolean(GROUP, "updates").unwrap_or(base.updates),
+            update_checked: text("update-checked").parse().unwrap_or(base.update_checked),
+            update_found: text("update-found"),
         }
     }
 
@@ -240,6 +252,9 @@ impl Settings {
         file.set_string(GROUP, "undo-send", &self.undo_send.to_string());
         file.set_boolean(GROUP, "images", self.images);
         file.set_string(GROUP, "language", &self.language);
+        file.set_boolean(GROUP, "updates", self.updates);
+        file.set_string(GROUP, "update-checked", &self.update_checked.to_string());
+        file.set_string(GROUP, "update-found", &self.update_found);
         if let Some(folder) = self.save_folder.as_ref().and_then(|f| f.to_str()) {
             file.set_string(GROUP, "save-folder", folder);
         }
@@ -269,7 +284,8 @@ mod tests {
         let s = Settings { theme: Theme::Dark, compact: true, mark_read: MarkRead::After2s, background: false, muted: vec![3, 7],
             reveal: Reveal::Nothing, quiet_until: 1_798_000_000, tray: false,
             sort: Sort::Oldest, look: ListLook::Cards, open_groups: vec![Kind::Notification, Kind::Newsletter], collapsed: vec![2], expanded: vec![1, 4], save_folder: Some("/tmp/Poze și acte = 2026 ".into()),
-            list_width: 512, moving_colors: false, undo_send: 0, images: false, language: "pt_BR".into() };
+            list_width: 512, moving_colors: false, undo_send: 0, images: false, language: "pt_BR".into(),
+            updates: false, update_checked: 1_798_000_000, update_found: "0.2.0".into() };
         assert_eq!(Settings::read(&s.write()), s);
         for sort in [Sort::Newest, Sort::Oldest, Sort::Unread, Sort::Sender, Sort::Subject] {
             let s = Settings { sort, ..Default::default() };
@@ -285,6 +301,8 @@ mod tests {
         file.set_string(GROUP, "list-width", "lată");
         file.set_string(GROUP, "undo-send", "7");
         file.set_string(GROUP, "language", "klingon");
+        file.set_string(GROUP, "updates", "poate");
+        file.set_string(GROUP, "update-checked", "ieri");
         assert_eq!(Settings::read(&file), Settings { muted: vec![1, 2], ..Default::default() });
         file.set_integer(GROUP, "list-width", 9000);
         assert_eq!(Settings::read(&file).list_width, 640);

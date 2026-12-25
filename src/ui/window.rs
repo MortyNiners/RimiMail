@@ -480,6 +480,7 @@ impl Window {
         this.reload_accounts();
         this.apply_tray();
         this.watch_quiet();
+        this.watch_updates();
 
         glib::spawn_future_local(glib::clone!(
             #[weak]
@@ -1077,6 +1078,7 @@ impl Window {
                     self.fetched(asked, result.map_err(|e| e.to_string()));
                 }
             }
+            Event::Newest(version) => self.update_found(version),
             Event::Contents(ids) => self.contents_came(&ids),
             Event::Found { ticket, folder, result } => self.found(ticket, folder, result),
             Event::Body(id, result) => {
@@ -2474,6 +2476,7 @@ impl preferences::Host for Bridge {
             }
             window.apply_settings();
             window.apply_tray();
+            window.show_update();
             if window.settings.borrow().images && !before {
                 window.allow_images();
             }

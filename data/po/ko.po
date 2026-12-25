@@ -2982,6 +2982,16 @@ msgstr ""
 msgid "Aplicația implicită de email"
 msgstr ""
 
+#. en: Announce new versions
+#: src/ui/preferences.rs
+msgid "Anunță versiunile noi"
+msgstr ""
+
+#. en: Asks GitHub once a day. Sends nothing about you.
+#: src/ui/preferences.rs
+msgid "Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."
+msgstr ""
+
 #. en: Reading
 #: src/ui/preferences.rs
 msgid "Citire"
@@ -3509,6 +3519,12 @@ msgstr ""
 #. en: Other folders
 #: src/ui/sidebar.rs
 msgid "Alte dosare"
+msgstr ""
+
+#. en: Version {version} is out
+#: src/ui/sidebar.rs
+#, python-brace-format
+msgid "Versiunea {version} e gata"
 msgstr ""
 
 #. en: Fix

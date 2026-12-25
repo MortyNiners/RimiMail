@@ -47,7 +47,7 @@ use crate::rules;
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
-use crate::text;
+use crate::{text, update};
 use search::Seeker;
 pub use search::{Hits, Quest};
 
@@ -158,6 +158,8 @@ pub enum Command {
     CreateFolder { account: i64, name: String },
     /// Caută pe server. O înlocuiește pe cea de dinainte; fără dosare, doar o oprește.
     Search(Quest),
+    /// Întreabă care e ultima versiune publicată. Dacă se află, urmează `Newest`.
+    LookForUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -205,6 +207,8 @@ pub enum Event {
     /// Răspunsul la `Search`, unul singur pentru fiecare dosar cerut. Mesajele sunt deja în baza de date.
     /// O căutare înlocuită nu mai primește răspunsuri.
     Found { ticket: u64, folder: i64, result: Result<Hits> },
+    /// Ultima versiune publicată, de exemplu „0.2.0”; poate fi chiar cea de acum.
+    Newest(String),
 }
 
 /// De ce nu a plecat un mesaj, în cuvinte pentru utilizator.
@@ -672,6 +676,13 @@ impl Engine {
                 tokio::task::spawn_local(async move {
                     let result = this.send(id).await;
                     this.emit(Event::Sent { draft: id, result });
+                });
+            }
+            Command::LookForUpdate => {
+                tokio::task::spawn_local(async move {
+                    if let Some(version) = update::newest().await {
+                        this.emit(Event::Newest(version));
+                    }
                 });
             }
             Command::Refresh => self.ask_all(|| Request::Refresh),
