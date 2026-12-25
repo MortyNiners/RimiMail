@@ -59,6 +59,7 @@ pub use web_view::ENVIRONMENT as WEB_ENVIRONMENT;
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -127,19 +128,24 @@ pub fn run(demo: bool) -> glib::ExitCode {
         move || running.borrow().window.clone()
     };
     app.connect_activate(glib::clone!(#[strong] window, #[strong] running, #[strong] hidden, move |app| {
+        // Doar prima pornire poate fi ascunsă, chiar dacă nu a reușit.
+        let hidden = hidden.replace(false);
         // Ce a oprit prima pornire (o versiune veche încă deschisă) poate să fi dispărut.
         if window().is_none() {
             start(app, demo, &running);
         }
         if let Some(window) = window()
-            && !hidden.replace(false)
+            && !hidden
         {
             window.present();
         }
     }));
-    app.connect_open(glib::clone!(#[strong] window, move |_, files, _| {
+    app.connect_open(glib::clone!(#[strong] window, #[strong] running, move |app, files, _| {
         // De aici încolo un clic pe iconiță arată fereastra.
         hidden.set(false);
+        if window().is_none() {
+            start(app, demo, &running);
+        }
         let Some(window) = window() else { return };
         for uri in files.iter().map(|f| f.uri()) {
             window.compose_mailto(&uri);
@@ -168,26 +174,28 @@ pub fn run(demo: bool) -> glib::ExitCode {
 /// Deschide datele și fereastra. După un eșec se poate chema din nou.
 fn start(app: &adw::Application, demo: bool, running: &RefCell<Running>) {
     let failures = app.windows();
-    match open(app, demo) {
+    // După un eșec se așteaptă puțin: fereastra cu mesajul nu răspunde în timpul acesta.
+    let patience = Duration::from_secs(if failures.is_empty() { 10 } else { 1 });
+    match open(app, demo, patience) {
         Ok(window) => {
             let hold = Some(app.hold());
             running.replace(Running { window: Some(window), _hold: hold });
-            failures.iter().for_each(|w| w.close());
         }
-        Err(message) => match failures.first() {
-            Some(window) => window.present(),
-            None => show_failure(app, &message),
-        },
+        Err(message) => show_failure(app, &message),
     }
+    failures.iter().for_each(|w| w.close());
 }
 
-fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String> {
+fn open(app: &adw::Application, demo: bool, patience: Duration) -> Result<Rc<window::Window>, String> {
     if demo {
         demo::clean_stale();
+    } else {
+        // Întâi intrarea din meniu: fără ea, o copie oprită mai jos nu ar avea de unde fi pornită din nou.
+        system::install_once();
     }
     if !demo
         && let Some(bus) = app.dbus_connection()
-        && !system::close_old(&bus, std::time::Duration::from_secs(10))
+        && !system::close_old(&bus, patience)
     {
         // traducere: „Ieși” rămâne așa: versiunea aceea e doar în română
         return Err(tr!("Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus.").to_owned());
@@ -207,7 +215,6 @@ fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String
             Ok(used) => attachments::tidy(&attachments::kept_folder(), &used),
             Err(e) => eprintln!("fișierele ciornelor: {e}"),
         }
-        system::install_once();
         system::watch_connectivity(glib::clone!(#[strong] commands, move || {
             let _ = commands.try_send(Command::Reconnect);
         }));

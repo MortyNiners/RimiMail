@@ -222,11 +222,17 @@ fn install_icons(data: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(written)
 }
 
-/// Întâi alături, apoi la locul lui: nimeni nu citește un fișier pe jumătate.
+/// Întâi alături, apoi la locul lui, cu drepturile de dinainte: nimeni nu citește un fișier pe jumătate.
 fn replace_file(path: &Path, content: &[u8]) -> std::io::Result<()> {
-    let fresh = path.with_extension("new");
-    std::fs::write(&fresh, content)?;
-    std::fs::rename(&fresh, path)
+    // Două porniri deodată nu scriu în același loc.
+    let fresh = path.with_extension(format!("{}.new", std::process::id()));
+    let done = std::fs::write(&fresh, content)
+        .and_then(|()| std::fs::metadata(path).map_or(Ok(()), |old| std::fs::set_permissions(&fresh, old.permissions())))
+        .and_then(|()| std::fs::rename(&fresh, path));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&fresh);
+    }
+    done
 }
 
 /// Cine ține iconițele în memorie se uită doar la data dosarului.
@@ -268,7 +274,7 @@ fn rename_old(data: &Path, config: &Path) {
     let new = config.join(format!("autostart/{APP_ID}.desktop"));
     if written_by_us(&old) {
         let moved = match std::fs::read_to_string(&old) {
-            Ok(text) if !new.exists() => std::fs::write(&new, text.replace(OLD_ID, APP_ID)),
+            Ok(text) if !new.exists() => replace_file(&new, text.replace(OLD_ID, APP_ID).as_bytes()),
             Ok(_) => Ok(()),
             Err(e) => Err(e),
         };
@@ -302,16 +308,16 @@ pub fn close_old(bus: &gio::DBusConnection, patience: std::time::Duration) -> bo
     if !running() {
         return true;
     }
+    let until = std::time::Instant::now() + patience;
     let quit = ("quit", Vec::<glib::Variant>::new(), std::collections::HashMap::<String, glib::Variant>::new()).to_variant();
     let path = format!("/{}", OLD_ID.replace('.', "/"));
     let asked = bus.call_sync(
         Some(OLD_ID), &path, "org.freedesktop.Application", "ActivateAction",
-        Some(&quit), None, gio::DBusCallFlags::NO_AUTO_START, 5_000, gio::Cancellable::NONE,
+        Some(&quit), None, gio::DBusCallFlags::NO_AUTO_START, patience.as_millis() as i32, gio::Cancellable::NONE,
     );
     if let Err(e) = asked {
         eprintln!("versiunea veche: {e}");
     }
-    let until = std::time::Instant::now() + patience;
     while running() {
         if std::time::Instant::now() >= until {
             return false;
@@ -574,6 +580,7 @@ mod tests {
 
     #[test]
     fn the_old_name_is_left_behind() {
+        use std::os::unix::fs::PermissionsExt;
         let root = std::env::temp_dir().join(format!("rimimail-renamed-{}", std::process::id()));
         let (data, config) = (root.join("data"), root.join("config"));
         let write = |path: &Path, text: &str| {
@@ -587,8 +594,14 @@ mod tests {
         write(&entry, "[Desktop Entry]\nExec=\"/opt/rimimail\" %u\n");
         write(&icon, "<svg/>");
         write(&start(OLD_ID), &autostart_entry(Path::new("/opt/rimimail")).replace(APP_ID, OLD_ID).replace("enabled=true", "enabled=false"));
-        write(&choices, &format!("[Default Applications]\ntext/html=web.desktop\nx-scheme-handler/mailto={OLD_ID}.desktop\n"));
+        // Alegerile stau adesea în altă parte, printr-o legătură.
+        let kept = root.join("dotfiles/mimeapps.list");
+        write(&kept, &format!("[Default Applications]\ntext/html=web.desktop\nx-scheme-handler/mailto={OLD_ID}.desktop\n"));
+        std::fs::set_permissions(&kept, PermissionsExt::from_mode(0o600)).unwrap();
+        std::os::unix::fs::symlink(&kept, &choices).unwrap();
         rename_old(&data, &config);
+        assert!(choices.is_symlink() && std::fs::read_dir(root.join("dotfiles")).unwrap().count() == 1);
+        assert_eq!(std::fs::metadata(&kept).unwrap().permissions().mode() & 0o777, 0o600);
         assert!(!entry.exists() && !icon.exists() && !start(OLD_ID).exists());
         // Oprită din sistem, rămâne oprită.
         let moved = autostart_entry(Path::new("/opt/rimimail")).replace("enabled=true", "enabled=false");
