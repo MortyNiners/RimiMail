@@ -3018,6 +3018,16 @@ msgstr "システムと同時に起動"
 msgid "Fără fereastră, doar în fundal."
 msgstr "ウィンドウは開かず、バックグラウンドだけで動きます。"
 
+#. en: Default email app
+#: src/ui/preferences.rs
+msgid "Aplicația implicită de email"
+msgstr "デフォルトのメールアプリ"
+
+#. en: In the system settings, under default apps, choose RimiMail for email.
+#: src/ui/preferences.rs
+msgid "În setările sistemului, la aplicațiile implicite, alege RimiMail pentru email."
+msgstr "システムの設定の「デフォルトのアプリ」で、メールにRimiMailを選んでください。"
+
 #. en: Use RimiMail
 #: src/ui/preferences.rs
 msgid "Folosește RimiMail"
@@ -3032,11 +3042,6 @@ msgstr "ほかのアプリのメールアドレスはRimiMailで開きます。"
 #: src/ui/preferences.rs
 msgid "Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici."
 msgstr "ブラウザーなどでメールアドレスをクリックすると、ここで新規メールが開きます。"
-
-#. en: Default email app
-#: src/ui/preferences.rs
-msgid "Aplicația implicită de email"
-msgstr "デフォルトのメールアプリ"
 
 #. en: Announce new versions
 #: src/ui/preferences.rs
@@ -3133,6 +3138,11 @@ msgstr "RimiMailを終了"
 #: src/ui/preferences.rs
 msgid "Închide de tot, și din fundal"
 msgstr "バックグラウンドも含めて完全に終了します"
+
+#. en: The system didn’t accept the change.
+#: src/ui/preferences.rs
+msgid "Sistemul nu a acceptat schimbarea."
+msgstr "システムが変更を受け付けませんでした。"
 
 #. en: Back to the list
 #: src/ui/reader.rs

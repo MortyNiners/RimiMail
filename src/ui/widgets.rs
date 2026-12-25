@@ -410,6 +410,16 @@ pub fn open_file(window: &impl IsA<gtk::Window>, file: &gtk::gio::File) {
 
 /// Nu `UriLauncher` sau `FileLauncher`: programul pornit ar moșteni variabilele făcute pentru WebKit.
 fn launch(widget: &impl IsA<gtk::Widget>, uri: &str) {
+    if crate::system::in_flatpak() {
+        // GLib trece și singur prin portal, dar oprește programul când portalul răspunde cu o eroare.
+        let (uri, display) = (uri.to_owned(), widget.display());
+        glib::spawn_future_local(async move {
+            if let Err(e) = super::attachments::open_by_portal(&uri, false, &display).await {
+                eprintln!("deschiderea adresei: {e}");
+            }
+        });
+        return;
+    }
     let context = super::web_view::launch_context(&widget.display());
     gtk::gio::AppInfo::launch_default_for_uri_async(uri, Some(&context), gtk::gio::Cancellable::NONE, |result| {
         if let Err(e) = result {

@@ -8,6 +8,11 @@ use gtk::{gio, glib};
 
 use crate::APP_ID;
 
+/// Pornit din Flatpak? De acolo multe se cer sistemului prin portaluri, iar fișierele lui nu se văd.
+pub fn in_flatpak() -> bool {
+    Path::new("/.flatpak-info").exists()
+}
+
 // --- notificări ---
 
 /// O notificare de mesaj; cine o cheamă îi spune ce deschide. Rămâne în lista din bara de sus
@@ -16,7 +21,7 @@ pub fn notification(title: &str, body: &str) -> gio::Notification {
     let notification = gio::Notification::new(title);
     if !body.is_empty() {
         let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-        notification.set_body(Some(&body_for(&desktop, Path::new("/.flatpak-info").exists(), body)));
+        notification.set_body(Some(&body_for(&desktop, in_flatpak(), body)));
     }
     notification.set_category(Some("email.arrived"));
     notification
@@ -30,7 +35,11 @@ fn body_for(desktop: &str, flatpak: bool, body: &str) -> String {
 }
 
 /// GNOME are un comutator pentru fiecare aplicație; oprit, notificările se pierd în tăcere.
+/// Din Flatpak nu se poate afla.
 pub fn notifications_blocked() -> bool {
+    if in_flatpak() {
+        return false;
+    }
     const SCHEMA: &str = "org.gnome.desktop.notifications.application";
     let known = gio::SettingsSchemaSource::default().is_some_and(|source| source.lookup(SCHEMA, true).is_some());
     known && !gio::Settings::with_path(SCHEMA, &format!("/org/gnome/desktop/notifications/application/{}/", policy_id(APP_ID))).boolean("enable")
@@ -168,6 +177,49 @@ pub fn set_autostart(on: bool) -> std::io::Result<()> {
     std::fs::write(path, autostart_entry(&program))
 }
 
+/// Din Flatpak fișierul adevărat îl scrie portalul, dacă utilizatorul și sistemul sunt de acord.
+/// Al nostru, din dosarul aplicației, doar ține minte răspunsul: portalul nu poate fi întrebat mai târziu.
+/// `reason`: ce vede utilizatorul dacă e întrebat.
+pub async fn ask_autostart(on: bool, reason: &str) -> Result<(), glib::Error> {
+    let bus = gio::bus_get_future(gio::BusType::Session).await?;
+    let granted = portal_autostart(&bus, on, reason).await?;
+    set_autostart(granted).map_err(|e| glib::Error::new(gio::IOErrorEnum::Failed, &e.to_string()))
+}
+
+async fn portal_autostart(bus: &gio::DBusConnection, on: bool, reason: &str) -> Result<bool, glib::Error> {
+    const PORTAL: &str = "org.freedesktop.portal.Desktop";
+    const PLACE: &str = "/org/freedesktop/portal/desktop";
+    let failed = |text: &str| glib::Error::new(gio::IOErrorEnum::Failed, text);
+    // Răspunsul poate veni înaintea celui la apel, deci se ascultă dinainte, pe calea știută din regula portalului.
+    let token = format!("rimimail_{}", glib::uuid_string_random().replace('-', "_"));
+    let me = bus.unique_name().unwrap_or_default().trim_start_matches(':').replace('.', "_");
+    let (tell, told) = async_channel::bounded(1);
+    let _heard = bus.subscribe_to_signal(
+        Some(PORTAL), Some("org.freedesktop.portal.Request"), Some("Response"),
+        Some(&format!("{PLACE}/request/{me}/{token}")), None, gio::DBusSignalFlags::NONE,
+        move |signal| {
+            let _ = tell.try_send(signal.parameters.clone());
+        },
+    );
+    let options = glib::VariantDict::new(None);
+    options.insert("handle_token", token);
+    options.insert("reason", reason);
+    options.insert("autostart", on);
+    options.insert("commandline", ["rimimail", "--background"].as_slice());
+    let arguments = glib::Variant::tuple_from_iter(["".to_variant(), options.end()]);
+    bus.call_future(
+        Some(PORTAL), PLACE, "org.freedesktop.portal.Background", "RequestBackground",
+        Some(&arguments), None, gio::DBusCallFlags::NONE, -1,
+    ).await?;
+    let answer = told.recv().await.map_err(|e| failed(&e.to_string()))?;
+    match answer.child_value(0).get::<u32>() {
+        Some(0) => Ok(glib::VariantDict::new(Some(&answer.child_value(1))).lookup("autostart").ok().flatten().unwrap_or(false)),
+        // Refuzat de utilizator.
+        Some(1) => Ok(false),
+        _ => Err(failed(&answer.to_string())),
+    }
+}
+
 fn autostart_entry(program: &Path) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName=RimiMail\nIcon={APP_ID}\nExec={} --background\nX-GNOME-Autostart-enabled=true\n",
@@ -254,7 +306,7 @@ const OLD_ID: &str = "org.rimimail.RimiMail";
 /// Ce a rămas în dosarul utilizatorului sub numele vechi trece la cel nou: pornirea automată și
 /// alegerea pentru linkurile `mailto:` se păstrează, iar intrarea din meniu nu apare de două ori.
 pub fn leave_old_name() {
-    if !Path::new("/.flatpak-info").exists() {
+    if !in_flatpak() {
         rename_old(&glib::user_data_dir(), &glib::user_config_dir());
     }
 }
@@ -349,7 +401,7 @@ fn install_in(data: &Path, program: &Path) -> std::io::Result<Vec<PathBuf>> {
 /// Instalarea care se face singură la pornire: nu într-un pachet Flatpak, care le are pe ale lui.
 /// Dacă programul a primit altă iconiță, o înlocuiește pe cea veche.
 pub fn install_once() {
-    if Path::new("/.flatpak-info").exists() {
+    if in_flatpak() {
         return;
     }
     if is_installed() {
@@ -400,7 +452,7 @@ fn packaged_in(mut places: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
 /// înaintea celei din pachet: meniul, notificările și pornirea automată ar deschide mereu copia veche.
 /// Când există pachetul, fișierele acelea se retrag, iar pornirea automată trece la programul lui.
 pub fn make_way_for_package() {
-    if Path::new("/.flatpak-info").exists() {
+    if in_flatpak() {
         return;
     }
     if let Some(program) = packaged() {

@@ -10,6 +10,8 @@ use std::rc::{Rc, Weak};
 use gtk::prelude::*;
 use gtk::{cairo, gio, glib, gsk};
 
+use crate::system;
+
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const WATCHER_PATH: &str = "/StatusNotifierWatcher";
 const ITEM: &str = "org.kde.StatusNotifierItem";
@@ -207,11 +209,21 @@ fn no_pictures() -> glib::Variant {
     glib::Variant::array_from_iter_with_type(picture_type(), std::iter::empty::<glib::Variant>())
 }
 
+/// Un pachet Flatpak nu are voie să ia un nume pe magistrală, deci se înscrie cu cel al conexiunii. Cine ține
+/// bara scoate iconița abia când dispare numele: de aceea iconița are atunci conexiunea ei, închisă odată cu ea.
+fn own_line() -> Result<gio::DBusConnection, glib::Error> {
+    let address = gio::dbus_address_get_for_bus_sync(gio::BusType::Session, gio::Cancellable::NONE)?;
+    let flags = gio::DBusConnectionFlags::AUTHENTICATION_CLIENT | gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION;
+    gio::DBusConnection::for_address_sync(&address, flags, None, gio::Cancellable::NONE)
+}
+
 /// Fișierele iconiței. Extensia din Ubuntu își golește memoria după vreo două minute, dar crede
 /// că ultima iconiță citită încă se încarcă și nu o mai cere: cu nume care se repetă, punctul ar
 /// rămâne și după ce totul e citit. De aceea numele e altul la fiecare schimbare.
 struct Files {
     folder: PathBuf,
+    /// Deosebește pornirile între ele.
+    start: String,
     count: Cell<u32>,
     /// Ultima și cea dinaintea ei, pe care cineva poate încă o citește.
     kept: RefCell<Vec<PathBuf>>,
@@ -221,7 +233,7 @@ impl Files {
     fn write(&self, look: Look) -> String {
         self.count.set(self.count.get() + 1);
         // „-symbolic” îi dă culoarea celorlalte iconițe din bară.
-        let name = format!("rimimail-{}-{}-symbolic", std::process::id(), self.count.get());
+        let name = format!("rimimail-{}-{}-symbolic", self.start, self.count.get());
         let path = self.folder.join(format!("{name}.svg"));
         if let Err(e) = std::fs::create_dir_all(&self.folder).and_then(|()| std::fs::write(&path, look.svg())) {
             eprintln!("iconița din bara de sus: {e}");
@@ -250,6 +262,8 @@ type Run = Box<dyn Fn(Act, Option<String>)>;
 
 pub struct Tray {
     bus: gio::DBusConnection,
+    /// Conexiunea e doar a iconiței.
+    private: bool,
     name: String,
     /// Acțiunea aleasă și, pe Wayland, dreptul de a aduce fereastra în față.
     run: Run,
@@ -277,11 +291,19 @@ impl Tray {
         }
         let count = COUNT.get() + 1;
         COUNT.set(count);
-        let files = Files { folder: glib::user_runtime_dir().join("rimimail"), count: Cell::new(count * 100_000), kept: RefCell::default() };
+        let flatpak = system::in_flatpak();
+        let bus = if flatpak { own_line()? } else { bus.clone() };
+        // Din Flatpak, sistemul vede aceleași fișiere doar în dosarul aplicației.
+        let folder = if flatpak { format!("app/{}/rimimail", crate::APP_ID) } else { "rimimail".to_owned() };
+        let me = bus.unique_name().unwrap_or_default();
+        // Într-un Flatpak programul are mereu același număr de proces.
+        let start = if flatpak { me.trim_start_matches(':').replace('.', "-") } else { std::process::id().to_string() };
+        let files = Files { folder: glib::user_runtime_dir().join(folder), start, count: Cell::new(count * 100_000), kept: RefCell::default() };
         let root = Item::menu(0, "", face.menu.clone());
         let this = Rc::new(Self {
-            bus: bus.clone(),
-            name: format!("{ITEM}-{}-{count}", std::process::id()),
+            name: if flatpak { me.into() } else { format!("{ITEM}-{}-{count}", std::process::id()) },
+            bus,
+            private: flatpak,
             run: Box::new(run),
             icon: RefCell::new(files.write(face.look)),
             face: RefCell::new(face),
@@ -302,16 +324,20 @@ impl Tray {
         // conexiune, iar gio-rs ar opri programul pe loc, cu tot cu ciornele nesalvate. Legat
         // înaintea lor, semnalul acesta le retrage la timp.
         let weak = Rc::downgrade(&this);
-        this.closed.set(Some(bus.connect_local("closed", false, move |_| {
+        this.closed.set(Some(this.bus.connect_local("closed", false, move |_| {
             if let Some(this) = weak.upgrade() {
                 this.let_go();
             }
             None
         })));
+        if flatpak {
+            this.follow_watcher();
+            return Ok(this);
+        }
         // Întâi numele, apoi înscrierea: extensia caută pe loc al cui e.
         let weak = Rc::downgrade(&this);
         this.owner.set(Some(gio::bus_own_name_on_connection(
-            bus,
+            &this.bus,
             &this.name,
             gio::BusNameOwnerFlags::NONE,
             move |_, _| {
@@ -581,6 +607,9 @@ impl Drop for Tray {
         if let Some(closed) = self.closed.take() {
             self.bus.disconnect(closed);
         }
+        if self.private {
+            self.bus.close(gio::Cancellable::NONE, |_| {});
+        }
     }
 }
 
@@ -668,7 +697,7 @@ mod tests {
     #[test]
     fn every_change_of_icon_has_a_new_name() {
         let folder = std::env::temp_dir().join(format!("rimimail-tray-{}", std::process::id()));
-        let files = Files { folder: folder.clone(), count: Cell::default(), kept: RefCell::default() };
+        let files = Files { folder: folder.clone(), start: "1-7".into(), count: Cell::default(), kept: RefCell::default() };
         let names: Vec<_> = [Look::Plain, Look::Unread, Look::Plain, Look::Unread].map(|look| files.write(look)).into();
         let mut single = names.clone();
         single.dedup();

@@ -3018,6 +3018,16 @@ msgstr "开机时启动"
 msgid "Fără fereastră, doar în fundal."
 msgstr "不显示窗口，仅在后台运行。"
 
+#. en: Default email app
+#: src/ui/preferences.rs
+msgid "Aplicația implicită de email"
+msgstr "默认邮件应用"
+
+#. en: In the system settings, under default apps, choose RimiMail for email.
+#: src/ui/preferences.rs
+msgid "În setările sistemului, la aplicațiile implicite, alege RimiMail pentru email."
+msgstr "请在系统设置的默认应用中，将 RimiMail 设为邮件应用。"
+
 #. en: Use RimiMail
 #: src/ui/preferences.rs
 msgid "Folosește RimiMail"
@@ -3032,11 +3042,6 @@ msgstr "RimiMail 会打开其他应用中的邮箱地址。"
 #: src/ui/preferences.rs
 msgid "Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici."
 msgstr "在浏览器或其他地方点击邮箱地址时，会在这里新建邮件。"
-
-#. en: Default email app
-#: src/ui/preferences.rs
-msgid "Aplicația implicită de email"
-msgstr "默认邮件应用"
 
 #. en: Announce new versions
 #: src/ui/preferences.rs
@@ -3133,6 +3138,11 @@ msgstr "退出 RimiMail"
 #: src/ui/preferences.rs
 msgid "Închide de tot, și din fundal"
 msgstr "完全退出，不再在后台运行"
+
+#. en: The system didn’t accept the change.
+#: src/ui/preferences.rs
+msgid "Sistemul nu a acceptat schimbarea."
+msgstr "系统没有接受此更改。"
 
 #. en: Back to the list
 #: src/ui/reader.rs

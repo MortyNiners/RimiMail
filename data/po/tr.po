@@ -3042,6 +3042,16 @@ msgstr "Sistemle birlikte başlat"
 msgid "Fără fereastră, doar în fundal."
 msgstr "Pencere açmadan, yalnızca arka planda."
 
+#. en: Default email app
+#: src/ui/preferences.rs
+msgid "Aplicația implicită de email"
+msgstr "Varsayılan e-posta uygulaması"
+
+#. en: In the system settings, under default apps, choose RimiMail for email.
+#: src/ui/preferences.rs
+msgid "În setările sistemului, la aplicațiile implicite, alege RimiMail pentru email."
+msgstr "Sistem ayarlarında, varsayılan uygulamalar bölümünde, e-posta için RimiMail’i seçin."
+
 #. en: Use RimiMail
 #: src/ui/preferences.rs
 msgid "Folosește RimiMail"
@@ -3056,11 +3066,6 @@ msgstr "Diğer uygulamalardaki e-posta adreslerini RimiMail açar."
 #: src/ui/preferences.rs
 msgid "Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici."
 msgstr "Tarayıcıda veya başka bir yerde bir e-posta adresine tıkladığınızda burada yeni bir ileti açılır."
-
-#. en: Default email app
-#: src/ui/preferences.rs
-msgid "Aplicația implicită de email"
-msgstr "Varsayılan e-posta uygulaması"
 
 #. en: Announce new versions
 #: src/ui/preferences.rs
@@ -3157,6 +3162,11 @@ msgstr "RimiMail’den çık"
 #: src/ui/preferences.rs
 msgid "Închide de tot, și din fundal"
 msgstr "Arka planda da tamamen kapanır"
+
+#. en: The system didn’t accept the change.
+#: src/ui/preferences.rs
+msgid "Sistemul nu a acceptat schimbarea."
+msgstr "Sistem değişikliği kabul etmedi."
 
 #. en: Back to the list
 #: src/ui/reader.rs

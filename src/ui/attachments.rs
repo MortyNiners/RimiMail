@@ -5,13 +5,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 
 use super::glass::{Dye, GlassButton, Optics};
 use super::reader::Ask;
 use super::widgets;
 use crate::model::Part;
-use crate::text;
+use crate::{system, text};
 
 /// Un mesaj poate declara mii de părți; fiecare card e făcut din mai multe widgeturi.
 const MAX_CARDS: usize = 60;
@@ -327,13 +327,7 @@ fn is_browser(app: &gio::AppInfo) -> bool {
 /// Aplicația potrivită; pentru `web`, browserul implicit, chiar dacă fișierele html se deschid
 /// de obicei într-un editor.
 pub fn launch(parent: &gtk::Window, path: PathBuf, web: bool) {
-    let app = if web {
-        gio::AppInfo::default_for_uri_scheme("https")
-    } else {
-        let kind = gio::content_type_guess(Some(&path), None::<&[u8]>).0;
-        app_for(&kind)
-    };
-    let Some(app) = app else {
+    let none = move |parent: &gtk::Window, path: PathBuf| {
         let name = file_name(&path);
         if web {
             return tell(parent, tr!("Nu găsesc niciun browser"), tr!("Alege un browser implicit în setările sistemului."));
@@ -342,9 +336,29 @@ pub fn launch(parent: &gtk::Window, path: PathBuf, web: bool) {
             Some(tr!("Nicio aplicație nu deschide acest fișier")),
             Some(&trf!("„{name}” se poate salva și deschide mai târziu.", name = name)),
         );
-        return offer_save(&alert, parent, path);
+        offer_save(&alert, parent, path);
     };
-    start(parent, &app, path);
+    let kind = gio::content_type_guess(Some(&path), None::<&[u8]>).0;
+    if system::in_flatpak() {
+        // Un XML ar putea ajunge în browser, deci aplicația o alege utilizatorul.
+        let ask = !web && gio::content_type_is_a(&kind, "application/xml");
+        return start_by_portal(parent, path, ask, none);
+    }
+    let app = if web { gio::AppInfo::default_for_uri_scheme("https") } else { app_for(&kind) };
+    match app {
+        Some(app) => start(parent, &app, path),
+        None => none(parent, path),
+    }
+}
+
+/// Din Flatpak nu se văd aplicațiile sistemului; alege portalul. `none`: ce se face când nu poate.
+fn start_by_portal(parent: &gtk::Window, path: PathBuf, ask: bool, none: impl FnOnce(&gtk::Window, PathBuf) + 'static) {
+    glib::spawn_future_local(glib::clone!(#[weak] parent, async move {
+        if let Err(e) = open_by_portal(&gio::File::for_path(&path).uri(), ask, &WidgetExt::display(&parent)).await {
+            eprintln!("deschiderea fișierului: {e}");
+            none(&parent, path);
+        }
+    }));
 }
 
 /// Un eveniment se deschide doar într-un calendar: când nu e niciunul, sistemul ar alege editorul de text.
@@ -353,14 +367,8 @@ pub fn open_calendar(parent: &gtk::Window, path: PathBuf) {
         let alert = adw::AlertDialog::new(Some(tr!("Nicio aplicație de calendar")), Some(tr!("Evenimentul se poate salva și deschide mai târziu.")));
         offer_save(&alert, parent, path);
     };
-    // Din Flatpak nu se văd aplicațiile sistemului; alege portalul.
-    if Path::new("/.flatpak-info").exists() {
-        glib::spawn_future_local(glib::clone!(#[weak] parent, async move {
-            if open_by_portal(&path).await.is_err() {
-                none(&parent, path);
-            }
-        }));
-        return;
+    if system::in_flatpak() {
+        return start_by_portal(parent, path, false, none);
     }
     let known = gio::AppInfo::recommended_for_type("text/calendar");
     let usual = gio::AppInfo::default_for_type("text/calendar", false);
@@ -375,29 +383,39 @@ fn start(parent: &gtk::Window, app: &gio::AppInfo, path: PathBuf) {
     // Aplicațiile snap nu văd dosarele ascunse, deci nici ~/.cache. Portalul le dă acces la fișier.
     let snap = app.commandline().is_some_and(|c| c.to_string_lossy().contains("/snap/bin/"));
     glib::spawn_future_local(glib::clone!(#[weak] parent, #[strong] app, async move {
-        if snap && open_by_portal(&path).await.is_ok() {
+        let uri = gio::File::for_path(&path).uri();
+        if snap && open_by_portal(&uri, false, &WidgetExt::display(&parent)).await.is_ok() {
             return;
         }
         let context = super::web_view::launch_context(&WidgetExt::display(&parent));
-        let uri = gio::File::for_path(&path).uri();
         if let Err(e) = app.launch_uris_future(&[&uri], Some(&context)).await {
             tell(&parent, &trf!("„{name}” nu s-a putut deschide", name = file_name(&path)), e.message());
         }
     }));
 }
 
-async fn open_by_portal(path: &Path) -> Result<(), glib::Error> {
+/// Un fișier (portalul îl primește deschis) sau o adresă. `ask`: utilizatorul alege aplicația, chiar dacă
+/// există una obișnuită.
+pub async fn open_by_portal(uri: &str, ask: bool, display: &gdk::Display) -> Result<(), glib::Error> {
     let failed = |e: std::io::Error| glib::Error::new(gio::IOErrorEnum::Failed, &e.to_string());
     let bus = gio::bus_get_future(gio::BusType::Session).await?;
     let files = gio::UnixFDList::new();
-    let handle = files.append(std::fs::File::open(path).map_err(failed)?)?;
-    let options = glib::VariantDict::new(None).end();
-    let arguments = glib::Variant::tuple_from_iter(["".to_variant(), glib::variant::Handle(handle).to_variant(), options]);
+    let (method, target) = match gio::File::for_uri(uri).path() {
+        Some(path) => ("OpenFile", glib::variant::Handle(files.append(std::fs::File::open(path).map_err(failed)?)?).to_variant()),
+        None => ("OpenURI", uri.to_variant()),
+    };
+    let options = glib::VariantDict::new(None);
+    options.insert("ask", ask);
+    // Fără el, pe Wayland aplicația deschisă rămâne în spatele ferestrei noastre.
+    if let Some(token) = display.app_launch_context().startup_notify_id(None::<&gio::AppInfo>, &[]) {
+        options.insert("activation_token", token.as_str());
+    }
+    let arguments = glib::Variant::tuple_from_iter(["".to_variant(), target, options.end()]);
     bus.call_with_unix_fd_list_future(
         Some("org.freedesktop.portal.Desktop"),
         "/org/freedesktop/portal/desktop",
         "org.freedesktop.portal.OpenURI",
-        "OpenFile",
+        method,
         Some(&arguments),
         None,
         gio::DBusCallFlags::NONE,
@@ -429,11 +447,18 @@ pub fn save_in(last: Option<PathBuf>, chosen: impl Fn(&Path) + 'static) {
 }
 
 fn last_folder() -> Option<gio::File> {
+    // Portalul își amintește singur, iar dosarele date de el nu au cale adevărată.
+    if system::in_flatpak() {
+        return None;
+    }
     let known = PLACES.with_borrow(|p| p.last.clone()).filter(|folder| folder.is_dir());
     known.or_else(|| glib::user_special_dir(glib::UserDirectory::Downloads)).map(gio::File::for_path)
 }
 
 fn remember(folder: Option<gio::File>) {
+    if system::in_flatpak() {
+        return;
+    }
     let Some(folder) = folder.and_then(|f| f.path()) else { return };
     let changed = PLACES.with_borrow_mut(|p| p.last.replace(folder.clone()).as_ref() != Some(&folder));
     PLACES.with_borrow(|p| {
