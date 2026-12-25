@@ -257,7 +257,7 @@ msgstr "Microsoft reconnaît votre compte, mais n’ouvre pas la boîte mail. V�
 #. en: The server is busy right now. Try again in a few minutes.
 #: src/imap.rs
 msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
-msgstr ""
+msgstr "Le serveur est occupé en ce moment. Réessayez dans quelques minutes."
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
@@ -455,7 +455,7 @@ msgstr "La connexion n’a pas été terminée dans le navigateur. Réessayez."
 #. en: RimiMail couldn’t understand the server’s reply. Try again.
 #: src/oauth.rs src/smtp.rs
 msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
-msgstr ""
+msgstr "RimiMail n’a pas compris la réponse du serveur. Réessayez."
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -544,7 +544,7 @@ msgstr "{size} o"
 #: src/text.rs
 #, python-brace-format
 msgid "{size} KB"
-msgstr "{size} Ko"
+msgstr "{size} ko"
 
 #. en: {size} MB
 #: src/text.rs
@@ -1840,7 +1840,7 @@ msgstr "Certaines dates sont différentes."
 #. en: The file also has other events.
 #: src/ui/invite.rs
 msgid "Fișierul are și alte evenimente."
-msgstr ""
+msgstr "Le fichier contient aussi d’autres événements."
 
 #. en: Organizer: {name}
 #: src/ui/invite.rs
@@ -1862,7 +1862,7 @@ msgstr "Expéditeur inconnu"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Mesajul vine de la {sender}, nu de la {address}"
-msgstr ""
+msgstr "Message envoyé par {sender}, et non par {address}"
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1921,7 +1921,7 @@ msgstr "{name} participe"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă"
-msgstr ""
+msgstr "{name} participera peut-être"
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -2042,7 +2042,7 @@ msgstr "{name} participe à « {title} », {when}."
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name} participera peut-être à « {title} », {when}."
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
@@ -2481,7 +2481,7 @@ msgstr "Avec --demo : afficher aussi l’icône de la barre supérieure"
 #. „Ieși” rămâne așa: versiunea aceea e doar în română
 #: src/ui/mod.rs
 msgid "Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus."
-msgstr ""
+msgstr "L’ancienne version de RimiMail est encore en train de se fermer. Patientez un instant, puis relancez RimiMail. Si elle ne se ferme pas toute seule, choisissez « Ieși » (Quitter) depuis son icône dans la barre supérieure."
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs
@@ -3838,12 +3838,12 @@ msgstr "Trop tard : le déplacement a déjà atteint le serveur"
 #. en: The new rule was deleted
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă"
-msgstr ""
+msgstr "La nouvelle règle a été supprimée"
 
 #. en: The new rule was deleted, but the messages stay where they were moved
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
-msgstr ""
+msgstr "La nouvelle règle a été supprimée, mais les messages restent là où ils ont été déplacés"
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs

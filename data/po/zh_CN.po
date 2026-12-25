@@ -257,7 +257,7 @@ msgstr "Microsoft 能识别你的账户，但无法打开邮箱。请在 Outlook
 #. en: The server is busy right now. Try again in a few minutes.
 #: src/imap.rs
 msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
-msgstr ""
+msgstr "服务器正忙。请几分钟后重试。"
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
@@ -455,7 +455,7 @@ msgstr "浏览器中的登录没有完成。请重试。"
 #. en: RimiMail couldn’t understand the server’s reply. Try again.
 #: src/oauth.rs src/smtp.rs
 msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
-msgstr ""
+msgstr "RimiMail 无法识别服务器的回复。请重试。"
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -1829,7 +1829,7 @@ msgstr "部分日期的安排有所不同。"
 #. en: The file also has other events.
 #: src/ui/invite.rs
 msgid "Fișierul are și alte evenimente."
-msgstr ""
+msgstr "此文件中还有其他活动。"
 
 #. en: Organizer: {name}
 #: src/ui/invite.rs
@@ -1851,7 +1851,7 @@ msgstr "未知发件人"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Mesajul vine de la {sender}, nu de la {address}"
-msgstr ""
+msgstr "此邮件来自 {sender}，而不是 {address}"
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1910,7 +1910,7 @@ msgstr "{name} 会参加"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă"
-msgstr ""
+msgstr "{name} 可能会参加"
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -2026,7 +2026,7 @@ msgstr "{name} 会参加“{title}”，时间：{when}。"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name} 可能会参加“{title}”，时间：{when}。"
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
@@ -2462,7 +2462,7 @@ msgstr "与 --demo 一起使用：同时显示顶栏图标"
 #. „Ieși” rămâne așa: versiunea aceea e doar în română
 #: src/ui/mod.rs
 msgid "Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus."
-msgstr ""
+msgstr "旧版 RimiMail 仍在退出。请稍等片刻，然后重新启动 RimiMail。如果旧版没有自行退出，请点击它的顶栏图标，然后选择“Ieși”（退出）。"
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs
@@ -3803,12 +3803,12 @@ msgstr "来不及了：移动已在服务器上生效"
 #. en: The new rule was deleted
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă"
-msgstr ""
+msgstr "新规则已删除"
 
 #. en: The new rule was deleted, but the messages stay where they were moved
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
-msgstr ""
+msgstr "新规则已删除，但邮件仍保留在移动后的位置"
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs

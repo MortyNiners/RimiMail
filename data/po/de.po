@@ -51,7 +51,7 @@ msgstr "der Server erlaubt das Verschieben von Nachrichten nicht"
 #. en: The server cannot permanently delete only the chosen messages.
 #: src/engine.rs
 msgid "Serverul nu poate șterge definitiv doar mesajele alese."
-msgstr "Der Server kann nicht nur die ausgewählten Nachrichten endgültig löschen."
+msgstr "Der Server kann die ausgewählten Nachrichten nicht einzeln endgültig löschen."
 
 #. en: There is no disk space left for this message.
 #: src/engine.rs
@@ -257,7 +257,7 @@ msgstr "Microsoft erkennt dein Konto, öffnet aber das Postfach nicht. Prüfe au
 #. en: The server is busy right now. Try again in a few minutes.
 #: src/imap.rs
 msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
-msgstr ""
+msgstr "Der Server ist gerade ausgelastet. Versuche es in ein paar Minuten erneut."
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
@@ -455,7 +455,7 @@ msgstr "Die Anmeldung im Browser wurde nicht abgeschlossen. Versuche es erneut."
 #. en: RimiMail couldn’t understand the server’s reply. Try again.
 #: src/oauth.rs src/smtp.rs
 msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
-msgstr ""
+msgstr "RimiMail hat die Antwort des Servers nicht verstanden. Versuche es erneut."
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -1840,7 +1840,7 @@ msgstr "Einige Termine weichen ab."
 #. en: The file also has other events.
 #: src/ui/invite.rs
 msgid "Fișierul are și alte evenimente."
-msgstr ""
+msgstr "Die Datei enthält auch andere Termine."
 
 #. en: Organizer: {name}
 #: src/ui/invite.rs
@@ -1862,7 +1862,7 @@ msgstr "Unbekannter Absender"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Mesajul vine de la {sender}, nu de la {address}"
-msgstr ""
+msgstr "Die Nachricht kommt von {sender}, nicht von {address}"
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1921,7 +1921,7 @@ msgstr "{name} nimmt teil"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă"
-msgstr ""
+msgstr "{name} nimmt vielleicht teil"
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -2042,7 +2042,7 @@ msgstr "{name} nimmt an „{title}“ teil, {when}."
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name} nimmt vielleicht an „{title}“ teil, {when}."
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
@@ -2481,7 +2481,7 @@ msgstr "Mit --demo: auch das Symbol in der oberen Leiste"
 #. „Ieși” rămâne așa: versiunea aceea e doar în română
 #: src/ui/mod.rs
 msgid "Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus."
-msgstr ""
+msgstr "Die ältere Version von RimiMail wird noch beendet. Warte einen Moment und starte RimiMail dann erneut. Falls sie sich nicht von selbst beendet, wähle „Ieși“ (Beenden) über ihr Symbol in der oberen Leiste."
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs
@@ -3838,12 +3838,12 @@ msgstr "Zu spät: Die Änderung ist schon auf dem Server"
 #. en: The new rule was deleted
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă"
-msgstr ""
+msgstr "Die neue Regel wurde gelöscht"
 
 #. en: The new rule was deleted, but the messages stay where they were moved
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
-msgstr ""
+msgstr "Die neue Regel wurde gelöscht, aber die Nachrichten bleiben verschoben"
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs

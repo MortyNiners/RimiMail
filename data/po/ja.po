@@ -257,7 +257,7 @@ msgstr "Microsoftはアカウントを認識していますが、メールボッ
 #. en: The server is busy right now. Try again in a few minutes.
 #: src/imap.rs
 msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
-msgstr ""
+msgstr "サーバーが混み合っています。数分後にもう一度お試しください。"
 
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
@@ -455,7 +455,7 @@ msgstr "ブラウザーでのログインが完了しませんでした。もう
 #. en: RimiMail couldn’t understand the server’s reply. Try again.
 #: src/oauth.rs src/smtp.rs
 msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
-msgstr ""
+msgstr "RimiMailはサーバーの応答を解釈できませんでした。もう一度お試しください。"
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -1829,7 +1829,7 @@ msgstr "一部の日程は異なります。"
 #. en: The file also has other events.
 #: src/ui/invite.rs
 msgid "Fișierul are și alte evenimente."
-msgstr ""
+msgstr "このファイルにはほかの予定も含まれています。"
 
 #. en: Organizer: {name}
 #: src/ui/invite.rs
@@ -1851,7 +1851,7 @@ msgstr "差出人不明"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Mesajul vine de la {sender}, nu de la {address}"
-msgstr ""
+msgstr "このメールの差出人は{address}ではなく{sender}です"
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1910,7 +1910,7 @@ msgstr "{name}さんは出席します"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă"
-msgstr ""
+msgstr "{name}さんの出席は未定です"
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -2026,7 +2026,7 @@ msgstr "{name}は「{title}」に出席します。日時: {when}"
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "Poate că {name} participă la „{title}”, {when}."
-msgstr ""
+msgstr "{name}は「{title}」への出席が未定です。日時: {when}"
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
@@ -2462,7 +2462,7 @@ msgstr "--demoと併用: トップバーのアイコンも表示"
 #. „Ieși” rămâne așa: versiunea aceea e doar în română
 #: src/ui/mod.rs
 msgid "Versiunea mai veche de RimiMail încă se închide. Așteaptă puțin, apoi pornește RimiMail din nou. Dacă nu se închide singură, alege „Ieși” din iconița ei din bara de sus."
-msgstr ""
+msgstr "古いバージョンのRimiMailがまだ終了していません。少し待ってから、RimiMailをもう一度起動してください。自動的に終了しない場合は、トップバーにある古いバージョンのアイコンから「Ieși」（終了）を選んでください。"
 
 #. en: Can’t open {path}.\n{e}
 #: src/ui/mod.rs
@@ -3803,12 +3803,12 @@ msgstr "元に戻せません。移動はすでにサーバーに反映されて
 #. en: The new rule was deleted
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă"
-msgstr ""
+msgstr "新しいルールを削除しました"
 
 #. en: The new rule was deleted, but the messages stay where they were moved
 #: src/ui/triage.rs
 msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
-msgstr ""
+msgstr "新しいルールは削除しましたが、メールは移動先に残っています"
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs
