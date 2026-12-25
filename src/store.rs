@@ -560,7 +560,8 @@ impl Store {
         let mut sql = format!("{MESSAGE_SELECT} WHERE m.target IS NULL");
         sql += if filter.scope == Scope::Snoozed { " AND m.asleep" } else { NOT_ASLEEP };
         let mut args: Vec<Box<dyn ToSql>> = Vec::new();
-        let query = fts_query(&filter.text);
+        let (matched, words) = search(&filter.text, false);
+        let words = words.into_iter().map(|word| Box::new(word) as Box<dyn ToSql>);
         match filter.scope {
             Scope::Role(role) => {
                 sql += " AND f.role = ?";
@@ -571,8 +572,8 @@ impl Store {
                 args.push(Box::new(id));
             }
             Scope::Everywhere => {
-                let mut found = if query.is_some() { FTS_MATCH } else { "" }.to_owned();
-                args.extend(query.iter().map(|q| Box::new(q.clone()) as Box<dyn ToSql>));
+                let mut found = matched.clone();
+                args.extend(words.clone());
                 if filter.starred {
                     // La Gmail copiile sunt același mesaj, deci hotărăște cea mai proaspătă; în
                     // rest fiecare copie are steaua ei.
@@ -617,9 +618,9 @@ impl Store {
             sql += &format!(" AND {WHEN} < ?");
             args.push(Box::new(until));
         }
-        if let Some(query) = query.filter(|_| filter.scope != Scope::Everywhere) {
-            sql += FTS_MATCH;
-            args.push(Box::new(query));
+        if filter.scope != Scope::Everywhere {
+            sql += &matched;
+            args.extend(words);
         }
         sql += &match filter.sort {
             // La cele amânate contează care se întoarce prima.
@@ -789,18 +790,18 @@ impl Store {
     /// Expeditori (nume, adresă) care se potrivesc cu textul, cei mai recenți primii. Fără cei
     /// din Spam, fiindcă lista completează și destinatarii unui mesaj nou.
     pub fn senders(&self, text: &str, limit: u32) -> Result<Vec<(String, String)>> {
-        let query = fts_query(text).map(|q| format!("{{from_name from_addr}} : ({q})"));
+        let (matched, words) = search(text, true);
+        let mut args: Vec<&dyn ToSql> = words.iter().map(|word| word as &dyn ToSql).collect();
+        args.push(&limit);
         self.db
-            .prepare(
-                "SELECT from_name, from_addr FROM messages
-                 WHERE from_addr <> '' AND target IS NULL
-                   AND folder_id IN (SELECT id FROM folders
-                                     WHERE role NOT IN ('junk', 'trash', 'sent', 'drafts'))
-                   AND (?1 IS NULL OR id IN
-                       (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?1))
-                 GROUP BY lower(from_addr) ORDER BY max(date) DESC LIMIT ?2",
-            )?
-            .query_map(params![query, limit], |r| Ok((short(r.get(0)?, MAX_NAME), addresses(r.get(1)?))))?
+            .prepare(&format!(
+                "SELECT m.from_name, m.from_addr FROM messages m
+                 WHERE m.from_addr <> '' AND m.target IS NULL
+                   AND m.folder_id IN (SELECT id FROM folders
+                                       WHERE role NOT IN ('junk', 'trash', 'sent', 'drafts')){matched}
+                 GROUP BY lower(m.from_addr) ORDER BY max(m.date) DESC LIMIT ?"
+            ))?
+            .query_map(params_from_iter(args), |r| Ok((short(r.get(0)?, MAX_NAME), addresses(r.get(1)?))))?
             .collect()
     }
 
@@ -1772,9 +1773,9 @@ impl Store {
                     role: Role::Drafts,
                     header: Header {
                         from_name: if names.is_empty() {
-                            "Fără destinatar".to_owned()
+                            tr!("Fără destinatar").to_owned()
                         } else {
-                            format!("Către: {}", names.join(", "))
+                            text::addressed(&names.join(", "))
                         },
                         subject: r.get(3)?,
                         date: r.get(5)?,
@@ -2220,15 +2221,27 @@ fn preview(body: &str) -> String {
     out
 }
 
-/// Transformă textul scris de utilizator într-o interogare FTS5 sigură:
-/// fiecare cuvânt e pus între ghilimele și căutat ca prefix.
-fn fts_query(text: &str) -> Option<String> {
-    let words: Vec<String> = text
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(|w| format!("\"{w}\"*"))
-        .collect();
-    (!words.is_empty()).then(|| words.join(" "))
+/// Condiția pentru textul căutat și valorile ei, goale când textul nu are niciun cuvânt. Fiecare
+/// cuvânt e pus între ghilimele, deci e sigur, și căutat ca prefix.
+fn search(text: &str, only_sender: bool) -> (String, Vec<String>) {
+    let words: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    if words.is_empty() {
+        return Default::default();
+    }
+    // Chineza și japoneza nu au spații, iar FTS5 ar găsi numai începutul unui rând întreg de semne.
+    // Căutarea literă cu literă e mai lentă, dar găsește tot.
+    if words.iter().any(|word| word.contains(text::unspaced)) {
+        let rest = if only_sender { "" } else { " || ' ' || m.subject || ' ' || coalesce(m.body, '')" };
+        let one = format!(" AND instr(lower(m.from_name || ' ' || m.from_addr{rest}), lower(?)) > 0");
+        // SQLite refuză o condiție cu prea multe părți.
+        let words: Vec<String> = words.into_iter().take(50).map(str::to_owned).collect();
+        return (one.repeat(words.len()), words);
+    }
+    let mut query = words.iter().map(|word| format!("\"{word}\"*")).collect::<Vec<_>>().join(" ");
+    if only_sender {
+        query = format!("{{from_name from_addr}} : ({query})");
+    }
+    (FTS_MATCH.to_owned(), vec![query])
 }
 
 #[cfg(test)]
@@ -3618,6 +3631,26 @@ mod tests {
         assert_eq!(find("3@example.com"), ["Factura"]);
         assert!(find("\" OR * NEAR(").is_empty());
         assert_eq!(find("  ").len(), 3);
+    }
+
+    #[test]
+    fn chinese_and_japanese_are_found_inside_a_line() {
+        let (mut s, account, _) = sample();
+        let folder = s.folder(account, "INBOX").unwrap().id;
+        s.insert_headers(folder, &[header(90, "田中さくら", "明日の会議室について"), header(91, "김민수", "내일 회의 자료")]).unwrap();
+        let find = |t: &str| subjects(&s, Filter { text: t.into(), ..Default::default() });
+        for text in ["会議室", "明日", "さくら 会議", "会議 90@Example"] {
+            assert_eq!(find(text), ["明日の会議室について"], "{text}");
+            assert_eq!(subjects(&s, Filter { text: text.into(), scope: Scope::Everywhere, ..Default::default() }).len(), 1, "{text}");
+        }
+        assert!(find("会議 Factura").is_empty() && find("会社").is_empty());
+        assert_eq!(find("회의"), ["내일 회의 자료"]);
+        assert_eq!(s.senders("さくら", 5).unwrap(), [("田中さくら".to_owned(), "90@example.com".to_owned())]);
+        assert!(s.senders("会議", 5).unwrap().is_empty()); // doar expeditorul contează
+        assert!(find(&"会 ".repeat(5000)).len() <= 1);
+        let id = s.messages(&Filter { text: "明日".into(), ..Default::default() }).unwrap()[0].id;
+        s.set_body(id, "資料は後で送ります").unwrap();
+        assert_eq!(find("後で").len(), 1);
     }
 
     #[test]

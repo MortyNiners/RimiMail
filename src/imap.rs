@@ -102,22 +102,22 @@ impl MailError {
 impl fmt::Display for MailError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Auth => f.write_str("Serverul nu acceptă adresa sau parola."),
-            Self::Network => f.write_str("Serverul nu răspunde. Verifică internetul și adresa serverului."),
-            Self::Certificate => f.write_str("Conexiunea nu e sigură: certificatul serverului nu e valid."),
-            Self::Server(m) => write!(f, "Serverul a răspuns cu o eroare: {m}"),
-            Self::Keyring(m) => write!(f, "Keyring-ul sistemului nu e disponibil: {m}"),
-            Self::KeyringLocked => f.write_str("Keyring-ul sistemului e blocat."),
-            Self::Storage(m) => write!(f, "Eroare la baza de date locală: {m}"),
-            Self::Duplicate => f.write_str("Acest cont este deja adăugat."),
-            Self::Gone => f.write_str("Mesajul nu mai există pe server."),
+            Self::Auth => f.write_str(tr!("Serverul nu acceptă adresa sau parola.")),
+            Self::Network => f.write_str(tr!("Serverul nu răspunde. Verifică internetul și adresa serverului.")),
+            Self::Certificate => f.write_str(tr!("Conexiunea nu e sigură: certificatul serverului nu e valid.")),
+            Self::Server(m) => f.write_str(&trf!("Serverul a răspuns cu o eroare: {error}", error = m)),
+            Self::Keyring(m) => f.write_str(&trf!("Keyring-ul sistemului nu e disponibil: {error}", error = m)),
+            Self::KeyringLocked => f.write_str(tr!("Keyring-ul sistemului e blocat.")),
+            Self::Storage(m) => f.write_str(&trf!("Eroare la baza de date locală: {error}", error = m)),
+            Self::Duplicate => f.write_str(tr!("Acest cont este deja adăugat.")),
+            Self::Gone => f.write_str(tr!("Mesajul nu mai există pe server.")),
             Self::NoFolder(place) => f.write_str(match place {
-                Place::Archive => "Contul nu are un dosar de arhivă.",
-                Place::Trash => "Contul nu are un coș de gunoi.",
-                Place::Junk => "Contul nu are un dosar pentru spam.",
-                Place::Inbox => "Contul nu are un Inbox.",
-                Place::Folder(_) => "Dosarul ales nu mai există.",
-                Place::Delete => "Mesajul nu se poate șterge definitiv.",
+                Place::Archive => tr!("Contul nu are un dosar de arhivă."),
+                Place::Trash => tr!("Contul nu are un coș de gunoi."),
+                Place::Junk => tr!("Contul nu are un dosar pentru spam."),
+                Place::Inbox => tr!("Contul nu are un Inbox."),
+                Place::Folder(_) => tr!("Dosarul ales nu mai există."),
+                Place::Delete => tr!("Mesajul nu se poate șterge definitiv."),
             }),
             Self::Refused(reason) => f.write_str(reason),
         }
@@ -128,7 +128,7 @@ impl fmt::Display for MailError {
 fn explained(text: &str) -> String {
     let Some((_, info)) = text.split_once("info: ") else { return text.to_owned() };
     let said = info.strip_prefix("Some(\"").and_then(|t| t.strip_suffix("\")"));
-    said.map_or_else(|| "fără explicații".to_owned(), |t| t.replace("\\\"", "\"").replace("\\\\", "\\"))
+    said.map_or_else(|| tr!("fără explicații").to_owned(), |t| t.replace("\\\"", "\"").replace("\\\\", "\\"))
 }
 
 impl From<ImapError> for MailError {
@@ -191,28 +191,28 @@ impl Folders {
         let refuse = |why: &str| Err(MailError::Refused(why.to_owned()));
         let parts: Vec<String> = wanted.split('/').map(|part| text::header_line(part, usize::MAX)).collect();
         if parts.iter().any(String::is_empty) {
-            return refuse("Scrie un nume pentru dosar.");
+            return refuse(tr!("Scrie un nume pentru dosar."));
         }
         if parts.len() > 1 && self.delimiter.is_none() {
-            return refuse("Acest cont nu poate avea dosare în alte dosare.");
+            return refuse(tr!("Acest cont nu poate avea dosare în alte dosare."));
         }
         let forbidden = |c: char| matches!(c, '*' | '%' | '\\' | '"') || c.is_control() || text::turns_text(c);
         if let Some(bad) = wanted.chars().find(|c| forbidden(*c) || (*c != '/' && Some(*c) == self.delimiter)) {
-            return refuse(&format!("Numele dosarului nu poate conține „{bad}”."));
+            return refuse(&trf!("Numele dosarului nu poate conține „{sign}”.", sign = bad));
         }
         if parts[0].starts_with(['#', '~', '[']) || parts[0].eq_ignore_ascii_case("INBOX") {
-            return refuse("Acest nume e păstrat de server. Alege altul.");
+            return refuse(tr!("Acest nume e păstrat de server. Alege altul."));
         }
         let title = parts.join(" / ");
         if title.chars().count() > 100 {
-            return refuse("Numele dosarului e prea lung.");
+            return refuse(tr!("Numele dosarului e prea lung."));
         }
         let between = self.delimiter.map(String::from).unwrap_or_default();
         let name = parts.iter().map(|part| to_utf7(part)).collect::<Vec<_>>().join(&between);
         let name = format!("{}{name}", self.prefix);
         let same = |f: &Listed| f.name.eq_ignore_ascii_case(&name) || f.title.to_lowercase() == title.to_lowercase();
         if self.all.iter().any(same) {
-            return refuse("Există deja un dosar cu acest nume.");
+            return refuse(tr!("Există deja un dosar cu acest nume."));
         }
         Ok(name)
     }
@@ -384,7 +384,7 @@ impl<S: Io> Session<S> {
                         if *status == Status::Ok {
                             return Ok(());
                         }
-                        let text = outcome.information.as_deref().unwrap_or("comandă refuzată");
+                        let text = outcome.information.as_deref().unwrap_or(tr!("comandă refuzată"));
                         return Err(MailError::Server(text.to_owned()));
                     }
                     Response::Data { status: Status::Bye, .. } => return Err(MailError::Network),
@@ -485,7 +485,7 @@ impl<S: Io> Session<S> {
         })
         .await?;
         // Fără niciun rezultat vine un rând gol; lipsa lui nu spune nimic.
-        found.ok_or_else(|| MailError::Server("căutare fără răspuns".into()))
+        found.ok_or_else(|| MailError::Server(tr!("căutare fără răspuns").into()))
     }
 
     /// Adresele cărora le sunt trimise ultimele `window` mesaje din dosar.
@@ -703,7 +703,7 @@ impl<S: Io> Session<S> {
         if has_text(&raw) {
             return Ok(raw);
         }
-        Err(MailError::Refused("Serverul a trimis mesajul fără conținut. Încearcă mai târziu.".into()))
+        Err(MailError::Refused(tr!("Serverul a trimis mesajul fără conținut. Încearcă mai târziu.").into()))
     }
 
     /// O secțiune a mesajului (goală: tot), pe bucăți: fiecare are timpul ei, iar în memorie stă
@@ -740,7 +740,7 @@ impl<S: Io> Session<S> {
 
     /// Mesajul întreg.
     pub async fn whole(&mut self, uid: u32) -> Result<Vec<u8>> {
-        let too_large = || MailError::Refused("Mesajul are peste 60 MB și nu se poate descărca aici.".into());
+        let too_large = || MailError::Refused(tr!("Mesajul are peste 60 MB și nu se poate descărca aici.").into());
         let mut size = None;
         self.run(TIMEOUT, &format!("UID FETCH {uid} (UID RFC822.SIZE)"), |r| {
             if let Some(Item { uid: Some(got), size: Some(n), .. }) = item(r)
@@ -839,7 +839,7 @@ impl<S: Io> Session<S> {
                 match data.parsed() {
                     Response::Continue { .. } => return Ok(id),
                     Response::Done { tag, outcome, .. } if *tag == id => {
-                        let text = outcome.information.as_deref().unwrap_or("salvare refuzată");
+                        let text = outcome.information.as_deref().unwrap_or(tr!("salvare refuzată"));
                         return Err(MailError::Server(text.to_owned()));
                     }
                     Response::MailboxData(MailboxDatum::Exists(_)) | Response::Expunge(_) => {
@@ -861,7 +861,7 @@ impl<S: Io> Session<S> {
                 if let Response::Done { tag, status, outcome } = data.parsed()
                     && *tag == id
                 {
-                    let text = outcome.information.as_deref().unwrap_or("salvare refuzată");
+                    let text = outcome.information.as_deref().unwrap_or(tr!("salvare refuzată"));
                     return match status {
                         Status::Ok => Ok(()),
                         _ => Err(MailError::Server(text.to_owned())),
@@ -1164,7 +1164,7 @@ fn to_utf7(name: &str) -> String {
 /// Numele unui dosar, pregătit pentru comandă.
 fn quote(name: &str) -> Result<String> {
     if name.contains(['\r', '\n', '\0']) {
-        return Err(MailError::Server("nume de dosar nevalid".into()));
+        return Err(MailError::Server(tr!("nume de dosar nevalid").into()));
     }
     Ok(format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\"")))
 }
@@ -1527,7 +1527,7 @@ fn part_name(part: &MessagePart, mime: &str) -> String {
         return safe_name(name);
     }
     if let Some(message) = part.nested() {
-        let subject = message.headers().subject().unwrap_or("mesaj").replace(['/', '\\'], " ");
+        let subject = message.headers().subject().unwrap_or(tr!("fișier" => "mesaj")).replace(['/', '\\'], " ");
         return safe_name(&format!("{subject}.eml"));
     }
     let extension = match mime {
@@ -1544,7 +1544,7 @@ fn part_name(part: &MessagePart, mime: &str) -> String {
         "message/rfc822" => ".eml",
         _ => "",
     };
-    let kind = if mime.starts_with("image/") { "imagine" } else { "atașament" };
+    let kind = if mime.starts_with("image/") { tr!("fișier" => "imagine") } else { tr!("fișier" => "atașament") };
     format!("{kind}{extension}")
 }
 
@@ -1560,7 +1560,7 @@ fn safe_name(name: &str) -> String {
     let last = clean.rsplit(['/', '\\']).find(|part| !part.trim_matches(edge).is_empty()).unwrap_or_default();
     let name = last.trim_matches(edge);
     if name.is_empty() {
-        return "atașament".into();
+        return tr!("fișier" => "atașament").into();
     }
     if name.len() <= MAX_FILE_NAME {
         return name.to_owned();
@@ -1591,7 +1591,7 @@ pub fn save_source(raw: &[u8], dir: &Path) -> std::io::Result<PathBuf> {
     let msg = MessageParser::default().parse_headers(raw);
     let subject = msg.as_ref().and_then(|m| m.subject()).unwrap_or_default();
     let subject = text::header_line(&subject.replace(['/', '\\'], " "), MAX_SUBJECT);
-    let subject = if subject.is_empty() { "mesaj" } else { &subject };
+    let subject = if subject.is_empty() { tr!("fișier" => "mesaj") } else { &subject };
     let path = private_dir(dir)?.join(safe_name(&format!("{subject}.eml")));
     write_private(&path, raw)?;
     Ok(path)
@@ -1638,6 +1638,26 @@ pub mod tests {
             let stream = open_tls(server.host, server.port).await.expect(server.host);
             let mut client = async_imap::Client::new(stream);
             assert!(client.read_response().await.unwrap().is_some());
+        }
+    }
+
+    /// Textele noastre se citesc apoi ca un răspuns al serverului: în nicio limbă nu au voie să pară
+    /// că acesta e doar ocupat, fiindcă acțiunea s-ar relua la nesfârșit.
+    #[test]
+    fn our_own_reasons_never_look_temporary() {
+        for reason in ["comandă refuzată", "salvare refuzată", "căutare fără răspuns", "nume de dosar nevalid", "fără explicații", "serverul nu permite mutarea mesajelor"] {
+            for text in crate::i18n::every(reason) {
+                assert!(!MailError::Server(text.to_owned()).is_temporary(), "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn names_given_to_files_are_safe_in_every_language() {
+        for key in [mark!("fișier" => "mesaj"), mark!("fișier" => "imagine"), mark!("fișier" => "atașament")] {
+            for name in crate::i18n::every(key) {
+                assert_eq!(safe_name(&format!("{name}.eml")), format!("{name}.eml"));
+            }
         }
     }
 

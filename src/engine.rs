@@ -42,6 +42,7 @@ use crate::provider::Provider;
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
+use crate::text;
 
 const INBOX: &str = "INBOX";
 const BATCH: usize = 100;
@@ -667,7 +668,7 @@ impl Engine {
             Command::Thrift(on) => self.thrifty.set(on),
             Command::CreateFolder { account, name } => {
                 if !self.ask(account, Request::CreateFolder(name)) {
-                    self.emit(Event::ActionFailed(MailError::Refused("Contul nu mai există.".into())));
+                    self.emit(Event::ActionFailed(MailError::Refused(tr!("Contul nu mai există.").into())));
                 }
             }
         }
@@ -750,7 +751,7 @@ impl Engine {
     async fn remove_account(&self, id: i64) -> Result<()> {
         let account = self.store.borrow().account(id)?.ok_or(MailError::Gone)?;
         if self.store.borrow().is_sending(id)? {
-            return Err(MailError::Storage("un mesaj tocmai se trimite; încearcă peste un minut".into()));
+            return Err(MailError::Storage(tr!("un mesaj tocmai se trimite; încearcă peste un minut").into()));
         }
         // Sarcina se oprește doar după ce contul chiar a fost șters.
         self.store.borrow().remove_account(id)?;
@@ -1653,7 +1654,7 @@ impl Engine {
 
     fn put_back(&self, work: &mut Work, half: Half) {
         if let Some(lost) = work.ahead.put_back(half).filter(|h| h.asked) {
-            let reason = "Restul mesajului se descarcă la următoarea deschidere.";
+            let reason = tr!("Restul mesajului se descarcă la următoarea deschidere.");
             self.emit(Event::Body(lost.wish.message, Err(MailError::Refused(reason.into()))));
         }
     }
@@ -1748,7 +1749,7 @@ impl Engine {
             self.emit(Event::MessagesChanged);
         }
         if dropped > 0 {
-            let reason = "Dosarul s-a schimbat pe server între timp. Încearcă din nou.";
+            let reason = tr!("Dosarul s-a schimbat pe server între timp. Încearcă din nou.");
             self.emit(Event::ActionFailed(MailError::Refused(reason.into())));
         }
         Ok(true)
@@ -2011,7 +2012,7 @@ impl Engine {
     async fn push<S: Io>(&self, session: &mut Session<S>, work: &mut Work, folder: &FolderState) -> Result<()> {
         if !session.is_in(&folder.name) {
             // Aceleași uid-uri ar fi alte mesaje.
-            return Err(MailError::Refused("Dosarul nu e deschis.".into()));
+            return Err(MailError::Refused(tr!("Dosarul nu e deschis.").into()));
         }
         let id = folder.id;
         let mut changed = false;
@@ -2067,8 +2068,10 @@ impl Engine {
                 changed = true;
                 let uids: Vec<u32> = lost.into_iter().map(|(uid, _)| uid).collect();
                 self.store.borrow_mut().reject_move(id, &uids)?;
-                let reason = "Legătura s-a întrerupt de două ori în timpul mutării. Mesajul a rămas aici și \
-                              poate are deja o copie în dosarul ales.";
+                let reason = tr!(
+                    "Legătura s-a întrerupt de două ori în timpul mutării. Mesajul a rămas aici și \
+                     poate are deja o copie în dosarul ales."
+                );
                 self.emit(Event::ActionFailed(MailError::Refused(reason.into())));
                 self.touch(work, target.as_deref())?;
             }
@@ -2169,7 +2172,7 @@ impl Engine {
             return Ok(Moved::Away);
         }
         if !session.can_copy_and_remove() {
-            return Err(MailError::Server("serverul nu permite mutarea mesajelor".into()));
+            return Err(MailError::Server(tr!("serverul nu permite mutarea mesajelor").into()));
         }
         let fresh = messages.iter().filter(|(_, copying)| *copying != Copying::Done);
         let fresh: Vec<u32> = fresh.map(|(uid, _)| *uid).collect();
@@ -2197,7 +2200,7 @@ impl Engine {
             return Err(MailError::NoFolder(Place::Delete));
         }
         if !session.can_erase() {
-            let reason = "Serverul nu poate șterge definitiv doar mesajele alese.";
+            let reason = tr!("Serverul nu poate șterge definitiv doar mesajele alese.");
             return Err(MailError::Refused(reason.into()));
         }
         remove(session, uids).await
@@ -2311,8 +2314,8 @@ impl Engine {
         let saved = saved.map_err(|e| MailError::Refused(e.to_string()))?;
         saved.map(|file| vec![file]).map_err(|e| {
             MailError::Refused(match e.kind() {
-                std::io::ErrorKind::StorageFull => "Nu mai e loc pe disc pentru mesaj.".into(),
-                _ => format!("Mesajul nu s-a putut salva: {e}"),
+                std::io::ErrorKind::StorageFull => tr!("Nu mai e loc pe disc pentru mesaj.").into(),
+                _ => trf!("Mesajul nu s-a putut salva: {error}", error = e),
             })
         })
     }
@@ -2322,9 +2325,9 @@ impl Engine {
     async fn send(&self, id: i64) -> std::result::Result<(), SendFailure> {
         let stored = |e: rusqlite::Error| SendFailure::from(MailError::from(e).to_string());
         let draft = self.store.borrow().draft(id).map_err(stored)?;
-        let draft = draft.ok_or_else(|| "Ciorna nu mai există.".to_owned())?;
+        let draft = draft.ok_or_else(|| tr!("Ciorna nu mai există.").to_owned())?;
         let account = self.store.borrow().account(draft.account_id).map_err(stored)?;
-        let settings = account.ok_or_else(|| "Contul nu mai există.".to_owned())?.settings;
+        let settings = account.ok_or_else(|| tr!("Contul nu mai există.").to_owned())?.settings;
         let password = self.secrets.get(&settings.email).await.map_err(|e| e.to_string())?;
 
         let (account_id, answers, was_unsure) = (draft.account_id, draft.answers, draft.unsure);
@@ -2346,8 +2349,8 @@ impl Engine {
             message_id: draft.message_id,
         })
         .map_err(|e| match e {
-            ComposeError::NoRecipients => "Mesajul nu are niciun destinatar.".to_owned(),
-            ComposeError::InvalidAddress(a) => format!("Adresa „{a}” nu e corectă."),
+            ComposeError::NoRecipients => tr!("Mesajul nu are niciun destinatar.").to_owned(),
+            ComposeError::InvalidAddress(a) => trf!("Adresa „{address}” nu e corectă.", address = a),
         })?;
 
         // SMTP cere adresa completă, chiar unde IMAP a acceptat numele scurt (iCloud).
@@ -2357,7 +2360,7 @@ impl Engine {
         }
         let tls = smtp::connector().map_err(|e| describe(&e))?;
         if !self.store.borrow().begin_send(id, &outgoing.message_id).map_err(stored)? {
-            return Err("Mesajul tocmai se trimite.".to_owned().into());
+            return Err(tr!("Mesajul tocmai se trimite.").to_owned().into());
         }
         let port = settings.smtp_port;
         let security = smtp::Security::for_port(port);
@@ -2430,9 +2433,9 @@ fn unpack(raw: &[u8], parts: &[usize], dir: &Path) -> Result<(Content, imap::Ima
     let (content, images) = imap::content(raw, None);
     let files = imap::save_parts(raw, &content.parts, parts, dir).map_err(|e| {
         MailError::Refused(match e.kind() {
-            std::io::ErrorKind::NotFound => "Atașamentul nu mai există în mesaj.".into(),
-            std::io::ErrorKind::StorageFull => "Nu mai e loc pe disc pentru atașamente.".into(),
-            _ => format!("Atașamentele nu s-au putut salva: {e}"),
+            std::io::ErrorKind::NotFound => tr!("Atașamentul nu mai există în mesaj.").into(),
+            std::io::ErrorKind::StorageFull => tr!("Nu mai e loc pe disc pentru atașamente.").into(),
+            _ => trf!("Atașamentele nu s-au putut salva: {error}", error = e),
         })
     })?;
     Ok((content, images, files))
@@ -2445,11 +2448,11 @@ fn read_files(files: &[PathBuf]) -> std::result::Result<Vec<Attachment>, String>
         .map(|path| {
             let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let size = std::fs::metadata(path).map(|m| m.len());
-            total += size.map_err(|_| format!("Fișierul „{name}” nu mai poate fi citit."))?;
+            total += size.map_err(|_| trf!("Fișierul „{name}” nu mai poate fi citit.", name = name))?;
             if total > MAX_ATTACHMENTS {
-                return Err("Atașamentele depășesc 25 MB.".to_owned());
+                return Err(tr!("Atașamentele depășesc 25 MB.").to_owned());
             }
-            let data = std::fs::read(path).map_err(|_| format!("Fișierul „{name}” nu poate fi citit."))?;
+            let data = std::fs::read(path).map_err(|_| trf!("Fișierul „{name}” nu poate fi citit.", name = name))?;
             Ok(Attachment { mime: String::new(), name, data })
         })
         .collect()
@@ -2457,24 +2460,22 @@ fn read_files(files: &[PathBuf]) -> std::result::Result<Vec<Attachment>, String>
 
 fn describe(e: &SendError) -> String {
     match e {
-        SendError::Auth(_) => "Serverul nu acceptă parola contului pentru trimitere.".into(),
-        SendError::Network => "Serverul nu a răspuns. Textul e păstrat în Ciorne.".into(),
+        SendError::Auth(_) => tr!("Serverul nu acceptă parola contului pentru trimitere.").into(),
+        SendError::Network => tr!("Serverul nu a răspuns. Textul e păstrat în Ciorne.").into(),
         SendError::Certificate => MailError::Certificate.to_string(),
-        SendError::NoTls => "Serverul nu oferă o conexiune sigură, deci nu am trimis nimic.".into(),
+        SendError::NoTls => tr!("Serverul nu oferă o conexiune sigură, deci nu am trimis nimic.").into(),
         SendError::Recipients(refused) => {
             let list: Vec<_> = refused.iter().map(|(address, _)| address.as_str()).collect();
-            format!("Serverul nu acceptă adresa: {}. Nu a primit nimeni mesajul.", list.join(", "))
+            trf!("Serverul nu acceptă adresa: {addresses}. Nu a primit nimeni mesajul.", addresses = list.join(", "))
         }
         SendError::TooLarge { limit: Some(bytes) } => {
             // Fișierele cresc cu peste o treime pe drum, iar utilizatorul le știe doar mărimea.
             let files = bytes / 1_000_000 * 73 / 100;
-            format!("Mesajul e prea mare. Atașamentele pot avea cel mult {files} MB la acest furnizor.")
+            trf!("Mesajul e prea mare. Atașamentele pot avea cel mult {size} MB la acest furnizor.", size = files)
         }
-        SendError::TooLarge { limit: None } => "Mesajul e prea mare pentru acest server.".into(),
-        SendError::Server { text, .. } => format!("Răspunsul serverului: {text}"),
-        SendError::Unconfirmed => {
-            "Legătura s-a întrerupt înainte de confirmare.".into()
-        }
+        SendError::TooLarge { limit: None } => tr!("Mesajul e prea mare pentru acest server.").into(),
+        SendError::Server { text, .. } => trf!("Răspunsul serverului: {reply}", reply = text),
+        SendError::Unconfirmed => text::unconfirmed().into(),
     }
 }
 

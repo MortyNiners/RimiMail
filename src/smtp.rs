@@ -274,7 +274,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
             let line = String::from_utf8_lossy(&line);
             let line = line.trim_end_matches(['\r', '\n']);
             let malformed = || SendError::Server {
-                text: "Răspuns de neînțeles.".to_owned(),
+                text: tr!("Răspuns de neînțeles.").to_owned(),
                 temporary: false,
             };
             let code: u16 = line
@@ -310,7 +310,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
         // Ultima barieră împotriva comenzilor strecurate prin date.
         if line.bytes().any(|b| matches!(b, b'\r' | b'\n' | 0)) {
             return Err(SendError::Server {
-                text: "Comandă nevalidă.".to_owned(),
+                text: tr!("Comandă nevalidă.").to_owned(),
                 temporary: false,
             });
         }
@@ -366,7 +366,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
             reply
         } else {
             return Err(SendError::Server {
-                text: "Serverul nu acceptă autentificarea cu parolă.".to_owned(),
+                text: tr!("Serverul nu acceptă autentificarea cu parolă.").to_owned(),
                 temporary: false,
             });
         };

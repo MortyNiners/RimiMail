@@ -38,14 +38,15 @@ impl Provider {
             Self::Gmail => "Gmail",
             Self::ICloud => "iCloud",
             Self::Yahoo => "Yahoo",
-            Self::Other => "Alt furnizor",
+            Self::Other => tr!("Alt furnizor"),
         }
     }
 
     /// „În Gmail rămân toate.”
     pub fn place(self) -> &'static str {
         match self {
-            Self::Other => "contul de pe server",
+            // traducere: în locul numelui din „În … rămân toate.”
+            Self::Other => tr!("contul de pe server"),
             known => known.label(),
         }
     }

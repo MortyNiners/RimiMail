@@ -381,7 +381,7 @@ pub fn make_default() -> Result<(), String> {
     }
     let id = format!("{APP_ID}.desktop");
     let app = gio::AppInfo::all().into_iter().find(|app| app.id().is_some_and(|i| i == id));
-    let app = app.ok_or("intrarea din meniul de aplicații nu a fost găsită")?;
+    let app = app.ok_or(tr!("intrarea din meniul de aplicații nu a fost găsită"))?;
     app.set_as_default_for_type("x-scheme-handler/mailto").map_err(|e| e.to_string())
 }
 
