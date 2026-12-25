@@ -328,11 +328,9 @@ impl Window {
         Some(self.settings.borrow().quiet_until).filter(|until| *until > glib::real_time() / 1_000_000)
     }
 
-    /// „oprite până la 14:00”
+    /// „la 14:00” sau „mâine, 08:00”, dacă notificările sunt oprite.
     pub(super) fn quiet_words(&self) -> Option<String> {
-        let when = date::ahead(self.quiet_until()?, &date::now()?);
-        // traducere: despre notificări, în „Notificările sunt …” și în „Pornește notificările (…)”; {when} e „14:00” sau „mâine, 08:00”
-        Some(trf!("oprite până {when}", when = later::spoken(&when)))
+        Some(later::spoken(&date::ahead(self.quiet_until()?, &date::now()?)))
     }
 
     /// `what`: „hour”, „tomorrow” sau altceva pentru a le porni din nou.

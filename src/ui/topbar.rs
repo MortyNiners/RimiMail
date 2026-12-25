@@ -30,7 +30,7 @@ struct Now<'a> {
     needs: Option<String>,
     offline: bool,
     reveal: Reveal,
-    /// „oprite până la 14:00”
+    /// Până când sunt oprite notificările: „la 14:00”.
     quiet: Option<String>,
 }
 
@@ -76,8 +76,8 @@ fn face(now: &Now) -> Face {
         plain(5, tr!("Verifică mesajele noi"), "refresh"),
         Item::line(6),
         match &now.quiet {
-            // traducere: {words} e „oprite până la 14:00”
-            Some(words) => pause(10, &trf!("Pornește notificările ({words})", words = words), "off"),
+            // traducere: {when} e „14:00” sau „mâine, 08:00”
+            Some(when) => pause(10, &trf!("Pornește notificările (oprite până {when})", when = when), "off"),
             None => Item::menu(7, tr!("Oprește notificările"), vec![pause(8, tr!("Pentru o oră"), "hour"), pause(9, tr!("Până mâine dimineață"), "tomorrow")]),
         },
         plain(11, tr!("Setări"), "preferences"),
@@ -229,7 +229,7 @@ mod tests {
         for (unread, words) in [(1, "Un mesaj necitit"), (19, "19 mesaje necitite"), (20, "20 de mesaje necitite")] {
             assert_eq!(face(&Now { unread, ..now(&messages) }).words, words);
         }
-        let quiet = face(&Now { quiet: Some("oprite până la 14:00".into()), ..now(&[]) });
+        let quiet = face(&Now { quiet: Some("la 14:00".into()), ..now(&[]) });
         assert!(quiet.menu.contains(&Item::new(10, "Pornește notificările (oprite până la 14:00)", Some(("pause", Some("off".to_variant()))))));
     }
 

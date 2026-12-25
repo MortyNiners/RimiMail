@@ -99,37 +99,24 @@ pub fn attachments(n: usize) -> String {
     trn!(n, "1 atașament", "{n} atașamente", "{n} de atașamente")
 }
 
-#[allow(dead_code)] // pentru ui/picking.rs și ui/group_row.rs
 pub fn unread(n: usize) -> String {
     trn!(n, "1 necitit", "{n} necitite", "{n} necitite")
 }
 
 /// Cui i s-a scris, în locul expeditorului.
-#[allow(dead_code)] // pentru store.rs și ui
 pub fn addressed(names: &str) -> String {
     trf!("Către: {who}", who = names)
 }
 
 /// Numele fără ce pune `addressed` în jurul lui.
-#[allow(dead_code)] // pentru ui/picking.rs
 pub fn bare(name: &str) -> &str {
     let (before, after) = tr!("Către: {who}").split_once("{who}").unwrap_or_default();
     name.strip_prefix(before).and_then(|name| name.strip_suffix(after)).unwrap_or(name)
 }
 
 /// Nu se știe dacă mesajul a plecat. După textul acesta își dă seama și fereastra de scris.
-#[allow(dead_code)] // pentru engine.rs și ui/composer.rs
 pub fn unconfirmed() -> &'static str {
     tr!("Legătura s-a întrerupt înainte de confirmare.")
-}
-
-/// Numai pentru română; dispare când nu îl mai folosește nimeni.
-pub fn counted(n: usize, one: &str, many: &str) -> String {
-    match n {
-        1 => format!("1 {one}"),
-        _ if n == 0 || (1..20).contains(&(n % 100)) => format!("{} {many}", number(n)),
-        _ => format!("{} de {many}", number(n)),
-    }
 }
 
 /// Cu miile despărțite cum cere limba.

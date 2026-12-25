@@ -186,8 +186,8 @@ fn people(messages: &[Message]) -> Vec<String> {
 fn in_words(names: &[String], shown: usize) -> String {
     match names.len().saturating_sub(shown) {
         0 => names.join(", "),
-        // traducere: {names} sunt oameni, despărțiți prin virgule, iar {n} câți mai sunt
-        more => trn!(more, "{names} și încă {n}", "{names} și încă {n}", "{names} și încă {n}", names = names[..shown].join(", ")),
+        // traducere: {who} sunt oameni, despărțiți prin virgule, iar {n} câți mai sunt
+        more => trn!(more, "{who} și încă {n}", "{who} și încă {n}", "{who} și încă {n}", who = names[..shown].join(", ")),
     }
 }
 
@@ -599,7 +599,8 @@ impl Window {
         }
         let all: Run = |w| w.pick_all();
         if !self.all_picked() {
-            add("list-checks", trf!("Selectează toate ({total})", total = text::number(self.list.model.n_items() as usize)), "Ctrl+A", Box::new(all));
+            let count = self.list.model.n_items() as usize;
+            add("list-checks", trn!(count, "Selectează toate ({n})", "Selectează toate ({n})", "Selectează toate ({n})"), "Ctrl+A", Box::new(all));
         }
         add("x", tr!("Renunță la selecție").into(), "Esc", Box::new(|w| w.stop_picking()));
         self.popup_menu(button, None, vec![items]);

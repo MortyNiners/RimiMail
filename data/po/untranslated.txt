@@ -55,7 +55,6 @@ src/system.rs	Update
 src/system.rs	[Desktop Entry]\nType=Application\nName=RimiMail\nIcon={APP_ID}\nExec={} --background\nX-GNOME-Autostart-enabled=true\n
 src/system.rs	env {}
 src/system.rs	gnome-control-center notifications
-src/system.rs	intrarea din meniul de aplicații nu a fost găsită
 src/text.rs	Antw
 src/text.rs	Fw
 src/text.rs	Fwd
@@ -92,6 +91,7 @@ src/ui/account_window.rs	Gmail
 src/ui/account_window.rs	Outlook
 src/ui/account_window.rs	Yahoo
 src/ui/attachments.rs	OpenFile
+src/ui/composer.rs	{} (Ctrl+Enter)
 src/ui/frames.rs	mișcare
 src/ui/frames.rs	mărime
 src/ui/frames.rs	{} arătate, {late} pierdute; între ele {:.1} ms de obicei, 95% sub {:.1}, cel mult {:.1}; firul principal cel mult {:.1} ms
@@ -112,6 +112,8 @@ src/ui/keys.rs	Esc
 src/ui/keys.rs	N · Ctrl N
 src/ui/keys.rs	R · Ctrl R
 src/ui/keys.rs	Shift ↑ ↓
+src/ui/later.rs	la {when}
+src/ui/later.rs	pe {when}
 src/ui/logo.rs	RimiMail
 src/ui/menus.rs	Delete
 src/ui/menus.rs	Enter
@@ -125,6 +127,13 @@ src/ui/notices.rs	RimiMail
 src/ui/paper.rs	Inter Variable, Inter, sans-serif
 src/ui/picking.rs	 (Delete)
 src/ui/picking.rs	Esc
+src/ui/preferences.rs	{} (Ctrl+Q)
+src/ui/reader.rs	{title} (Delete)
+src/ui/reader.rs	{} (Ctrl+R)
+src/ui/reader.rs	{} (Ctrl+Shift+R)
+src/ui/reader.rs	{} (Delete)
+src/ui/rich_view.rs	Exif\u{0}\u{0}
+src/ui/sidebar.rs	{} (Ctrl+N)
 src/ui/topbar.rs	ActivateAction
 src/ui/web_view.rs	Accept
 src/ui/web_view.rs	Access-Control-Allow-Origin
@@ -142,5 +151,8 @@ src/ui/web_view.rs	mesajul ține procesorul ocupat
 src/ui/web_view.rs	nu se încarcă
 src/ui/window.rs	RimiMail
 src/ui/window.rs	listview.messages {{ padding-top: {height}px; }}
+src/ui/window.rs	{} (Ctrl+A)
+src/ui/window.rs	{} (Ctrl+F)
 src/ui/writing.rs	Fwd:
 src/ui/writing.rs	Re:
+src/ui/writing.rs	aplicația se închide

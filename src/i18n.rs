@@ -124,7 +124,6 @@ pub struct Language {
     /// Numele fișierului din `data/po` și valoarea din setări.
     pub code: &'static str,
     /// Cum își spune limba.
-    #[allow(dead_code)] // pentru alegerea din Setări
     pub name: &'static str,
     rule: Rule,
     group: &'static str,
@@ -249,7 +248,6 @@ fn source(key: &'static str) -> &'static str {
 }
 
 /// Un text în toate limbile, pentru ce s-a scris când interfața era în alta.
-#[allow(dead_code)] // pentru ui/signature.rs
 pub fn every(key: &'static str) -> impl Iterator<Item = &'static str> {
     let others = PACKS.iter().filter_map(move |(_, pack)| Some(pack.get(KEYS.find(key)?)));
     std::iter::once(source(key)).chain(others.filter(|text| !text.is_empty()))

@@ -40,7 +40,7 @@ fn question(role: Role, count: usize, whose: &str, left: usize) -> (&'static str
         words += "\n\n";
         words += &trn!(
             left,
-            "1 mesaj mai vechi, nedescărcat, rămâne deocamdată și apar aici după următoarea sincronizare.",
+            "1 mesaj mai vechi, nedescărcat, rămâne deocamdată și apare aici după următoarea sincronizare.",
             "{n} mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare.",
             "{n} de mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare.",
         );
@@ -161,7 +161,7 @@ impl Window {
             (_, left) => trf!(
                 "{first}, {second}",
                 first = marked(),
-                second = trn!(left, "1 nedescărcate au rămas", "{n} nedescărcate au rămas", "{n} nedescărcate au rămas"),
+                second = trn!(left, "1 nedescărcat a rămas", "{n} nedescărcate au rămas", "{n} nedescărcate au rămas"),
             ),
         };
         // Cu filtrul „Necitite” pornit, cel deschis rămâne pe loc, ca atunci când se citește.

@@ -621,7 +621,6 @@ fn report(what: &str, wrong: Vec<String>) {
 }
 
 #[test]
-#[ignore = "se pornește după ce toate textele trec prin tr!"]
 fn nothing_escapes() {
     let list = on_disk(UNTRANSLATED);
     let known: BTreeSet<&str> = list.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
@@ -636,8 +635,8 @@ fn plurals_do_not_clash() {
     report("forme de plural", TREE.clashes.clone());
 }
 
+/// Aceleași texte ca în cod, în fiecare limbă; engleza, care ține locul celorlalte, e și completă.
 #[test]
-#[ignore = "se pornește după ce toate limbile sunt traduse"]
 fn catalogues_match_the_source() {
     let source: BTreeMap<String, &Message> = TREE.messages.iter().map(|m| (m.key(), m)).collect();
     let mut wrong = Vec::new();
@@ -646,7 +645,7 @@ fn catalogues_match_the_source() {
         for (key, message) in &source {
             match catalogue.get(key) {
                 None => wrong.push(format!("{code}: lipsește {key:?}")),
-                Some(entry) if !entry.done() => wrong.push(format!("{code}: netradus {key:?}")),
+                Some(entry) if *code == "en" && !entry.done() => wrong.push(format!("{code}: netradus {key:?}")),
                 Some(entry) if entry.plural.as_ref() != message.plural.as_ref().map(|[_, many]| many) => wrong.push(format!("{code}: alt plural la {key:?}")),
                 Some(_) => {}
             }
@@ -657,6 +656,16 @@ fn catalogues_match_the_source() {
         }
     }
     report("traducerile nu se potrivesc cu codul (UPDATE_PO=1 cargo test i18n)", wrong);
+}
+
+#[test]
+#[ignore = "celelalte 15 limbi se scriu după ce textele din cod nu se mai schimbă; până atunci apare engleza"]
+fn every_language_is_complete() {
+    let missing = |(code, entries): (&&str, &Vec<Entry>)| {
+        let count = entries.iter().filter(|e| !e.id.is_empty() && !e.done()).count();
+        (count > 0).then(|| format!("{code}: {count} netraduse"))
+    };
+    report("limbi neterminate", TREE.catalogues.iter().filter_map(missing).collect());
 }
 
 /// Formele care se folosesc pentru un singur număr, deci pot să nu îl mai scrie.
@@ -743,7 +752,6 @@ fn misshapen(id: &str, context: Option<&str>, text: &str) -> Option<&'static str
 }
 
 #[test]
-#[ignore = "se pornește după ce toate limbile sunt traduse"]
 fn system_files_match() {
     LazyLock::force(&TREE);
     let translations = translations();
@@ -789,7 +797,6 @@ fn width(text: &str) -> usize {
 }
 
 #[test]
-#[ignore = "se pornește după ce toate textele trec prin tr!"]
 fn tight_texts_fit() {
     let mut limits: BTreeMap<String, usize> = BTreeMap::new();
     let mut wrong = Vec::new();

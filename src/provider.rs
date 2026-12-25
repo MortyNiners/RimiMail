@@ -42,15 +42,6 @@ impl Provider {
         }
     }
 
-    /// „În Gmail rămân toate.”
-    pub fn place(self) -> &'static str {
-        match self {
-            // traducere: în locul numelui din „În … rămân toate.”
-            Self::Other => tr!("contul de pe server"),
-            known => known.label(),
-        }
-    }
-
     pub fn imap(self) -> Option<Server> {
         let host = match self {
             Self::Gmail => "imap.gmail.com",

@@ -1337,7 +1337,7 @@ impl Window {
         if let Some((here, there)) = extra.partly {
             let text = trn!(
                 here,
-                "Sunt selectate cele 1 mesaj descărcate din {there}",
+                "E selectat singurul mesaj descărcat din {there}",
                 "Sunt selectate cele {n} mesaje descărcate din {there}",
                 "Sunt selectate cele {n} de mesaje descărcate din {there}",
                 there = text::number(there),
@@ -1483,7 +1483,7 @@ impl Window {
         let (icon, warning, text) = if offline {
             ("cloud-off", true, tr!("Offline").to_owned())
         } else if !failed.is_empty() {
-            ("triangle-alert", true, trn!(failed.len(), "Un cont cere atenție", "{n} conturi cer atenție", "{n} conturi cer atenție"))
+            ("triangle-alert", true, trn!(failed.len(), "Un cont cere atenție", "{n} conturi cer atenție", "{n} de conturi cer atenție"))
         } else if syncing {
             ("refresh-cw", false, tr!("Se sincronizează").to_owned())
         } else if let Some(time) = &*self.last_sync.borrow() {
@@ -1585,11 +1585,11 @@ impl Window {
         let accounts = self.accounts.borrow();
         let Some(account) = accounts.iter().find(|a| a.id == id) else { return };
         let drafts = or_default(self.store.borrow().draft_count(Some(id)));
-        // traducere: {place} e „Gmail” sau „contul de pe server”
-        let mut text = trf!(
-            "Mesajele descărcate dispar de pe acest calculator. În {place} rămân toate.",
-            place = account.settings.provider.place(),
-        );
+        let mut text = match account.settings.provider {
+            Provider::Other => tr!("Mesajele descărcate dispar de pe acest calculator. În contul de pe server rămân toate.").to_owned(),
+            // traducere: {provider} e „Gmail”, „iCloud” sau „Yahoo”
+            known => trf!("Mesajele descărcate dispar de pe acest calculator. În {provider} rămân toate.", provider = known.label()),
+        };
         if drafts > 0 {
             text += "\n\n";
             text += &trf!("Se șterg și ciornele acestui cont: {drafts}.", drafts = drafts);

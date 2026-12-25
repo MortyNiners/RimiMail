@@ -14,13 +14,13 @@
     <ul>
       <li>Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one</li>
       <li xml:lang="ro">Mai multe conturi (Gmail, iCloud, Yahoo sau orice server IMAP), împreună sau pe rând</li>
-      <li>Three kinds of inbox: simple, in cards, or smart, with people first</li>
+      <li>Three inbox layouts: simple, cards, or smart, with people first</li>
       <li xml:lang="ro">Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi</li>
       <li>HTML messages shown as they were sent, without scripts or cookies</li>
       <li xml:lang="ro">Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri</li>
       <li>Search, filters, snoozing, several messages at once and undo</li>
       <li xml:lang="ro">Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”</li>
-      <li>Passwords stay in the keyring of the system</li>
+      <li>Passwords stay in the system keyring</li>
       <li xml:lang="ro">Parolele stau în inelul de chei al sistemului</li>
     </ul>
   </description>
@@ -35,7 +35,7 @@
 
   <screenshots>
     <screenshot type="default" environment="gnome:dark">
-      <caption>Choosing the kind of inbox</caption>
+      <caption>Choosing the inbox layout</caption>
       <caption xml:lang="ro">Alegerea felului de inbox</caption>
       <image type="source" width="2560" height="1600">https://raw.githubusercontent.com/MortyNiners/RimiMail/main/screenshots/intunecat.png</image>
     </screenshot>
