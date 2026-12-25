@@ -13,6 +13,11 @@ msgctxt "fișier"
 msgid "atașament"
 msgstr ""
 
+#. en: The folder changed on the server in the meantime. Try again.
+#: src/engine.rs src/engine/search.rs
+msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
+msgstr ""
+
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
@@ -26,11 +31,6 @@ msgstr ""
 #. en: The rest of the message will download the next time you open it.
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
-msgstr ""
-
-#. en: The folder changed on the server in the meantime. Try again.
-#: src/engine.rs
-msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
 msgstr ""
 
 #. en: The folder is not open.
@@ -254,6 +254,11 @@ msgstr ""
 msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
 msgstr ""
 
+#. en: The server is busy right now. Try again in a few minutes.
+#: src/imap.rs
+msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
+msgstr ""
+
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
@@ -447,9 +452,9 @@ msgstr ""
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr ""
 
-#. en: The reply made no sense.
-#: src/oauth.rs src/smtp.rs
-msgid "Răspuns de neînțeles."
+#. en: RimiMail couldn’t understand the server’s reply. Try again.
+#: src/oauth.rs
+msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
 msgstr ""
 
 #. en: You can go back to RimiMail.
@@ -460,6 +465,11 @@ msgstr ""
 #. en: Other provider
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
+msgstr ""
+
+#. en: The reply made no sense.
+#: src/smtp.rs
+msgid "Răspuns de neînțeles."
 msgstr ""
 
 #. en: Invalid command.

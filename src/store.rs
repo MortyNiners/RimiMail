@@ -123,6 +123,8 @@ pub struct FolderState {
     pub depth: u32,
     /// Mesajele lui au fost descărcate cel puțin o dată.
     pub synced: bool,
+    /// Pe server sunt și altele, mai vechi.
+    pub more: bool,
 }
 
 impl Store {
@@ -534,6 +536,13 @@ impl Store {
         }
         tx.commit()?;
         Ok(old.len())
+    }
+
+    /// Dosarele (cont, dosar) cu mesaje cu stea găsite prin căutare.
+    pub fn starred_strays(&self) -> Result<Vec<(i64, i64)>> {
+        let sql = "SELECT DISTINCT f.account_id, f.id FROM strays s JOIN messages m ON m.id = s.message
+                   JOIN folders f ON f.id = m.folder_id WHERE m.flagged AND f.listed";
+        self.db.prepare(sql)?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
     }
 
     /// Un dosar niciodată sincronizat, renumerotat de server: ce s-a găsit în el nu mai înseamnă nimic.
@@ -2030,8 +2039,8 @@ impl Store {
     }
 
     /// Aplică regulile mesajelor abia salvate în Inbox. `archive`: contul are arhivă. Toate semnele
-    /// se adună, dar dintre mutări câștigă regula cea mai veche. O regulă al cărei dosar lipsește nu
-    /// face nimic. Întoarce câte mesaje s-au schimbat.
+    /// se adună, dar dintre mutări câștigă regula cea mai veche; pentru aceeași condiție, ultima alegere.
+    /// O regulă al cărei dosar lipsește nu face nimic. Întoarce câte mesaje s-au schimbat.
     pub fn apply_rules(&mut self, folder_id: i64, uids: &[u32], archive: bool, now: i64) -> Result<usize> {
         let rules = self.rules()?;
         if rules.is_empty() || uids.is_empty() {
@@ -2080,7 +2089,13 @@ impl Store {
                 };
                 tx.execute(&format!("UPDATE messages SET want_{} = 1 WHERE id = ?1", column(mark)), [id])?;
             }
-            if let Some(place) = due.iter().find_map(|(_, place)| *place) {
+            let mut moves = due.iter().filter_map(|(rule, place)| Some((rule, (*place)?)));
+            let chosen = moves.next().map(|(first, place)| {
+                // Una e a contului și alta a tuturor; altfel `add_rule` ar fi înlocuit-o pe prima.
+                let same = |rule: &Rule| rule.field == first.field && rule.value.eq_ignore_ascii_case(&first.value);
+                moves.rfind(|(rule, _)| same(rule)).map_or(place, |(_, place)| place)
+            });
+            if let Some(place) = chosen {
                 tx.execute(REQUEST_MOVE, params![id, place.id(), now, place.folder()])?;
             }
             changed += 1;
@@ -2431,7 +2446,7 @@ const UNIQUE_COPIES: &str = "SELECT id FROM (
                WHERE o.target IN ('trash', 'junk') AND o.message_id <> '')){found}
 ) WHERE place = 1";
 
-const FOLDER_SELECT: &str = "SELECT id, account_id, name, role, uid_validity, depth, synced_at IS NOT NULL FROM folders";
+const FOLDER_SELECT: &str = "SELECT id, account_id, name, role, uid_validity, depth, synced_at IS NOT NULL, more FROM folders";
 
 fn folder_state(r: &Row) -> Result<FolderState> {
     Ok(FolderState {
@@ -2442,6 +2457,7 @@ fn folder_state(r: &Row) -> Result<FolderState> {
         uid_validity: r.get(4)?,
         depth: r.get(5)?,
         synced: r.get(6)?,
+        more: r.get(7)?,
     })
 }
 
@@ -3528,6 +3544,21 @@ mod tests {
         assert!(s.by_uid(ids[0], &[1]).unwrap().is_empty()); // nu se anunță
         assert_eq!(s.claim_moves(ids[0], Place::Folder(ids[3]), NOW).unwrap(), [(1, Copying::No)]); // pleacă imediat
         assert_sound(&s.db);
+    }
+
+    #[test]
+    fn the_last_choice_for_a_sender_wins() {
+        // Mutarea într-un dosar e a contului, arhivarea e a tuturor, deci rămân amândouă.
+        let (casa, archive) = (("Ana@x.ro", Action::Folder("Casa".into())), ("ana@x.ro", Action::Archive));
+        let later = ("ana", Action::Folder("Facturi".into()));
+        let place = |rules: &[(&str, Action)]| {
+            let (mut s, _, ids) = with_rules(rules);
+            assert_eq!((s.rules().unwrap().len(), arrives(&mut s, ids[0], 1, "m1", NOW)), (rules.len(), 1));
+            (s.move_targets(ids[0]).unwrap(), ids[3])
+        };
+        assert_eq!(place(&[casa.clone(), archive.clone(), later.clone()]).0, [Place::Archive]);
+        let (places, folder) = place(&[archive, casa, later]);
+        assert_eq!(places, [Place::Folder(folder)]);
     }
 
     #[test]

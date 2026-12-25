@@ -12,6 +12,10 @@ msgctxt "fișier"
 msgid "atașament"
 msgstr "attachment"
 
+#: src/engine.rs src/engine/search.rs
+msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
+msgstr "The folder changed on the server in the meantime. Try again."
+
 #: src/engine.rs
 msgid "Contul nu mai există."
 msgstr "This account no longer exists."
@@ -23,10 +27,6 @@ msgstr "A message is being sent right now. Try again in a minute."
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
 msgstr "The rest of the message will download the next time you open it."
-
-#: src/engine.rs
-msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
-msgstr "The folder changed on the server in the meantime. Try again."
 
 #: src/engine.rs
 msgid "Dosarul nu e deschis."
@@ -208,6 +208,10 @@ msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică d
 msgstr "Microsoft recognizes your account but won’t open the mailbox. Check that IMAP is on in Outlook.com, under Settings, Mail, Forwarding and IMAP. If it already is, the problem is at Microsoft: try again later."
 
 #: src/imap.rs
+msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
+msgstr "The server is busy right now. Try again in a few minutes."
+
+#: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
 msgstr "The server isn’t responding. Check your internet connection and the server address."
 
@@ -363,9 +367,9 @@ msgstr "The sign-in wasn’t finished in the browser. For a work or school accou
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr "The sign-in wasn’t finished in the browser. Try again."
 
-#: src/oauth.rs src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr "The reply made no sense."
+#: src/oauth.rs
+msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
+msgstr "RimiMail couldn’t understand the server’s reply. Try again."
 
 #: src/oauth.rs
 msgid "Te poți întoarce la RimiMail."
@@ -374,6 +378,10 @@ msgstr "You can go back to RimiMail."
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr "Other provider"
+
+#: src/smtp.rs
+msgid "Răspuns de neînțeles."
+msgstr "The reply made no sense."
 
 #: src/smtp.rs
 msgid "Comandă nevalidă."

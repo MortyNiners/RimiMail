@@ -191,7 +191,7 @@ pub async fn sign_in(web: &Web, app: &App, email: &str, show: impl FnOnce(String
     match ask(web, app, &fields).await {
         Ok((token, Some(refresh))) => Ok((token, refresh)),
         // Fără el, contul ar cere o conectare la fiecare oră.
-        Ok((_, None)) => Err(MailError::Server(tr!("Răspuns de neînțeles.").to_owned())),
+        Ok((_, None)) => Err(unclear()),
         Err(MailError::SignIn) if is_managed(app.provider, email) => Err(app.refused(email, "")),
         Err(e) => Err(e),
     }
@@ -230,16 +230,20 @@ fn failure(status: u16, name: &str, about: &str) -> MailError {
     match name {
         "invalid_grant" | "interaction_required" | "consent_required" | "login_required" | "access_denied"
         | "admin_policy_enforced" => MailError::SignIn,
-        // „UNAVAILABLE” spune că merită reîncercat.
         _ if status == 429 || status >= 500 || matches!(name, "temporarily_unavailable" | "server_error") => {
-            MailError::Server(format!("[UNAVAILABLE] {}", if name.is_empty() { status.to_string() } else { text::header_line(name, 60) }))
+            eprintln!("serverul de jetoane: {status} {}", text::header_line(name, 60));
+            MailError::Busy
         }
-        "" => MailError::Server(tr!("Răspuns de neînțeles.").to_owned()),
+        "" => unclear(),
         _ => {
             let about = text::header_line(about.lines().next().unwrap_or_default(), 200);
             MailError::Server(format!("{}: {about}", text::header_line(name, 60)))
         }
     }
+}
+
+fn unclear() -> MailError {
+    MailError::Refused(tr!("RimiMail nu a înțeles răspunsul serverului. Încearcă din nou.").to_owned())
 }
 
 fn random<const N: usize>() -> String {
@@ -262,7 +266,12 @@ fn form(fields: &[(&str, &str)]) -> String {
 type Query = Vec<(String, String)>;
 
 fn parse(query: &str) -> Query {
-    let clear = |s: &str| glib::Uri::unescape_string(&s.replace('+', " "), None).map(String::from).unwrap_or_default();
+    let clear = |s: &str| {
+        // Nu `unescape_string`: ar face un text și din octeți care nu sunt UTF-8.
+        let bytes = glib::Uri::unescape_bytes(&s.replace(['+', '\0'], " "), None);
+        let text = bytes.ok().and_then(|b| String::from_utf8(b.to_vec()).ok());
+        text.filter(|s| !s.contains('\0')).unwrap_or_default()
+    };
     query.split('&').filter_map(|pair| pair.split_once('=')).map(|(name, value)| (clear(name), clear(value))).collect()
 }
 
@@ -446,11 +455,11 @@ mod tests {
             assert_eq!(failure(400, name, "x"), MailError::SignIn);
         }
         for (status, name) in [(429, ""), (503, ""), (500, "invalid_request"), (400, "temporarily_unavailable")] {
-            assert!(failure(status, name, "").is_temporary(), "{status} {name}");
+            assert_eq!(failure(status, name, ""), MailError::Busy, "{status} {name}");
         }
         let wrong = failure(401, "invalid_client", "AADSTS7000218: nu\r\nTrace ID: 1");
         assert_eq!(wrong, MailError::Server("invalid_client: AADSTS7000218: nu".into()));
-        assert!(!wrong.is_temporary() && !failure(200, "", "").is_temporary());
+        assert!(MailError::Busy.is_temporary() && MailError::Busy.is_busy() && !wrong.is_temporary() && !failure(200, "", "").is_temporary());
         assert!(failure(400, "x", &"y".repeat(900)).to_string().chars().count() < 260);
     }
 
@@ -527,7 +536,13 @@ mod tests {
         let mut script = Script::default();
         script.give("acces", "");
         let s = signed("ana@outlook.com", script, async |address| drop(browse(address, "code=x").await)).await;
-        assert!(matches!(s.result, Err(MailError::Server(_))));
+        assert_eq!(s.result.err(), Some(unclear()));
+    }
+
+    #[test]
+    fn strange_bytes_are_not_text() {
+        let query = parse("q=%FF&a=%00&b=x\0y&c=%C8%99+%zz&d=%C8%99+1");
+        assert_eq!(query.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["", "", "x y", "", "ș 1"]);
     }
 
     #[tokio::test(start_paused = true)]

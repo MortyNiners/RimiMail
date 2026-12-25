@@ -383,11 +383,14 @@ fn civil(value: &str) -> Option<(i64, bool)> {
     Some((date.ok()?.to_unix(), !value.contains(['T', 't'])))
 }
 
-/// Ora de pe ceas, în fusul dat, în secunde Unix.
+/// Ora de pe ceas, în fusul dat, în secunde Unix. Când se schimbă ora, RFC 5545 vrea prima dintre cele
+/// două ore la fel, iar pentru una sărită, decalajul dinainte.
 fn place(civil: i64, zone: &TimeZone) -> Option<i64> {
-    let d = DateTime::from_unix_utc(civil).ok()?;
-    let there = DateTime::new(zone, d.year(), d.month(), d.day_of_month(), d.hour(), d.minute(), f64::from(d.second()));
-    there.ok().map(|d| d.to_unix())
+    let offset = |at| Some(DateTime::from_unix_utc(at).ok()?.to_timezone(zone).ok()?.utc_offset().as_seconds());
+    let before = civil - offset(civil - DAY)?;
+    let after = civil - offset(civil + DAY)?;
+    let fits = |at| Some(at + offset(at)? == civil);
+    Some(if !fits(before)? && fits(after)? { after } else { before })
 }
 
 fn moment(line: &Line, zones: &[&[Line]]) -> Option<Moment> {
@@ -704,6 +707,18 @@ pub mod tests {
         // Fără fus: ora de aici.
         let local = DateTime::from_local(2026, 7, 17, 14, 0, 0.0).unwrap().to_unix();
         assert_eq!(at(&start("DTSTART:20260717T140000")), local);
+    }
+
+    #[test]
+    fn hours_on_the_day_the_clock_changes() {
+        for (time, hour, minute) in [
+            ("20271107T003000", 4, 30), ("20271107T013000", 5, 30), ("20271107T020000", 7, 0), // 01:30 e de două ori
+            ("20270314T013000", 6, 30), ("20270314T023000", 7, 30), ("20270314T030000", 7, 0), // 02:30 lipsește
+        ] {
+            let day = civil(&time[..8]).unwrap().0;
+            let line = format!("DTSTART;TZID=America/New_York:{time}");
+            assert_eq!(at(&start(&line)) - day, hour * 3600 + minute * 60, "{time}");
+        }
     }
 
     #[test]

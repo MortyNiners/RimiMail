@@ -269,9 +269,9 @@ async fn letters_travel_as_literals() {
         let asked = format!(
             "UID SEARCH CHARSET UTF-8 {} {} SINCE 4-Mar-2099 BEFORE 18-Apr-2099 UNSEEN FROM \"a@x.ro\"",
             word("{8}\r\nfactură"),
-            word(r#""\"nou\\""#),
+            word("\"nou\""),
         );
-        assert_eq!(b.fake.borrow().log.last().unwrap(), &asked);
+        assert!(b.fake.borrow().log.contains(&asked), "{asked}");
         assert_eq!(b.look(2, "FACTURĂ", INBOX).await.0, ["Factură \"nouă\""]);
         // Fără diacritice nu e nevoie de literali.
         assert_eq!(b.look(3, "a@x.ro", INBOX).await.0, ["Factură \"nouă\""]);
@@ -515,8 +515,9 @@ async fn renumbered_folder_keeps_pending_actions() {
         for (folder, validity) in [("Casa", 77), ("Junk", 78)] {
             b.fake.borrow_mut().validities.insert(folder.into(), validity);
         }
-        // Dosarul sincronizat rămâne neatins; cel văzut doar la căutare se ia de la capăt.
-        assert_eq!(b.look(2, "m2", "Casa").await, (vec![], false));
+        // Dosarul sincronizat rămâne neatins și se caută iar după sincronizare; cel văzut doar la
+        // căutare se ia de la capăt.
+        assert!(matches!(b.ask(b.quest(2, "m2", &["Casa"])).await[0].1, Err(MailError::Refused(_))));
         assert!(b.store().message(id).unwrap().unwrap().header.flags.flagged);
         assert_eq!(b.failures(), 0);
         assert_eq!(b.look(3, "j3", "Junk").await.0, ["j3"]);
@@ -628,7 +629,7 @@ async fn older_starts_below_what_is_here() {
         b.fake.borrow_mut().log.clear();
         b.visit(vec![Request::Folder { id: inbox, older: true }]).await.unwrap();
         assert_eq!((b.uids_here(INBOX).len(), more(&b)), (1700, false));
-        assert_eq!(b.fake.borrow().count("FETCH 1:200 (UID FLAGS)"), 1);
+        assert_eq!(b.fake.borrow().count("FETCH 1:201 (UID FLAGS)"), 1);
         assert_eq!(b.announced(), [0; 0]);
 
         // Un mesaj nou nu mai recitește tot ce s-a descărcat.
@@ -653,6 +654,135 @@ async fn older_starts_below_what_is_here() {
             ask(true).await;
         }
         assert_eq!((b.uids_here("Casa").len(), left(&b)), (1200, false));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn older_mail_has_no_hole_after_a_deletion() {
+    local(async {
+        // Șterse în altă parte, dintre cele de aici: întâi puține, apoi mai multe decât au rămas de adus.
+        for (count, gone, left) in [(1700, 801..=900, 1600), (1050, 551..=650, 950)] {
+            let b = Bench::new(filled(&["Casa", INBOX], count)).nothing_ahead();
+            b.visit(Vec::new()).await.unwrap();
+            for name in ["Casa", INBOX] {
+                let folder = b.folder(name);
+                let task = b.start();
+                let ask = async |older: bool| {
+                    b.drain();
+                    b.engine.obey(if older { Command::Older(folder) } else { Command::OpenFolder(folder) });
+                    expect(&b.events, |e| matches!(e, Event::FolderSynced { folder: id, .. } if *id == folder)).await;
+                };
+                ask(false).await;
+                ask(true).await;
+                ask(false).await; // de acum, o vreme, cele vechi nu se mai verifică
+                b.fake.borrow_mut().folders.get_mut(name).unwrap().retain(|m| !gone.contains(&m.uid));
+                for _ in 0..3 {
+                    ask(true).await;
+                }
+                until(|| b.uids_here(name).len() == left).await;
+                assert_eq!(b.uids_here(name), b.fake.borrow().uids(name));
+                task.abort();
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn signs_around_words_stay_here() {
+    local(async {
+        let b = Bench::new(two_mails());
+        b.sync().await.unwrap();
+        b.fake.borrow_mut().ascii_only = true;
+        b.seeker();
+        b.fake.borrow_mut().add(5, &[], mail("Ion Popescu <ion.p@x.ro>", "Oferta noua de iarna", "x"));
+        for (n, text) in ["\"oferta noua\"", "„oferta” – noua", "Popescu,Ion", "(oferta)", "iarna?", "<ion.p@x.ro>"].iter().enumerate() {
+            assert_eq!(b.look(n as u64 + 1, text, INBOX).await.0, ["Oferta noua de iarna"], "{text}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn another_network_gets_another_connection() {
+    local(async {
+        let b = Bench::new(two_mails());
+        b.sync().await.unwrap();
+        let (old, new) = (b.fake.clone(), two_mails());
+        let first = Cell::new(true);
+        b.seeker_by(async move |_, _, _| connect(if first.replace(false) { &old } else { &new }).await);
+        b.look(1, "factura", INBOX).await;
+        b.fake.borrow_mut().latency = Duration::from_secs(100_000);
+        b.engine.obey(Command::Reconnect);
+        let began = tokio::time::Instant::now();
+        assert_eq!(b.look(2, "factura", INBOX).await.0, ["factura"]);
+        assert!(began.elapsed() < Duration::from_secs(5), "{:?}", began.elapsed());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn found_stars_follow_the_server() {
+    local(async {
+        let b = Bench::new(filled(&["Casa", "Archive", "Trash"], 3)).nothing_ahead();
+        for folder in b.fake.borrow_mut().folders.values_mut() {
+            for m in folder.iter_mut().filter(|m| m.uid != 1) {
+                m.flags.insert("\\Flagged".into());
+            }
+        }
+        b.visit(Vec::new()).await.unwrap();
+        b.seeker();
+        for (ticket, name) in [(1, "Casa"), (2, "Archive"), (3, "Trash")] {
+            assert!(!b.look(ticket, "text", name).await.0.is_empty());
+        }
+        let task = b.start();
+        until(|| b.fake.borrow().count("IDLE") >= 2).await;
+        {
+            // Unul șters, unul fără stea, un dosar golit.
+            let mut fake = b.fake.borrow_mut();
+            fake.folders.get_mut("Casa").unwrap().retain(|m| m.uid != 3);
+            fake.folders.get_mut("Archive").unwrap()[2].flags.clear();
+            fake.folders.get_mut("Trash").unwrap().clear();
+        }
+        b.engine.ask_starred();
+        let stars = |name: &str| {
+            let folder = b.folder(name);
+            let strays = b.store().strays(folder).unwrap();
+            let mut stars: Vec<u32> = strays.into_iter().filter(|(_, f)| f.flagged).map(|(uid, _)| uid).collect();
+            stars.sort_unstable();
+            stars
+        };
+        until(|| stars("Casa") == [2] && stars("Archive") == [2] && stars("Trash").is_empty()).await;
+        // Dosarele nu s-au descărcat pentru atât.
+        let casa = b.folder("Casa");
+        assert!(!b.store().folder_state(casa).unwrap().unwrap().synced);
+        assert_eq!(b.uids_here("Casa").len(), 0);
+        task.abort();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn opening_a_folder_keeps_what_a_search_just_found() {
+    local(async {
+        let b = Bench::new(filled(&["Casa"], 600)).nothing_ahead();
+        b.visit(Vec::new()).await.unwrap();
+        let casa = b.folder("Casa");
+        let mut session = b.session().await;
+        let mut work = b.work(session.folders().await.unwrap());
+        b.seeker();
+        // SELECT-ul sincronizării primește răspuns abia după ce căutarea a terminat.
+        b.fake.borrow_mut().latency = Duration::from_millis(300);
+        let engine = b.engine.clone();
+        let sync = tokio::task::spawn_local(async move { engine.sync(&mut session, &mut work, casa, false).await });
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        b.fake.borrow_mut().latency = Duration::ZERO;
+        assert_eq!(b.look(1, "m7", "Casa").await.0.len(), 11);
+        assert!(!sync.is_finished());
+        sync.await.unwrap().unwrap();
+        let kept = b.store().strays(casa).unwrap().len();
+        assert_eq!((kept, b.uids_here("Casa").len()), (11, 500));
     })
     .await;
 }

@@ -64,6 +64,8 @@ pub enum MailError {
     SignIn,
     /// Microsoft a primit contul, dar nu deschide căsuța. Nu e o parolă greșită.
     NotConnected,
+    /// Serverul care dă jetoanele nu poate răspunde acum.
+    Busy,
     Network,
     Certificate,
     Server(String),
@@ -97,7 +99,7 @@ impl MailError {
         const BUSY: [&str; 7] =
             ["UNAVAILABLE", "LIMIT", "INUSE", "THROTTLED", "TOO MANY", "TRY AGAIN", "TEMPORAR"];
         match self {
-            Self::Network | Self::NotConnected => true,
+            Self::Network | Self::NotConnected | Self::Busy => true,
             Self::Server(text) => {
                 let text = text.to_uppercase();
                 BUSY.iter().any(|word| text.contains(word))
@@ -113,7 +115,7 @@ impl MailError {
             text.starts_with("[LIMIT]") || text.starts_with("[OVERQUOTA]")
         };
         match self {
-            Self::NotConnected => true,
+            Self::NotConnected | Self::Busy => true,
             Self::Server(text) => self.is_temporary() && !full(text),
             _ => false,
         }
@@ -128,6 +130,7 @@ impl fmt::Display for MailError {
             Self::NotConnected => f.write_str(tr!(
                 "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
             )),
+            Self::Busy => f.write_str(tr!("Serverul e ocupat acum. Încearcă peste câteva minute.")),
             Self::Network => f.write_str(tr!("Serverul nu răspunde. Verifică internetul și adresa serverului.")),
             Self::Certificate => f.write_str(tr!("Conexiunea nu e sigură: certificatul serverului nu e valid.")),
             Self::Server(m) => f.write_str(&trf!("Serverul a răspuns cu o eroare: {error}", error = m)),
@@ -635,17 +638,19 @@ impl<S: Io> Session<S> {
     /// Cele mai noi `most` mesaje din dosarul deschis care se potrivesc și dacă mai sunt altele. După
     /// uid, adică în ordinea sosirii în dosar.
     pub async fn search(&mut self, query: &Query<'_>, most: usize) -> Result<(Vec<u32>, bool)> {
-        if query.text.is_ascii() {
-            return self.seek(query, query.text, most).await;
+        // Gmail își înțelege singur ghilimelele și operatorii.
+        let text = if self.gmail { query.text.to_owned() } else { bare(query.text) };
+        if text.is_ascii() {
+            return self.seek(query, &text, most).await;
         }
         if !self.ascii_only {
-            match self.seek(query, query.text, most).await {
+            match self.seek(query, &text, most).await {
                 Err(e @ MailError::Server(_)) if !e.is_temporary() => {}
                 other => return other,
             }
         }
         // Unele servere nu primesc decât litere simple. „ș” și „s” sunt oricum la fel și în căutarea de aici.
-        let plain = text::folded(query.text);
+        let plain = text::folded(&text);
         if !plain.is_ascii() {
             return Err(MailError::Refused(tr!("Serverul acestui cont nu poate căuta cuvinte cu astfel de litere.").into()));
         }
@@ -1403,7 +1408,7 @@ impl Query<'_> {
             say(&mut parts, text);
         } else {
             // Nu TEXT: ar găsi și în antetele pe care nu le vede nimeni.
-            let mut words = text.split_whitespace().filter(|word| word.contains(char::is_alphanumeric)).take(WORDS).peekable();
+            let mut words = text.split_whitespace().take(WORDS).peekable();
             if words.peek().is_none() {
                 parts[0].push_str(" ALL");
             }
@@ -1437,6 +1442,14 @@ impl Query<'_> {
         }
         parts
     }
+}
+
+/// Cuvintele fără semnele din jurul lor, pe care serverul le-ar căuta întocmai. Cele dinăuntru, ca într-o
+/// adresă, rămân.
+fn bare(text: &str) -> String {
+    let words = text.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';'));
+    let words = words.map(|word| word.trim_matches(|c: char| !c.is_alphanumeric())).filter(|word| !word.is_empty());
+    words.collect::<Vec<_>>().join(" ")
 }
 
 /// Adaugă un text la comandă: între ghilimele sau, cu alte litere decât cele simple, ca literal.
