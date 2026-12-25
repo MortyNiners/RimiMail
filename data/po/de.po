@@ -1135,7 +1135,7 @@ msgstr "Um {time} gespeichert"
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr "Der Entwurf konnte nicht gespeichert werden"
+msgstr "Entwurf nicht gespeichert"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
@@ -3558,7 +3558,7 @@ msgstr "Gesendet"
 #. en: Drafts on the server
 #: src/ui/sidebar.rs
 msgid "Ciorne pe server"
-msgstr "Entwürfe auf dem Server"
+msgstr "Server-Entwürfe"
 
 #. en: Junk
 #: src/ui/sidebar.rs
@@ -4203,7 +4203,7 @@ msgstr "{name}: Aktualisierung fehlgeschlagen"
 #: src/ui/window.rs
 #, python-brace-format
 msgid "Se descarcă mesajele… {done} din {total}"
-msgstr "Nachrichten werden heruntergeladen… {done} von {total}"
+msgstr "Nachrichten werden geladen… {done} von {total}"
 
 #. en: 1 account needs attention | {n} accounts need attention
 #: src/ui/window.rs
@@ -4310,7 +4310,7 @@ msgstr "Sortieren"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "In Absender, Betreff und Inhalt suchen"
+msgstr "Absender, Betreff, Inhalt suchen"
 
 #. en: Close search
 #: src/ui/window.rs

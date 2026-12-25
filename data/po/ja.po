@@ -3927,7 +3927,7 @@ msgstr "メール"
 #. en: Clear filters
 #: src/ui/window.rs
 msgid "Șterge filtrele"
-msgstr "フィルターをすべて解除"
+msgstr "フィルターを解除"
 
 #. en: No messages match the filters
 #: src/ui/window.rs
@@ -3937,7 +3937,7 @@ msgstr "フィルターに一致するメールはありません"
 #. en: Remove a filter or search for something else.
 #: src/ui/window.rs
 msgid "Scoate un filtru sau caută alt cuvânt."
-msgstr "フィルターを解除するか、別の言葉で検索してください。"
+msgstr "条件を減らすか、別の言葉で検索してください。"
 
 #. en: Searching the server…
 #: src/ui/window.rs
@@ -3967,7 +3967,7 @@ msgstr "空のフォルダー"
 #. en: This folder is not downloaded yet
 #: src/ui/window.rs
 msgid "Dosarul nu e descărcat încă"
-msgstr "このフォルダーはまだダウンロードされていません"
+msgstr "フォルダーはまだダウンロードされていません"
 
 #. en: Messages appear here after they sync.
 #: src/ui/window.rs
@@ -4007,7 +4007,7 @@ msgstr "最初のアカウントを追加"
 #. en: Works with Gmail, iCloud, Yahoo or any IMAP server.
 #: src/ui/window.rs
 msgid "Merge cu Gmail, iCloud, Yahoo sau orice server IMAP."
-msgstr "Gmail、iCloud、Yahoo、または各種IMAPサーバーで使えます。"
+msgstr "Gmail、iCloud、Yahoo、各種IMAPサーバーに対応。"
 
 #. en: The {name} account is ready
 #: src/ui/window.rs

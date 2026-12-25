@@ -1135,7 +1135,7 @@ msgstr "Enregistré à {time}"
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr "Impossible d’enregistrer le brouillon"
+msgstr "Brouillon non enregistré"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
@@ -2689,7 +2689,7 @@ msgstr "Plus"
 #. en: Select messages
 #: src/ui/picking.rs
 msgid "Alege mesaje"
-msgstr "Sélectionner des messages"
+msgstr "Choisir des messages"
 
 #. en: 1 selected | {n} selected
 #: src/ui/picking.rs
@@ -4310,7 +4310,7 @@ msgstr "Trier"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Rechercher dans l’expéditeur, l’objet et le contenu"
+msgstr "Chercher expéditeur, objet, texte"
 
 #. en: Close search
 #: src/ui/window.rs

@@ -67,7 +67,7 @@ use gtk::{gio, glib};
 use crate::engine::{self, Command};
 use crate::settings::Settings;
 use crate::store::Store;
-use crate::{APP_ID, demo, system};
+use crate::{APP_ID, demo, i18n, system};
 
 const SIGHUP: i32 = 1;
 const SIGINT: i32 = 2;
@@ -121,6 +121,7 @@ pub fn run(demo: bool) -> glib::ExitCode {
         if let Err(e) = load_fonts() {
             eprintln!("fontul Inter nu s-a încărcat, rămâne cel al sistemului: {e}");
         }
+        add_asian_font();
         start(app, demo, &running);
     }));
     let window = {
@@ -328,6 +329,23 @@ fn load_fonts() -> Result<(), glib::Error> {
         }
     }
     Ok(())
+}
+
+/// Inter nu are semne chinezești, japoneze sau coreene, iar GTK alege fontul lor după limba sistemului: cu alta
+/// decât a interfeței, semnele și punctuația ar veni din varianta altei țări.
+fn add_asian_font() {
+    let country = match i18n::language().code {
+        "ja" => "JP",
+        "ko" => "KR",
+        "zh_CN" => "SC",
+        _ => return,
+    };
+    let Some(display) = gtk::gdk::Display::default() else { return };
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(&format!(
+        "window, popover {{ font-family: \"Inter Variable\", \"Inter\", \"Noto Sans CJK {country}\", \"Noto Sans {country}\", \"Source Han Sans {country}\", sans-serif; }}"
+    ));
+    gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 }
 
 #[cfg(test)]

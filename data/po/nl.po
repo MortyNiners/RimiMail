@@ -1135,7 +1135,7 @@ msgstr "Opgeslagen om {time}"
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr "Kan het concept niet opslaan"
+msgstr "Concept niet opgeslagen"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
@@ -3527,7 +3527,7 @@ msgstr "Ook op de server gezocht"
 #: src/ui/sending.rs
 #, python-brace-format
 msgid "Răspunsul pleacă în {seconds} s"
-msgstr "Je antwoord wordt over {seconds} s verzonden"
+msgstr "Versturen over {seconds} s"
 
 #. en: Sending in {seconds} s
 #: src/ui/sending.rs
@@ -4310,7 +4310,7 @@ msgstr "Sorteren"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Zoek in afzender, onderwerp en inhoud"
+msgstr "Zoek afzender, onderwerp of tekst"
 
 #. en: Close search
 #: src/ui/window.rs

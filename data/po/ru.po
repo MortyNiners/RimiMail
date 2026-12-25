@@ -1138,7 +1138,7 @@ msgstr "Сохранено в {time}"
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr "Не удалось сохранить черновик"
+msgstr "Черновик не сохранён"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
@@ -4358,7 +4358,7 @@ msgstr "Сортировка"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Поиск по отправителю, теме и тексту"
+msgstr "Искать отправителя, тему, текст"
 
 #. en: Close search
 #: src/ui/window.rs
@@ -4373,7 +4373,7 @@ msgstr "все"
 #. en: Shift+click up to here · Ctrl+A all · Esc done
 #: src/ui/window.rs
 msgid "Shift+clic până aici · Ctrl+A toate · Esc gata"
-msgstr "Shift+клик — до этого места · Ctrl+A — все · Esc — готово"
+msgstr "Shift+клик: до этого места · Ctrl+A: все · Esc: готово"
 
 #. en: On {date}, {name} wrote:
 #: src/ui/writing.rs

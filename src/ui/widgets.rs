@@ -314,12 +314,18 @@ pub fn band(icon_name: &str, tone: &str, title: &str, text: &str, buttons: &[&gt
         words.append(&paragraph(title, &["t-sender"]));
         words.append(&paragraph(text, &["t-snippet"]));
     }
-    band.append(&words);
-    let actions = row(4);
-    for button in buttons {
-        actions.append(*button);
+    // Lângă butoane, textul are cel puțin atât. În ferestre înguste, ele stau unul sub altul sau trec sub text.
+    words.set_width_request(100);
+    let line = adw::WrapBox::builder().child_spacing(12).line_spacing(6).wrap_policy(adw::WrapPolicy::Minimum).valign(gtk::Align::Center).hexpand(true).build();
+    line.append(&words);
+    if !buttons.is_empty() {
+        let actions = adw::WrapBox::builder().child_spacing(4).line_spacing(4).valign(gtk::Align::Center).build();
+        for button in buttons {
+            actions.append(*button);
+        }
+        line.append(&actions);
     }
-    band.append(&actions);
+    band.append(&line);
     let arriving = row(0);
     arriving.append(&motion::arrive(&band, &format!("{title}\n{text}"), !tone.is_empty()));
     arriving
@@ -342,7 +348,7 @@ pub fn menu_action(icon_name: &str, text: &str, shortcut: &str) -> gtk::Button {
 
 /// Schimbă explicația unei benzi și o spune.
 pub fn set_band_text(band: &gtk::Box, text: &str) {
-    let words = band.first_child().and_then(|rise| rise.first_child()).and_then(|band| band.first_child()).and_then(|icon| icon.next_sibling());
+    let words = band.first_child().and_then(|rise| rise.first_child()).and_then(|band| band.last_child()).and_then(|line| line.first_child());
     if let Some(label) = words.and_then(|words| words.last_child()).and_downcast::<gtk::Label>() {
         label.set_text(text);
         say(band, text);

@@ -90,9 +90,16 @@ impl Composer {
         bar.append(&widgets::spacer());
         bar.append(&note_icon);
         bar.append(&note);
-        bar.append(&widgets::window_controls());
+        let (controls, close) = (widgets::window_controls(), widgets::close_button());
+        close.set_visible(false);
+        bar.append(&controls);
+        bar.append(&close);
         let bar = widgets::toolbar(&bar, 16, 12);
         bar.add_css_class("compose-bar");
+        // Cât îi trebuie barei cu tot cu semnul salvării; mai îngust, rămân iconițele.
+        note_icon.set_visible(true);
+        let full = bar.measure(gtk::Orientation::Horizontal, -1).0;
+        note_icon.set_visible(false);
 
         // Câmpurile
         let from = widgets::row(6);
@@ -208,6 +215,18 @@ impl Composer {
             .height_request(294)
             .content(&GlassHost::new(&content))
             .build();
+        let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, f64::from(full - 1), adw::LengthUnit::Px));
+        for (button, text) in [(&attach, tr!("Atașează")), (&discard, tr!("ciornă" => "Renunță"))] {
+            button.update_property(&[gtk::accessible::Property::Label(text)]);
+            narrow.add_setter(button, "tooltip-text", Some(&text.to_value()));
+            if let Some(title) = button.child().and_then(|line| line.last_child()) {
+                narrow.add_setter(&title, "visible", Some(&false.to_value()));
+            }
+        }
+        narrow.add_setter(&note, "visible", Some(&false.to_value()));
+        narrow.add_setter(&controls, "visible", Some(&false.to_value()));
+        narrow.add_setter(&close, "visible", Some(&true.to_value()));
+        window.add_breakpoint(narrow);
 
         let this = Rc::new_cyclic(|weak: &std::rc::Weak<Self>| {
             let recipients = |name: &'static str| {
@@ -501,6 +520,9 @@ impl Composer {
         self.note_icon.set_icon_name(Some(&format!("rm-{icon}-symbolic")));
         self.note_icon.set_visible(!text.is_empty());
         self.note.set_text(text);
+        for widget in [self.note_icon.upcast_ref::<gtk::Widget>(), self.note.upcast_ref()] {
+            widget.set_tooltip_text(Some(text).filter(|text| !text.is_empty()));
+        }
     }
 
     fn show_title(&self) {

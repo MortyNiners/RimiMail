@@ -3558,7 +3558,7 @@ msgstr "Enviados"
 #. en: Drafts on the server
 #: src/ui/sidebar.rs
 msgid "Ciorne pe server"
-msgstr "Borradores en el servidor"
+msgstr "Borradores del servidor"
 
 #. en: Junk
 #: src/ui/sidebar.rs
@@ -4310,7 +4310,7 @@ msgstr "Orden"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Buscar en remitente, asunto y contenido"
+msgstr "Buscar remitente, asunto o texto"
 
 #. en: Close search
 #: src/ui/window.rs

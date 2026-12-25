@@ -173,3 +173,4 @@ src/ui/writing.rs	Re:
 src/ui/writing.rs	aplicația se închide
 src/system.rs	ActivateAction
 src/system.rs	NameHasOwner
+src/ui/mod.rs	window, popover {{ font-family: "Inter Variable", "Inter", "Noto Sans CJK {country}", "Noto Sans {country}", "Source Han Sans {country}", sans-serif; }}
