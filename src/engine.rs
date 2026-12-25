@@ -37,7 +37,7 @@ use crate::ahead::{Ahead, Half, Next, Why, Wish};
 use crate::compose::{self, Attachment, ComposeError};
 use crate::imap::{self, Folders, Io, MailError, Result, Session};
 use crate::kinds::Category;
-use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Place, Role, Thread};
+use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Part, Place, Role, Thread};
 use crate::provider::Provider;
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
@@ -751,7 +751,7 @@ impl Engine {
     async fn remove_account(&self, id: i64) -> Result<()> {
         let account = self.store.borrow().account(id)?.ok_or(MailError::Gone)?;
         if self.store.borrow().is_sending(id)? {
-            return Err(MailError::Storage(tr!("un mesaj tocmai se trimite; încearcă peste un minut").into()));
+            return Err(MailError::Refused(tr!("Un mesaj tocmai se trimite. Încearcă peste un minut.").into()));
         }
         // Sarcina se oprește doar după ce contul chiar a fost șters.
         self.store.borrow().remove_account(id)?;
@@ -2294,8 +2294,9 @@ impl Engine {
         let uid = self.reach(session, work, message).await?;
         let raw = session.whole(uid).await?;
         let dir = self.cache.clone();
+        let shown = self.store.borrow().content(message)?.map(|c| c.parts).unwrap_or_default();
         // Pe alt fir: decodarea și scrierea a zeci de MB ar opri celelalte conturi.
-        let unpacked = tokio::task::spawn_blocking(move || unpack(&raw, &parts, &dir)).await;
+        let unpacked = tokio::task::spawn_blocking(move || unpack(&raw, &shown, &parts, &dir)).await;
         release_memory();
         let (content, images, files) = unpacked.map_err(|e| MailError::Refused(e.to_string()))??;
         // Fișierele sunt deja bune; lista completă de atașamente e doar un câștig în plus.
@@ -2429,8 +2430,10 @@ fn release_memory() {
 }
 
 /// Scrie atașamentele cerute și citește din același mesaj întreg conținutul complet.
-fn unpack(raw: &[u8], parts: &[usize], dir: &Path) -> Result<(Content, imap::Images, Vec<PathBuf>)> {
-    let (content, images) = imap::content(raw, None);
+/// `shown`: atașamentele știute până acum, cu numele de pe ecran.
+fn unpack(raw: &[u8], shown: &[Part], parts: &[usize], dir: &Path) -> Result<(Content, imap::Images, Vec<PathBuf>)> {
+    let (mut content, images) = imap::content(raw, None);
+    imap::keep_names(&mut content.parts, shown);
     let files = imap::save_parts(raw, &content.parts, parts, dir).map_err(|e| {
         MailError::Refused(match e.kind() {
             std::io::ErrorKind::NotFound => tr!("Atașamentul nu mai există în mesaj.").into(),
@@ -2466,6 +2469,7 @@ fn describe(e: &SendError) -> String {
         SendError::NoTls => tr!("Serverul nu oferă o conexiune sigură, deci nu am trimis nimic.").into(),
         SendError::Recipients(refused) => {
             let list: Vec<_> = refused.iter().map(|(address, _)| address.as_str()).collect();
+            // traducere: una sau mai multe adrese, despărțite prin virgule
             trf!("Serverul nu acceptă adresa: {addresses}. Nu a primit nimeni mesajul.", addresses = list.join(", "))
         }
         SendError::TooLarge { limit: Some(bytes) } => {
@@ -2540,6 +2544,26 @@ mod tests {
 
     const SEEN: Flags = Flags { seen: true, flagged: false, answered: false };
     const NONE: Flags = Flags { seen: false, flagged: false, answered: false };
+
+    #[test]
+    fn files_keep_the_names_on_the_cards() {
+        let raw = b"Subject: s\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: application/pdf\r\n\r\na\r\n--x\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=\"munte.png\"\r\n\r\nb\r\n--x--\r\n";
+        let dir = std::env::temp_dir().join(format!("rimimail-nume-{}", std::process::id()));
+        let names = |shown: &[Part]| {
+            let (content, _, files) = crate::i18n::testing::with("en", || unpack(raw, shown, &[], &dir)).unwrap();
+            let names: Vec<_> = content.parts.into_iter().map(|p| p.name).collect();
+            assert!(files.iter().zip(&names).all(|(file, name)| file.file_name().unwrap().to_str() == Some(name)));
+            names
+        };
+        assert_eq!(names(&[]), ["attachment.pdf", "munte.png"]);
+        // Descărcat când interfața era în română.
+        let mut shown = imap::content(raw, None).0.parts;
+        assert_eq!(names(&shown), ["atașament.pdf", "munte.png"]);
+        // Numele adevărat, aflat abia din mesajul întreg, înlocuiește unul dat de noi.
+        shown[1].name = "imagine.png".into();
+        assert_eq!(names(&shown), ["atașament.pdf", "munte.png"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn diff_finds_new_changed_and_removed() {
@@ -3638,6 +3662,13 @@ mod tests {
             b.engine.save_later(b.account.id, b.copy());
             expect(&b.events, |e| *e == Event::SentCopyFailed).await;
             b.engine.save_later(b.account.id, b.copy());
+            // Cât pleacă un mesaj, contul rămâne, iar motivul nu vorbește despre baza de date.
+            let mail = crate::model::Draft { account_id: b.account.id, ..Default::default() };
+            let mail = b.engine.store.borrow_mut().save_draft(&mail, 1).unwrap();
+            assert!(b.engine.store.borrow().begin_send(mail, "m@x").unwrap());
+            let refused = b.engine.remove_account(b.account.id).await.unwrap_err();
+            assert_eq!(refused.to_string(), "Un mesaj tocmai se trimite. Încearcă peste un minut.");
+            b.engine.store.borrow().fail_send(mail, false).unwrap();
             b.engine.remove_account(b.account.id).await.unwrap();
             expect(&b.events, |e| *e == Event::SentCopyFailed).await;
             b.engine.save_later(b.account.id, b.copy());

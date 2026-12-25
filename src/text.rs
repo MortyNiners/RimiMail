@@ -110,7 +110,8 @@ pub fn addressed(names: &str) -> String {
 
 /// Numele fără ce pune `addressed` în jurul lui.
 pub fn bare(name: &str) -> &str {
-    let (before, after) = tr!("Către: {who}").split_once("{who}").unwrap_or_default();
+    let around = addressed("\0");
+    let (before, after) = around.split_once('\0').unwrap_or_default();
     name.strip_prefix(before).and_then(|name| name.strip_suffix(after)).unwrap_or(name)
 }
 

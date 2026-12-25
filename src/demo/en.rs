@@ -37,7 +37,7 @@ const SAMPLES: [Sample; 7] = [
         body: "You can collect the book until Friday, between 9:00 and 18:00, from the desk on the ground floor.\n\nPlease bring your library card. If you can't make it, reply to this message and we'll keep it for another week.",
         when: (0, 1), account: 1, marks: "n", others: 0 },
     Sample { from: ("Mike Dawson", "mike.dawson@mail.example"), subject: "Re: Weekend in the mountains",
-        body: "I say we leave on Friday afternoon, so we still have some light on the way. I'll bring the boots and the head torches, you bring the flask.\n\nThe cabin is booked under my name.\n\nMike\n\nOn 22 December you wrote:\n> Shall we leave on Friday evening or Saturday morning? Either works for me.",
+        body: "I say we leave on Friday afternoon, so we still have some light on the way. I'll bring the boots and the headlamps, you bring the thermos.\n\nThe cabin is booked under my name.\n\nMike\n\nOn 22 December you wrote:\n> Shall we leave on Friday evening or Saturday morning? Either works for me.",
         when: (1, 5), account: 0, marks: "sr", others: 0 },
     Sample { from: ("Project team", "project@team.example"), subject: "Notes from Monday's meeting and the next steps for the launch",
         body: "Thank you all. Below is what we decided and who takes care of it.\n\nThe launch stays on 18 January. The texts are finished this week, and testing starts right after the holidays.\n\nThe full notes are in the attached file.",
@@ -76,7 +76,7 @@ const OTHERS: [Other; 22] = [
     Other { folder: 1, person: ("Mike Dawson", "mike.dawson@mail.example"), subject: "Weekend in the mountains",
         body: "Shall we leave on Friday evening or Saturday morning? Either works for me.", days: 2, marks: "" },
     Other { folder: 1, person: ("Mike Dawson", "mike.dawson@mail.example"), subject: "Re: Weekend in the mountains",
-        body: "Perfect, I'll bring the flask and something sweet. See you at the petrol station on the way out of town.", days: 0, marks: "" },
+        body: "Perfect, I'll bring the thermos and something sweet. See you at the gas station on the way out of town.", days: 0, marks: "" },
     Other { folder: 1, person: ("Anna Price", "anna.price@accountant.example"), subject: "Re: Invoice for November",
         body: "Hi Anna,\n\nI paid it today. Thank you!\n\nEmma", days: 24, marks: "" },
     Other { folder: 1, person: ("Helen Shaw", "helen.shaw@mail.example"), subject: "Measurements for the roof",
@@ -92,12 +92,12 @@ const OTHERS: [Other; 22] = [
     Other { folder: 4, person: ("The Sports Shop", "news@sport.example"), subject: "Winter discounts on gear",
         body: "Discounts on boots and jackets until Sunday.", days: 6, marks: "" },
     Other { folder: 5, person: ("Residents' association", "residents@building.example"), subject: "Building charges for November",
-        body: "The list is on the notice board. Payment is due by 28 December.", days: 3, marks: "na" },
+        body: "The list is on the bulletin board. Payment is due by 28 December.", days: 3, marks: "na" },
     Other { folder: 5, person: ("Energy supplier", "invoices@energy.example"), subject: "Energy bill",
         body: "Last month you used 142 kWh.", days: 12, marks: "" },
     Other { folder: 6, person: ("Wood and Lime Workshop", "workshop@wood.example"), subject: "Quote for the windows",
         body: "We have redone the quote with oak frames. The price is valid for 30 days.", days: 15, marks: "n" },
-    Other { folder: 6, person: ("Helen Shaw", "helen.shaw@mail.example"), subject: "Colour for the hallway",
+    Other { folder: 6, person: ("Helen Shaw", "helen.shaw@mail.example"), subject: "Color for the hallway",
         body: "I would go for a warm white, the hallway doesn't get much light.", days: 21, marks: "r" },
     Other { folder: 7, person: ("Project team", "project@team.example"), subject: "Re: Notes from Monday's meeting",
         body: "Thank you! I'll take the texts for the home page.\n\nEmma", days: 1, marks: "" },
@@ -119,7 +119,7 @@ const OTHERS: [Other; 22] = [
 
 const REGULARS: [Regular; 10] = [
     Regular { from: ("Green Bank", "alerts@greenbank.example"), account: 0, signals: Signals::AUTO, hours: (3, 52), unread: 2, mails: &[
-        ("Card payment: $84.20", "You paid $84.20 at the Market Square Bakery.\n\nIf you don't recognise this payment, block your card in the app."),
+        ("Card payment: $84.20", "You paid $84.20 at the Market Square Bakery.\n\nIf you don't recognize this payment, block your card in the app."),
         ("Your code is 482913", "Use code 482913 to confirm the payment. It expires in 5 minutes.\n\nDon't tell anyone, not even someone calling from the bank."),
         ("Account statement for November", "Your November statement is ready. You'll find it in the app, under Documents."),
         ("You received $1,250.00", "Transfer from Ryan Cole, with the note “rent”."),
@@ -151,14 +151,14 @@ const REGULARS: [Regular; 10] = [
     ] },
     Regular { from: ("Travel Letter", "newsletter@travel.example"), account: 0, signals: LETTER, hours: (4, 84), unread: 1, mails: &[
         ("Night trains worth catching", "From Paris to Vienna, with breakfast among the hills. Plus: five cabins you can only reach on foot."),
-        ("The small towns of winter", "Sibiu, Kutná Hora and Bamberg, with no queues and no hurry."),
-        ("What to pack in a single rucksack", "A short list, tested in twelve countries."),
+        ("The small towns of winter", "Sibiu, Kutná Hora and Bamberg, with no lines and no hurry."),
+        ("What to pack in a single backpack", "A short list, tested in twelve countries."),
         ("Where it is still quiet in December", "Three valleys in the Carpathians and a monastery with five rooms."),
         ("A map of Vienna's main station", "Platform by platform, so you never have to run again."),
     ] },
     Regular { from: ("The Sports Shop", "news@sport.example"), account: 2, signals: LETTER, hours: (9, 60), unread: 1, mails: &[
         ("Up to 40% off ski gear", "Boots, skis and helmets, until Sunday."),
-        ("The new head torches are here", "Lighter, with a battery that lasts two nights."),
+        ("The new headlamps are here", "Lighter, with a battery that lasts two nights."),
         ("Last hours: jackets 30% cheaper", "The offer ends at midnight."),
         ("How to choose your boots", "Three questions before your first hike."),
         ("A $50 coupon for you", "Valid on any order over $250."),
@@ -169,10 +169,10 @@ const REGULARS: [Regular; 10] = [
         ("No. 110: iterators worth reading", "When a plain “for” is clearer."),
         ("No. 109: errors that make sense", "What to tell the user and what to keep to yourself."),
     ] },
-    Regular { from: ("The Little Theatre", "tickets@theatre.example"), account: 1, signals: LETTER, hours: (75, 150), unread: 0, mails: &[
+    Regular { from: ("The Little Theater", "tickets@theater.example"), account: 1, signals: LETTER, hours: (75, 150), unread: 0, mails: &[
         ("What's on in January", "Two premieres and a long-awaited revival."),
         ("Carol concert in the foyer", "Admission is free, seats are few."),
-        ("The winter season", "The full programme, with all the dates."),
+        ("The winter season", "The full program, with all the dates."),
         ("Meet the actors", "After Saturday's performance, in the small hall."),
     ] },
     Regular { from: ("Sunday Kitchen", "recipe@sunday.example"), account: 0, signals: LETTER, hours: (100, 168), unread: 0, mails: &[
@@ -188,7 +188,7 @@ const ORDER_HTML: &str = r#"<html><body style="font-family:sans-serif">
 <p>Hello <b>Emma</b>,</p>
 <p><img src="cid:parcel@bookshop.example" alt="Your parcel" width="240"></p>
 <p>The courier arrives on <b>Thursday, between 10:00 and 14:00</b>, and will call you first. In the parcel:</p>
-<ul><li>“The Road Home”, <i>new edition</i></li><li>2027 diary, cloth cover</li><li>Two bookmarks</li></ul>
+<ul><li>“The Road Home”, <i>new edition</i></li><li>2027 planner, cloth cover</li><li>Two bookmarks</li></ul>
 <p>You can <a href="https://bookshop.example/orders/10482">track the parcel</a> or
 <a href="https://bookshop.example/help">change the address</a> until noon tomorrow.</p>
 <hr>

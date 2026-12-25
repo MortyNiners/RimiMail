@@ -7,13 +7,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/compose.rs src/imap.rs src/ui/attachments.rs
+msgctxt "fișier"
+msgid "atașament"
+msgstr "attachment"
+
 #: src/engine.rs
 msgid "Contul nu mai există."
 msgstr "This account no longer exists."
 
 #: src/engine.rs
-msgid "un mesaj tocmai se trimite; încearcă peste un minut"
-msgstr "a message is being sent right now; wait a minute, then retry"
+msgid "Un mesaj tocmai se trimite. Încearcă peste un minut."
+msgstr "A message is being sent right now. Try again in a minute."
 
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
@@ -104,10 +109,11 @@ msgstr "The server didn’t respond. Your text is kept in Drafts."
 msgid "Serverul nu oferă o conexiune sigură, deci nu am trimis nimic."
 msgstr "The server doesn’t offer a secure connection, so nothing was sent."
 
+#. una sau mai multe adrese, despărțite prin virgule
 #: src/engine.rs
 #, python-brace-format
 msgid "Serverul nu acceptă adresa: {addresses}. Nu a primit nimeni mesajul."
-msgstr "The server doesn’t accept this address: {addresses}. Nobody received the message."
+msgstr "The server rejected: {addresses}. Nobody received the message."
 
 #: src/engine.rs
 #, python-brace-format
@@ -301,11 +307,6 @@ msgstr "message"
 msgctxt "fișier"
 msgid "imagine"
 msgstr "image"
-
-#: src/imap.rs src/ui/attachments.rs
-msgctxt "fișier"
-msgid "atașament"
-msgstr "attachment"
 
 #: src/main.rs
 #, python-brace-format
@@ -532,12 +533,12 @@ msgstr "App password"
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Actualizează {name}"
-msgstr "Update {name}"
+msgstr "Update password for {name}"
 
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Schimbă parola, {name}"
-msgstr "Change password, {name}"
+msgstr "Change password for {name}"
 
 #: src/ui/account_window.rs src/ui/window.rs
 #, python-brace-format
@@ -701,7 +702,7 @@ msgstr "Choose a default browser in the system settings."
 
 #: src/ui/attachments.rs
 msgid "Nicio aplicație nu deschide acest fișier"
-msgstr "No app opens this file"
+msgstr "No app can open this file"
 
 #: src/ui/attachments.rs
 #, python-brace-format
@@ -847,7 +848,7 @@ msgstr "The attachments are still downloading"
 
 #: src/ui/composer.rs
 msgid "Dacă închizi acum, ciorna rămâne fără ele."
-msgstr "If you close now, the draft stays without them."
+msgstr "If you close now, the draft will be saved without them."
 
 #: src/ui/composer.rs
 #, python-brace-format
@@ -912,7 +913,7 @@ msgstr "Undo"
 
 #: src/ui/composer.rs
 msgid "Mesajul pleacă în câteva secunde"
-msgstr "The message leaves in a few seconds"
+msgstr "Sending in a few seconds"
 
 #: src/ui/composer.rs
 msgid "Ciorna e salvată"
@@ -1061,17 +1062,19 @@ msgstr "today"
 msgid "Ultimele 7 zile"
 msgstr "Last 7 days"
 
+#. tot ultimele 7 zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "7 zile"
-msgstr "7 days"
+msgstr "last 7 days"
 
 #: src/ui/filters.rs
 msgid "Ultimele 30 de zile"
 msgstr "Last 30 days"
 
+#. tot ultimele 30 de zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "30 de zile"
-msgstr "30 days"
+msgstr "last 30 days"
 
 #. numele unui filtru și ce s-a ales la el, ca „Cont: Personal”
 #: src/ui/filters.rs
@@ -1428,7 +1431,7 @@ msgstr "Print"
 
 #: src/ui/keys.rs
 msgid "Mai multe deodată"
-msgstr "Several at once"
+msgstr "Multiple messages"
 
 #: src/ui/keys.rs
 msgid "X · Ctrl clic"
@@ -1440,7 +1443,7 @@ msgstr "Select"
 
 #: src/ui/keys.rs
 msgid "Bifează pe rând"
-msgstr "Select one by one"
+msgstr "Extend selection"
 
 #: src/ui/keys.rs
 msgid "Shift clic"
@@ -1519,7 +1522,7 @@ msgstr "When should it come back?"
 
 #: src/ui/later.rs
 msgid "Scrie ora ca 08:30."
-msgstr "Enter the time as 08:30."
+msgstr "Enter a time like 08:30."
 
 #: src/ui/later.rs
 msgid "Momentul ales a trecut deja."
@@ -1634,7 +1637,7 @@ msgstr "Start without a window"
 
 #: src/ui/mod.rs
 msgid "Mesaje inventate, fără internet"
-msgstr "Invented messages, without the internet"
+msgstr "Demo mode with sample messages, works offline"
 
 #: src/ui/mod.rs
 msgid "Cu --demo: și iconița din bara de sus"
@@ -1734,7 +1737,7 @@ msgstr "This is how the app lets you know about new mail."
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Se pregătește un mesaj către {to}. Pleacă doar dacă îl trimiți tu."
-msgstr "This prepares a message to {to}. It leaves only if you send it."
+msgstr "This prepares a message to {to}. Nothing is sent until you send it."
 
 #: src/ui/output.rs
 msgid "Pregătește mesajul"
@@ -2250,7 +2253,7 @@ msgstr "Couldn’t load the message"
 
 #: src/ui/reader.rs src/ui/window.rs
 msgid "Reîncearcă"
-msgstr "Retry"
+msgstr "Try again"
 
 #: src/ui/reader.rs
 msgid "fără adresă"
@@ -2475,13 +2478,15 @@ msgid_plural "Arhivezi {n} de notificări?"
 msgstr[0] "Archive 1 notification?"
 msgstr[1] "Archive {n} notifications?"
 
+#. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă, din toate conturile."
-msgstr "They move from Inbox to the archive, in all accounts."
+msgstr "Everything here moves from Inbox to the archive, in all accounts."
 
+#. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă."
-msgstr "They move from Inbox to the archive."
+msgstr "Everything here moves from Inbox to the archive."
 
 #. din notificările unui grup
 #: src/ui/smart.rs

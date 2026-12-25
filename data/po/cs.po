@@ -7,14 +7,20 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);\n"
 
+#. en: attachment
+#: src/compose.rs src/imap.rs src/ui/attachments.rs
+msgctxt "fișier"
+msgid "atașament"
+msgstr ""
+
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
 msgstr ""
 
-#. en: a message is being sent right now; wait a minute, then retry
+#. en: A message is being sent right now. Try again in a minute.
 #: src/engine.rs
-msgid "un mesaj tocmai se trimite; încearcă peste un minut"
+msgid "Un mesaj tocmai se trimite. Încearcă peste un minut."
 msgstr ""
 
 #. en: The rest of the message will download the next time you open it.
@@ -127,7 +133,8 @@ msgstr ""
 msgid "Serverul nu oferă o conexiune sigură, deci nu am trimis nimic."
 msgstr ""
 
-#. en: The server doesn’t accept this address: {addresses}. Nobody received the message.
+#. en: The server rejected: {addresses}. Nobody received the message.
+#. una sau mai multe adrese, despărțite prin virgule
 #: src/engine.rs
 #, python-brace-format
 msgid "Serverul nu acceptă adresa: {addresses}. Nu a primit nimeni mesajul."
@@ -370,12 +377,6 @@ msgstr ""
 #: src/imap.rs
 msgctxt "fișier"
 msgid "imagine"
-msgstr ""
-
-#. en: attachment
-#: src/imap.rs src/ui/attachments.rs
-msgctxt "fișier"
-msgid "atașament"
 msgstr ""
 
 #. en: RimiMail is installed as a package: {program}. A copy that is still running must be closed (Ctrl+Q).
@@ -654,13 +655,13 @@ msgstr ""
 msgid "Parola de aplicație"
 msgstr ""
 
-#. en: Update {name}
+#. en: Update password for {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Actualizează {name}"
 msgstr ""
 
-#. en: Change password, {name}
+#. en: Change password for {name}
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "Schimbă parola, {name}"
@@ -863,7 +864,7 @@ msgstr ""
 msgid "Alege un browser implicit în setările sistemului."
 msgstr ""
 
-#. en: No app opens this file
+#. en: No app can open this file
 #: src/ui/attachments.rs
 msgid "Nicio aplicație nu deschide acest fișier"
 msgstr ""
@@ -1044,7 +1045,7 @@ msgstr ""
 msgid "Atașamentele încă se aduc"
 msgstr ""
 
-#. en: If you close now, the draft stays without them.
+#. en: If you close now, the draft will be saved without them.
 #: src/ui/composer.rs
 msgid "Dacă închizi acum, ciorna rămâne fără ele."
 msgstr ""
@@ -1125,7 +1126,7 @@ msgstr ""
 msgid "Anulează"
 msgstr ""
 
-#. en: The message leaves in a few seconds
+#. en: Sending in a few seconds
 #: src/ui/composer.rs
 msgid "Mesajul pleacă în câteva secunde"
 msgstr ""
@@ -1312,7 +1313,8 @@ msgstr ""
 msgid "Ultimele 7 zile"
 msgstr ""
 
-#. en: 7 days
+#. en: last 7 days
+#. tot ultimele 7 zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "7 zile"
 msgstr ""
@@ -1322,7 +1324,8 @@ msgstr ""
 msgid "Ultimele 30 de zile"
 msgstr ""
 
-#. en: 30 days
+#. en: last 30 days
+#. tot ultimele 30 de zile, după „Dată: ”
 #: src/ui/filters.rs
 msgid "30 de zile"
 msgstr ""
@@ -1766,7 +1769,7 @@ msgstr ""
 msgid "Tipărește"
 msgstr ""
 
-#. en: Several at once
+#. en: Multiple messages
 #: src/ui/keys.rs
 msgid "Mai multe deodată"
 msgstr ""
@@ -1781,7 +1784,7 @@ msgstr ""
 msgid "Bifează"
 msgstr ""
 
-#. en: Select one by one
+#. en: Extend selection
 #: src/ui/keys.rs
 msgid "Bifează pe rând"
 msgstr ""
@@ -1880,7 +1883,7 @@ msgstr ""
 msgid "Când se întoarce?"
 msgstr ""
 
-#. en: Enter the time as 08:30.
+#. en: Enter a time like 08:30.
 #: src/ui/later.rs
 msgid "Scrie ora ca 08:30."
 msgstr ""
@@ -2024,7 +2027,7 @@ msgstr ""
 msgid "Pornește fără fereastră"
 msgstr ""
 
-#. en: Invented messages, without the internet
+#. en: Demo mode with sample messages, works offline
 #: src/ui/mod.rs
 msgid "Mesaje inventate, fără internet"
 msgstr ""
@@ -2141,7 +2144,7 @@ msgstr ""
 msgid "Așa te anunță aplicația când vine un mesaj."
 msgstr ""
 
-#. en: This prepares a message to {to}. It leaves only if you send it.
+#. en: This prepares a message to {to}. Nothing is sent until you send it.
 #: src/ui/output.rs
 #, python-brace-format
 msgid "Se pregătește un mesaj către {to}. Pleacă doar dacă îl trimiți tu."
@@ -2785,7 +2788,7 @@ msgstr ""
 msgid "Mesajul nu s-a putut încărca"
 msgstr ""
 
-#. en: Retry
+#. en: Try again
 #: src/ui/reader.rs src/ui/window.rs
 msgid "Reîncearcă"
 msgstr ""
@@ -3068,12 +3071,14 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#. en: They move from Inbox to the archive, in all accounts.
+#. en: Everything here moves from Inbox to the archive, in all accounts.
+#. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă, din toate conturile."
 msgstr ""
 
-#. en: They move from Inbox to the archive.
+#. en: Everything here moves from Inbox to the archive.
+#. „Se mută” e pentru unul sau mai multe mesaje
 #: src/ui/smart.rs
 msgid "Se mută din Inbox în arhivă."
 msgstr ""

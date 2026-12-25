@@ -90,6 +90,8 @@ src/tray.rs	rând necunoscut
 src/ui/account_window.rs	Gmail
 src/ui/account_window.rs	Outlook
 src/ui/account_window.rs	Yahoo
+src/ui/account_window.rs	iC
+src/ui/account_window.rs	iCloud
 src/ui/attachments.rs	OpenFile
 src/ui/composer.rs	{} (Ctrl+Enter)
 src/ui/frames.rs	mișcare

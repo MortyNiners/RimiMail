@@ -280,12 +280,12 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
 /// `~/.local/share/rimimail/rimimail.db`, într-un dosar vizibil doar utilizatorului.
 fn data_path() -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
-    let dir = glib::user_data_dir().join("rimimail");
-    let path = dir.join("rimimail.db");
+    let path = crate::settings::database();
+    let dir = path.parent().unwrap_or(&path);
     std::fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
-        .create(&dir)
+        .create(dir)
         .map_err(|e| trf!("Nu pot crea {path}.\n{e}", path = dir.display(), e = e))?;
     Ok(path)
 }

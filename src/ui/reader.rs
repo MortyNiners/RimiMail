@@ -148,16 +148,16 @@ impl Reader {
         let flip = Icon::new("chevron-right", 16).flipped();
         back.set_child(Some(&flip));
         motion::lively(&back, &flip);
-        let button = |name, tooltip: &str, what| {
+        let icon_button = |name, tooltip: &str, what| {
             let button = widgets::icon_button(name, tooltip);
             let ask = ask.clone();
             button.connect_clicked(move |_| ask(what));
             button
         };
-        let star = button("star", &format!("{} (S)", tr!("Stea")), Ask::Star);
-        let more = button("ellipsis-vertical", tr!("Mai multe acțiuni"), Ask::More);
-        let archive = button("archive", &format!("{} (E)", tr!("Arhivează")), Ask::Archive);
-        let trash = button("trash-2", &format!("{} (Delete)", tr!("Șterge")), Ask::Trash);
+        let star = icon_button("star", &format!("{} (S)", tr!("Stea")), Ask::Star);
+        let more = icon_button("ellipsis-vertical", tr!("Mai multe acțiuni"), Ask::More);
+        let archive = icon_button("archive", &format!("{} (E)", tr!("Arhivează")), Ask::Archive);
+        let trash = icon_button("trash-2", &format!("{} (Delete)", tr!("Șterge")), Ask::Trash);
         // Fiecare grup e o bucată de sticlă care plutește peste mesaj.
         let group = |buttons: &[gtk::Button]| {
             let glass = Glass::new(Optics::CAPSULE, &widgets::capsule(buttons));
@@ -168,9 +168,9 @@ impl Reader {
         };
         let groups = [
             group(&[
-                button("reply", &format!("{} (Ctrl+R)", tr!("Răspunde")), Ask::Reply),
-                button("reply-all", &format!("{} (Ctrl+Shift+R)", tr!("Răspunde tuturor")), Ask::ReplyAll),
-                button("forward", tr!("Redirecționează"), Ask::Forward),
+                icon_button("reply", &format!("{} (Ctrl+R)", tr!("Răspunde")), Ask::Reply),
+                icon_button("reply-all", &format!("{} (Ctrl+Shift+R)", tr!("Răspunde tuturor")), Ask::ReplyAll),
+                icon_button("forward", tr!("Redirecționează"), Ask::Forward),
             ]),
             group(&[archive.clone(), trash.clone()]),
             group(&[star.clone(), more.clone()]),

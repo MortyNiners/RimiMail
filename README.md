@@ -8,8 +8,8 @@
 
 ![RimiMail, tema întunecată: panoul din care se alege felul listei](screenshots/intunecat.png)
 
-RimiMail is a small, fast email client for Linux, written in Rust with GTK 4 and libadwaita. The interface is in
-Romanian.
+RimiMail is a small, fast email client for Linux, written in Rust with GTK 4 and libadwaita. The interface
+is available in several languages and follows the system language.
 
 ## Ce face
 

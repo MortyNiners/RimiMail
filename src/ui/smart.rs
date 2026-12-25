@@ -183,8 +183,10 @@ fn question(group: &Group, every_account: bool) -> (String, String) {
         Kind::Notification => trn!(group.ids.len(), "Arhivezi o notificare?", "Arhivezi {n} notificări?", "Arhivezi {n} de notificări?"),
     };
     let mut words = vec![if every_account {
+        // traducere: „Se mută” e pentru unul sau mai multe mesaje
         tr!("Se mută din Inbox în arhivă, din toate conturile.").to_owned()
     } else {
+        // traducere: „Se mută” e pentru unul sau mai multe mesaje
         tr!("Se mută din Inbox în arhivă.").to_owned()
     }];
     words.extend(match (group.unread.len(), group.kind) {

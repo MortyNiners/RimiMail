@@ -16,8 +16,18 @@ type Senders = dyn Fn(&str) -> Vec<(String, String)>;
 /// Numele din meniu, cel de pe filtru și de câte zile e vorba. Se citesc cu `i18n::of`.
 const PERIODS: [(&str, &str, i32); 3] = [
     (mark!("Azi"), mark!("azi"), 0),
-    (mark!("Ultimele 7 zile"), mark!("7 zile"), 6),
-    (mark!("Ultimele 30 de zile"), mark!("30 de zile"), 29),
+    (
+        mark!("Ultimele 7 zile"),
+        // traducere: tot ultimele 7 zile, după „Dată: ”
+        mark!("7 zile"),
+        6,
+    ),
+    (
+        mark!("Ultimele 30 de zile"),
+        // traducere: tot ultimele 30 de zile, după „Dată: ”
+        mark!("30 de zile"),
+        29,
+    ),
 ];
 
 #[derive(Clone, PartialEq)]

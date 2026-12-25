@@ -30,6 +30,7 @@ use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
 use tokio_rustls::rustls::{self, ClientConfig, pki_types::ServerName};
 
+use crate::i18n;
 use crate::kinds::{self, Category, Signals};
 use crate::model::{Content, Flags, Header, Listed, NewAccount, Part, Place, Role, Thread};
 use crate::store::{MAX_HTML, MAX_IMAGE, MAX_IMAGES};
@@ -1546,6 +1547,24 @@ fn part_name(part: &MessagePart, mime: &str) -> String {
     };
     let kind = if mime.starts_with("image/") { tr!("fișier" => "imagine") } else { tr!("fișier" => "atașament") };
     format!("{kind}{extension}")
+}
+
+/// Ce fel de nume am dat noi unei părți fără nume, în orice limbă, și restul lui: „.pdf”.
+fn given(name: &str) -> Option<(&'static str, &str)> {
+    let kinds = [mark!("fișier" => "mesaj"), mark!("fișier" => "imagine"), mark!("fișier" => "atașament")];
+    kinds.into_iter().find_map(|kind| {
+        let rest = i18n::every(kind).filter_map(|word| name.strip_prefix(word)).find(|rest| rest.is_empty() || rest.starts_with('.'));
+        rest.map(|rest| (kind, rest))
+    })
+}
+
+/// Numele date de noi rămân cele de pe ecran, chiar dacă limba interfeței s-a schimbat după descărcare.
+pub fn keep_names(parts: &mut [Part], shown: &[Part]) {
+    for (part, known) in parts.iter_mut().zip(shown) {
+        if given(&part.name).is_some_and(|name| given(&known.name) == Some(name)) {
+            part.name.clone_from(&known.name);
+        }
+    }
 }
 
 /// Un nume de fișier care nu iese din dosar, nu e ascuns și nu minte despre extensie.

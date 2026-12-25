@@ -1,6 +1,6 @@
 //! Preferințele utilizatorului, într-un fișier simplu din ~/.config.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gtk::glib;
 
@@ -126,14 +126,33 @@ fn path() -> PathBuf {
     glib::user_config_dir().join("rimimail/settings.ini")
 }
 
+/// Baza cu mesaje: `~/.local/share/rimimail/rimimail.db`.
+pub fn database() -> PathBuf {
+    glib::user_data_dir().join("rimimail/rimimail.db")
+}
+
 impl Settings {
     /// Valorile lipsă sau greșite rămân cele implicite.
     pub fn load() -> Self {
+        Self::load_from(&path(), &database())
+    }
+
+    fn load_from(path: &Path, database: &Path) -> Self {
         let file = glib::KeyFile::new();
-        match file.load_from_file(path(), glib::KeyFileFlags::NONE) {
+        match file.load_from_file(path, glib::KeyFileFlags::NONE) {
             Ok(()) => Self::opened(&file),
+            Err(e) if e.matches(glib::FileError::Noent) => Self::first(path, database),
             Err(_) => Self::default(),
         }
+    }
+
+    /// Versiunea doar în română scria fișierul abia la prima schimbare din setări, dar baza de la început.
+    /// Alegerea se scrie imediat: la a doua pornire baza există și la cine a instalat acum aplicația.
+    fn first(path: &Path, database: &Path) -> Self {
+        let language = if database.exists() { "ro" } else { "" };
+        let settings = Self { language: language.to_owned(), ..Self::default() };
+        settings.save_to(path);
+        settings
     }
 
     /// Fișierele fără limbă sunt din vremea când interfața era doar în română, deci așa rămâne.
@@ -228,10 +247,13 @@ impl Settings {
     }
 
     pub fn save(&self) {
-        let path = path();
+        self.save_to(&path());
+    }
+
+    fn save_to(&self, path: &Path) {
         let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
         if let Err(e) = folder.map_err(|e| e.to_string()).and_then(|()| {
-            self.write().save_to_file(&path).map_err(|e| e.to_string())
+            self.write().save_to_file(path).map_err(|e| e.to_string())
         }) {
             eprintln!("salvarea setărilor: {e}");
         }
@@ -279,5 +301,24 @@ mod tests {
             let settings = Settings { language: language.into(), ..Default::default() };
             assert_eq!(Settings::opened(&settings.write()), settings);
         }
+    }
+
+    #[test]
+    fn without_a_file_the_database_tells_who_upgrades() {
+        let dir = std::env::temp_dir().join(format!("rimimail-setari-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let database = dir.join("rimimail.db");
+        let load = |name: &str| Settings::load_from(&dir.join(name).join("settings.ini"), &database).language;
+        // Prima pornire scrie alegerea, deci baza apărută după ea nu o mai schimbă.
+        assert_eq!(load("nou"), "");
+        std::fs::write(&database, "").unwrap();
+        assert_eq!(load("nou"), "");
+        assert_eq!([load("vechi"), load("vechi")], ["ro", "ro"]);
+        // Un fișier stricat nu se rescrie.
+        std::fs::create_dir(dir.join("stricat")).unwrap();
+        std::fs::write(dir.join("stricat/settings.ini"), "fără grup").unwrap();
+        assert_eq!(load("stricat"), "");
+        assert_eq!(std::fs::read_to_string(dir.join("stricat/settings.ini")).unwrap(), "fără grup");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -65,21 +65,27 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
             line
         } else {
             let (word, rest) = line.split_once(char::is_whitespace).ok_or_else(|| wrong("lipsește textul"))?;
-            field = match word {
-                "msgctxt" => {
+            field = match (word, &field) {
+                ("msgctxt", Field::None) => {
                     entry.context = Some(String::new());
                     Field::Context
                 }
-                "msgid" => Field::Id,
-                "msgid_plural" => {
+                ("msgid", Field::None | Field::Context) => Field::Id,
+                ("msgid_plural", Field::Id) => {
                     entry.plural = Some(String::new());
                     Field::Plural
                 }
-                _ if word == "msgstr" || word == format!("msgstr[{}]", entry.forms.len()) => {
+                ("msgid_plural", Field::None | Field::Context) => return Err(wrong("lipsește msgid")),
+                ("msgctxt" | "msgid" | "msgid_plural", _) => return Err(wrong("intrarea dinainte nu are msgstr")),
+                ("msgstr", Field::Id) => {
                     entry.forms.push(String::new());
                     Field::Form
                 }
-                _ => return Err(wrong("cuvânt necunoscut")),
+                (_, Field::Plural | Field::Form) if entry.plural.is_some() && word == format!("msgstr[{}]", entry.forms.len()) => {
+                    entry.forms.push(String::new());
+                    Field::Form
+                }
+                _ => return Err(wrong("cuvânt necunoscut sau în alt loc")),
             };
             rest.trim()
         };
@@ -139,7 +145,12 @@ mod tests {
         assert!(found[1].fuzzy && !found[1].done() && found[1].notes == ["de la un traducător"]);
         assert_eq!((found[2].plural.as_deref(), found[2].forms.len(), found[2].done()), (Some("{n} de mesaje"), 2, true));
         assert!(!found[3].done());
-        for bad in ["msgid \"a\"", "\"a\"", "msgid \"a\nmsgstr \"\"", "msgid \"a\"\nmsgstr[1] \"\"", "msgid \"a\\q\"\nmsgstr \"\"", "altceva \"a\""] {
+        for bad in [
+            "msgid \"a\"", "\"a\"", "msgid \"a\nmsgstr \"\"", "msgid \"a\"\nmsgstr[1] \"\"", "msgid \"a\\q\"\nmsgstr \"\"", "altceva \"a\"",
+            "msgid \"a\"\nmsgid \"b\"\nmsgstr \"x\"", "msgid \"a\"\nmsgctxt \"c\"\nmsgid \"b\"\nmsgstr \"x\"", "msgctxt \"c\"\nmsgstr \"x\"",
+            "msgid \"a\"\nmsgid_plural \"b\"\nmsgid_plural \"c\"\nmsgstr[0] \"x\"", "msgid \"a\"\nmsgstr \"x\"\nmsgstr \"y\"",
+            "msgid \"a\"\nmsgid_plural \"b\"\nmsgstr \"x\"",
+        ] {
             assert!(parse(bad).is_err(), "{bad}");
         }
     }

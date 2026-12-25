@@ -238,7 +238,7 @@ pub fn build(draft: Draft) -> Result<Outgoing, ComposeError> {
         let kind = ContentType::new(attachment_type(&a.mime));
         // Numai numele, niciodată calea de pe disc.
         let name = match one_line(a.name.rsplit(['/', '\\']).next().unwrap_or_default()) {
-            n if n.is_empty() => "atasament".to_owned(),
+            n if n.is_empty() => tr!("fișier" => "atașament").to_owned(),
             n => n,
         };
         message
@@ -465,6 +465,17 @@ mod tests {
         assert_eq!(got[0], ("Factură țară.pdf", data.clone()));
         assert_eq!(got[1], (long.as_str(), data.clone()));
         assert_eq!(got[2], ("note.txt", mixed.clone()));
+    }
+
+    #[test]
+    fn a_nameless_attachment_gets_one_in_the_language_of_the_interface() {
+        for (language, name) in [("ro", "atașament"), ("en", "attachment")] {
+            let mut d = draft();
+            d.attachments.push(Attachment { name: "/".into(), mime: String::new(), data: b"a".to_vec() });
+            let o = crate::i18n::testing::with(language, || build(d)).unwrap();
+            let m = MessageParser::new().parse(&o.raw).unwrap();
+            assert_eq!(m.attachments().next().unwrap().attachment_name(), Some(name));
+        }
     }
 
     #[test]

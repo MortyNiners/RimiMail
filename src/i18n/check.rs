@@ -150,6 +150,11 @@ impl Message {
     fn names(&self) -> BTreeSet<String> {
         names(self.plural.as_ref().map_or(&self.id, |[_, many]| many))
     }
+
+    /// `tr!` sau `mark!` cu {nume}: pe ecran ar apărea chiar acoladele.
+    fn unfilled(&self) -> bool {
+        self.names.is_none() && !self.names().is_empty()
+    }
 }
 
 /// Un text care nu trece prin traduceri.
@@ -157,29 +162,67 @@ impl Message {
 struct Loose {
     file: String,
     text: String,
-    /// Dat direct unei funcții care îl arată.
+    /// Dat unei funcții care îl arată.
     shown: bool,
 }
 
 const MACROS: [&str; 4] = ["tr", "mark", "trf", "trn"];
-/// Ce se scrie aici ajunge în jurnal, în bază sau nicăieri.
-const UNSEEN: [&str; 29] = [
+/// Ce se scrie aici ajunge în jurnal sau nicăieri.
+const UNSEEN: [&str; 21] = [
     "eprintln!", "eprint!", "panic!", "unreachable!", "todo!", "assert!", "assert_eq!", "assert_ne!", "debug_assert!", "debug_assert_eq!",
-    "matches!", "env!", "concat!", "include_str!", "include_bytes!", "include!", "expect", "fail", "#", "execute", "execute_batch", "prepare",
-    "prepare_cached", "query_row", "pragma_update", "resources_register_include!", "add_css_class", "remove_css_class", "has_css_class",
+    "matches!", "env!", "include_str!", "include_bytes!", "include!", "expect", "#", "resources_register_include!", "add_css_class",
+    "remove_css_class", "has_css_class",
 ];
+/// La fel, dar numai în fișierul lor: în altele, același nume poate fi al unei funcții care arată ceva.
+const UNSEEN_IN: [(&str, &[&str]); 2] = [
+    ("src/store.rs", &["execute", "execute_batch", "prepare", "prepare_cached", "query_row", "pragma_update"]),
+    ("src/ui/web_view.rs", &["fail"]),
+];
+/// Prin ele textul trece neschimbat până la funcția care îl arată.
+const THROUGH: [&str; 7] = ["Some", "format!", "concat!", "from", "unwrap_or", "map_or", "then_some"];
 /// Funcțiile care arată un text și locul lui între argumente.
-const SHOWING: [(&str, &[usize]); 21] = [
+const SHOWING: [(&str, &[usize]); 24] = [
     ("label", &[0]), ("button", &[0]), ("link", &[0]), ("paragraph", &[0]), ("band", &[2, 3]), ("empty", &[1, 2]), ("toast", &[0]),
     ("entry", &[0, 1]), ("field", &[0]), ("search_field", &[0]), ("set_text", &[0]), ("set_title", &[0]), ("set_tooltip_text", &[0]),
     ("title", &[0]), ("tooltip_text", &[0]), ("icon_button", &[1]), ("menu_action", &[1]), ("menu_choice", &[0]), ("section", &[0]),
-    ("set_label", &[0]), ("placeholder_text", &[0]),
+    ("set_label", &[0]), ("placeholder_text", &[0]), ("add_response", &[1]),
+    // gtk::accessible::Property
+    ("Label", &[0]), ("Description", &[0]),
 ];
 
 /// O paranteză deschisă: a cui e și al câtelea argument urmează.
 struct Open {
+    sign: char,
     name: String,
     argument: usize,
+}
+
+fn unseen(file: &str, name: &str) -> bool {
+    UNSEEN.contains(&name) || UNSEEN_IN.iter().any(|(only, names)| *only == file && names.contains(&name))
+}
+
+/// Un literal dat unei funcții care îl arată, direct sau prin `Some(…)`, `format!(…)`, `if … { … }`.
+fn is_shown(open: &[Open], text: &str) -> bool {
+    let mut pair = None; // locul în perechea (răspuns, text) din `add_responses`
+    for o in open.iter().rev() {
+        if matches!(o.name.as_str(), "trf!" | "trn!") {
+            return true; // o valoare pusă într-un text
+        }
+        if o.name == "add_responses" {
+            return pair == Some(1);
+        }
+        if let Some((name, at)) = SHOWING.iter().find(|(name, _)| *name == o.name) {
+            // Meniurile au iconița pe primul loc, iar alegerea contului, o literă.
+            return at.contains(&o.argument) && !(*name == "entry" && o.argument == 0 && is_icon(text));
+        }
+        if o.sign != '{' && !o.name.is_empty() && !THROUGH.contains(&o.name.as_str()) {
+            return false;
+        }
+        if o.sign == '(' && o.name.is_empty() {
+            pair = Some(o.argument);
+        }
+    }
+    false
 }
 
 fn read(file: &str, code: &str) -> (Vec<Message>, Vec<Loose>) {
@@ -214,7 +257,7 @@ fn read(file: &str, code: &str) -> (Vec<Message>, Vec<Loose>) {
                     messages.push(message);
                 }
             }
-            Token::Sign('(' | '[' | '{') => {
+            Token::Sign(sign @ ('(' | '[' | '{')) => {
                 let name = match i.checked_sub(1).map(|before| &tokens[before]) {
                     Some(Token::Word(name)) => name.clone(),
                     Some(Token::Sign('!')) => match i.checked_sub(2).map(|before| &tokens[before]) {
@@ -224,7 +267,7 @@ fn read(file: &str, code: &str) -> (Vec<Message>, Vec<Loose>) {
                     Some(Token::Sign('#')) => "#".to_owned(),
                     _ => String::new(),
                 };
-                open.push(Open { name, argument: 0 });
+                open.push(Open { sign: *sign, name, argument: 0 });
             }
             Token::Sign(')' | ']' | '}') => {
                 open.pop();
@@ -234,9 +277,9 @@ fn read(file: &str, code: &str) -> (Vec<Message>, Vec<Loose>) {
                     last.argument += 1;
                 }
             }
-            Token::Text(text) if !taken.contains(&i) && !open.iter().any(|o| UNSEEN.contains(&o.name.as_str())) => {
-                let shown = open.last().is_some_and(|o| SHOWING.iter().any(|(name, at)| *name == o.name && at.contains(&o.argument)));
-                loose.push(Loose { file: file.to_owned(), text: text.clone(), shown });
+            Token::Text(text) if !taken.contains(&i) && !open.iter().any(|o| unseen(file, &o.name)) => {
+                let compared = i > 1 && sign(i - 1, '=') && (sign(i - 2, '=') || sign(i - 2, '!'));
+                loose.push(Loose { file: file.to_owned(), text: text.clone(), shown: is_shown(&open, text) && !compared });
             }
             _ => {}
         }
@@ -330,6 +373,8 @@ struct Tree {
     messages: Vec<Message>,
     /// Același text cu alte forme de plural.
     clashes: Vec<String>,
+    /// Texte cu {nume} într-un macro care nu le completează.
+    unfilled: Vec<String>,
     loose: Vec<Loose>,
     catalogues: BTreeMap<&'static str, Vec<Entry>>,
 }
@@ -339,12 +384,15 @@ static TREE: LazyLock<Tree> = LazyLock::new(|| {
     let mut files = Vec::new();
     sources(&root().join("src"), &mut files);
     files.sort();
-    let (mut messages, mut clashes, mut loose) = (Vec::<Message>::new(), Vec::new(), Vec::new());
+    let (mut messages, mut clashes, mut unfilled, mut loose) = (Vec::<Message>::new(), Vec::new(), Vec::new(), Vec::new());
     for path in files {
         let name = path.strip_prefix(root()).unwrap().to_str().unwrap().to_owned();
         let (found, others) = read(&name, &std::fs::read_to_string(&path).unwrap());
         loose.extend(others);
         for message in found {
+            if message.unfilled() {
+                unfilled.push(format!("{name}: {:?} cere trf!", message.id));
+            }
             match messages.iter_mut().find(|m| m.context == message.context && m.id == message.id) {
                 Some(known) => {
                     if known.plural != message.plural {
@@ -361,7 +409,7 @@ static TREE: LazyLock<Tree> = LazyLock::new(|| {
     if std::env::var_os("UPDATE_PO").is_some() {
         update(&messages);
     }
-    Tree { messages, clashes, loose, catalogues: catalogues() }
+    Tree { messages, clashes, unfilled, loose, catalogues: catalogues() }
 });
 
 fn catalogues() -> BTreeMap<&'static str, Vec<Entry>> {
@@ -585,31 +633,37 @@ fn metainfo(old: &str, translations: &Translations) -> String {
 
 // --- verificările ---
 
-/// Fișierele în care doar textele cu litere românești sunt suspecte: restul e protocol, SQL sau HTML.
+/// Fișierele în care doar textele cu litere românești sau arătate direct sunt suspecte: restul e protocol, SQL sau HTML.
 const LENIENT: [&str; 12] = ["store", "tray", "faithful", "rich", "kinds", "compose", "secrets", "settings", "gpu", "model", "demo", "ui/frames"];
 
-/// Fără litere mici în afara acoladelor („UID FETCH {set}”) sau un singur cuvânt tehnic, ca „message-id”.
-fn technical(text: &str) -> bool {
+/// Are litere mici (sau din alte alfabete) în afara acoladelor?
+fn has_words(text: &str) -> bool {
     let mut depth = 0;
-    let small = text.chars().any(|c| {
+    text.chars().any(|c| {
         depth += i32::from(c == '{') - i32::from(c == '}');
         depth == 0 && c.is_alphabetic() && !c.is_ascii_uppercase()
-    });
+    })
+}
+
+/// Fără cuvinte („UID FETCH {set}”) sau cu unul singur, tehnic, ca „message-id”.
+fn technical(text: &str) -> bool {
     let mut start = text.chars();
     let capital = start.next().is_some_and(|c| c.is_ascii_uppercase()) && start.next().is_some_and(|c| c.is_ascii_lowercase());
     let ours = text.len() > 8 && text.starts_with("RimiMail"); // numele tipurilor GTK
-    !small || (text.chars().all(|c| c.is_ascii_graphic()) && (!capital || ours || text.starts_with("Ctrl+")))
+    !has_words(text) || (text.chars().all(|c| c.is_ascii_graphic()) && (!capital || ours || text.starts_with("Ctrl+")))
 }
 
 fn suspect(loose: &Loose) -> bool {
+    // „ieri” arată a cuvânt tehnic, dar nu și când ajunge într-o etichetă.
+    if loose.shown && has_words(&loose.text) {
+        return true;
+    }
     let name = loose.file.trim_start_matches("src/").trim_end_matches(".rs");
     if LENIENT.contains(&name) {
         // Un text atât de lung e un tabel, nu o frază.
         return loose.text.len() < 2000 && loose.text.contains(|c| "ăâîșțĂÂÎȘȚ„”".contains(c));
     }
-    // „ieri” arată a cuvânt tehnic, dar nu și când ajunge direct într-o etichetă.
-    let word = loose.shown && !loose.text.is_empty() && loose.text.chars().all(|c| c.is_ascii_lowercase());
-    (word && !is_icon(&loose.text)) || !technical(&loose.text)
+    !technical(&loose.text)
 }
 
 fn is_icon(name: &str) -> bool {
@@ -676,7 +730,7 @@ fn alone(rule: Rule, form: usize) -> bool {
 
 #[test]
 fn placeholders_match() {
-    let mut wrong = Vec::new();
+    let mut wrong = TREE.unfilled.clone();
     for message in &TREE.messages {
         let wanted = message.names();
         if let Some(given) = &message.names && *given != wanted {
@@ -709,6 +763,9 @@ fn shapes() {
     let mut wrong = Vec::new();
     for language in &LANGUAGES[1..] {
         let (count, formula) = header(language.rule);
+        if !TREE.catalogues[language.code].iter().any(|e| e.id.is_empty()) {
+            wrong.push(format!("{}: lipsește antetul", language.code));
+        }
         for entry in &TREE.catalogues[language.code] {
             if entry.id.is_empty() {
                 let plural = entry.forms[0].lines().find_map(|l| l.strip_prefix("Plural-Forms: "));
@@ -775,6 +832,26 @@ fn system_texts_are_all_listed() {
         (tag.trim_start_matches('<').to_owned(), rest.split("</").next().unwrap_or_default().to_owned())
     }));
     assert_eq!(found, SYSTEM.map(|(place, text)| (place.to_owned(), text.to_owned())));
+    let mut wrong = lonely(&desktop, |line| {
+        let key = line.split_once('=')?.0;
+        let ours = matches!(key, "Name" | "GenericName" | "Comment" | "Keywords") && line != "Name=RimiMail";
+        ours.then(|| format!("{key}[ro]="))
+    });
+    wrong.extend(lonely(&metainfo, |line| {
+        let tag = ["summary", "p", "li", "caption"].into_iter().find(|tag| line.starts_with(&format!("<{tag}>")))?;
+        Some(format!("<{tag} xml:lang=\"ro\">"))
+    }));
+    report("rânduri fără traducerea lor în română dedesubt", wrong);
+}
+
+/// Rândurile după care nu vine cel cerut de `next`.
+fn lonely(text: &str, next: impl Fn(&str) -> Option<String>) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let alone = |(i, line): (usize, &&str)| {
+        let wanted = next(line)?;
+        (!lines.get(i + 1).is_some_and(|after| after.starts_with(&wanted))).then(|| (*line).to_owned())
+    };
+    lines.iter().enumerate().filter_map(alone).collect()
 }
 
 /// Unde textul nu se scurtează: cât poate avea, în litere. O literă chinezească ocupă cât două.
@@ -858,6 +935,41 @@ mod tests {
     }
 
     #[test]
+    fn shown_texts_are_found() {
+        let found = |file: &str, code: &str| read(file, code).1.iter().any(suspect);
+        for code in [
+            "label(\"ieri:\")", "label(\"gata!\")", "label(\"(gol)\")", "label(\"da/nu\")", "label(\"inbox\")", "label(\"iC\")",
+            "label(if a { \"nou\" } else { x })", "label(match a { A => x, B => \"vechi\" })", "button(&format!(\"nou\"))",
+            "x.set_tooltip_text(Some(\"nou\"))", "Property::Label(\"nou\")", "x.add_response(\"ok\", \"bine\")",
+            "x.add_responses(&[(\"cancel\", x), (\"go\", \"bine\")])", "trf!(\"{a}\", a = \"nou\")", "label(a.unwrap_or(\"nou\"))",
+            "label(concat!(\"Un mesaj\", \" nou\"))", "x.prepare(&[\"Un mesaj nou\"])", "x.fail(\"Un mesaj nou\")", "entry(\"x\", \"nou\")",
+        ] {
+            assert!(found("src/ui/a.rs", code), "{code}");
+        }
+        for code in [
+            "label(x, &[\"t-ui\"])", "x.add_response(\"ok\", x)", "x.add_responses(&[(\"cancel\", x)])", "entry(\"archive\", x)",
+            "label(&names.join(\"-\"))", "label(\"{a} · {b}\")", "label(if a == \"ro\" { x } else { y })", "button(x, y, \"flat\")", "trf!(\"{a}\", a = f(\"x\"))",
+        ] {
+            assert!(!found("src/ui/a.rs", code), "{code}");
+        }
+        assert!(found("src/store.rs", "label(\"Un mesaj nou\")") && !found("src/store.rs", "db.prepare(\"SELECT id FROM t\")"));
+        assert!(!found("src/ui/web_view.rs", "x.fail(\"nu a mers\")"));
+    }
+
+    #[test]
+    fn names_need_a_macro_that_fills_them() {
+        let unfilled = |code: &str| read("a.rs", code).0.iter().map(Message::unfilled).collect::<Vec<_>>();
+        let code = "tr!(\"Șterge {name}\"); mark!(\"c\" => \"{a}\"); tr!(\"Șterge\"); trf!(\"{a}\", a = b); trn!(n, \"un x\", \"{n} x\", \"{n} de x\")";
+        assert_eq!(unfilled(code), [true, true, false, false, false]);
+    }
+
+    #[test]
+    fn lines_without_romanian_are_found() {
+        let next = |line: &str| line.starts_with("Name=").then(|| "Name[ro]=".to_owned());
+        assert_eq!(lonely("Name=A\nName[ro]=B\nName=C\nName[de]=D\nName=E", next), ["Name=C", "Name=E"]);
+    }
+
+    #[test]
     fn suspects_are_told_apart() {
         let suspected = |file: &str, text: &str, shown| suspect(&Loose { file: file.into(), text: text.into(), shown });
         for text in ["message-id", "GET", "UID FETCH {set}", "{a}: {b}", "→", "", "t-ui", "RimiMailRow", "Ctrl+Shift+U"] {
@@ -866,7 +978,7 @@ mod tests {
         for text in ["Azi", "un text", "Șterge", "{n} mesaje", "Ștefan", "Ș"] {
             assert!(suspected("src/engine.rs", text, false), "{text}");
         }
-        assert!(suspected("src/ui/a.rs", "ieri", true) && !suspected("src/ui/a.rs", "ieri", false) && !suspected("src/ui/a.rs", "archive", true));
+        assert!(suspected("src/ui/a.rs", "ieri", true) && !suspected("src/ui/a.rs", "ieri", false));
         assert!(suspected("src/store.rs", "Fără", false) && !suspected("src/store.rs", "SELECT id FROM t", false));
     }
 

@@ -32,8 +32,9 @@ fn main() -> glib::ExitCode {
     let has = |flag: &str| std::env::args().any(|a| a == flag);
     let demo = has("--demo");
     // Limba și mediul se pregătesc înainte de orice alt fir și de GTK.
-    let language = std::env::var("RIMIMAIL_LANG").ok().filter(|wanted| !wanted.is_empty());
-    i18n::start(&language.unwrap_or_else(|| if demo { String::new() } else { settings::Settings::load().language }));
+    // Setările se citesc și când limba e dată din afară: prima citire știe dacă e o actualizare.
+    let language = if demo { String::new() } else { settings::Settings::load().language };
+    i18n::start(&std::env::var("RIMIMAIL_LANG").ok().filter(|wanted| !wanted.is_empty()).unwrap_or(language));
     gpu::prepare(&ui::WEB_ENVIRONMENT);
     if has("--install") {
         if let Some(program) = system::packaged() {
