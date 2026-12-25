@@ -857,7 +857,7 @@ fn lonely(text: &str, next: impl Fn(&str) -> Option<String>) -> Vec<String> {
 const TIGHT: [(usize, &[&str]); 3] = [
     // opțiunile alăturate din Setări
     (14, &[
-        "Sistem", "temă\u{4}Deschisă", "temă\u{4}Întunecată", "Normală", "Compactă", "Simplă", "Inteligentă", "Carduri", "Tot",
+        "temă\u{4}Sistem", "temă\u{4}Deschisă", "temă\u{4}Întunecată", "Normală", "Compactă", "Simplă", "Inteligentă", "Carduri", "Tot",
         "Doar expeditorul", "Fără detalii", "Imediat", "După 2 secunde", "Manual", "Mereu", "Întreabă", "Oprit",
     ]),
     // butoanele din fereastra de scris

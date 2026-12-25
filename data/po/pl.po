@@ -2879,6 +2879,7 @@ msgstr "Motyw"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "Systemowy"
 
@@ -3014,7 +3015,7 @@ msgstr "Wszystko"
 #. en: Sender only
 #: src/ui/preferences.rs
 msgid "Doar expeditorul"
-msgstr "Tylko nadawca"
+msgstr "Nadawca"
 
 #. en: No details
 #: src/ui/preferences.rs
@@ -3030,6 +3031,11 @@ msgstr "Co pokazywać"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "Także w menu na górnym pasku."
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "System"
 
 #. en: Run in the background
 #: src/ui/preferences.rs

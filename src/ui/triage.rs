@@ -7,6 +7,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use super::places::{self, Triage};
+use super::widgets;
 use super::window::{Window, or_default};
 use crate::engine::{self, Command};
 use crate::imap::MailError;
@@ -224,8 +225,9 @@ impl Window {
     pub(super) fn offer_undo(self: &Rc<Self>, title: String, what: Undone) {
         // Înaintea altor mesaje: în spatele lor ar apărea abia când nu se mai poate anula.
         let toast = adw::Toast::builder()
-            .title(title)
+            .title(&title)
             .use_markup(false)
+            .custom_title(&widgets::toast_title(&title))
             .button_label(tr!("Anulează"))
             .timeout(5)
             .priority(adw::ToastPriority::High)

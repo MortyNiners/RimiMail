@@ -2831,6 +2831,7 @@ msgstr "主题"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "系统"
 
@@ -2982,6 +2983,11 @@ msgstr "显示内容"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "也适用于顶栏菜单。"
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "系统"
 
 #. en: Run in the background
 #: src/ui/preferences.rs

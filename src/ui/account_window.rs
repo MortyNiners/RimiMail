@@ -257,10 +257,6 @@ impl Form {
         other_way.set_halign(gtk::Align::Start);
 
         let content = widgets::column(20);
-        // Un text lung trece pe rândul următor, în loc să lățească formularul.
-        for text in [&alert_title, &alert_text, &help_text] {
-            text.set_max_width_chars(56);
-        }
         for part in [
             alert.upcast_ref::<gtk::Widget>(),
             help.upcast_ref(),

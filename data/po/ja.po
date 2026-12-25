@@ -638,7 +638,7 @@ msgstr "アプリパスワードを生成し、名前を「RimiMail」にしま�
 #: src/ui/account_window.rs
 #, python-brace-format
 msgid "{name} cere o parolă specială, făcută doar pentru RimiMail. Parola ta obișnuită nu merge aici."
-msgstr "{name}では、RimiMail専用のパスワードが必要です。普段のパスワードは使えません。"
+msgstr "{name}にはRimiMail専用のパスワードが必要です。普段のものは使えません。"
 
 #. en: Create an app password
 #: src/ui/account_window.rs
@@ -724,7 +724,7 @@ msgstr "Outlook.com、Hotmail、Liveのアドレスでは、最初はIMAPが無�
 #. en: You sign in on the provider’s page; RimiMail never sees your password.
 #: src/ui/account_window.rs
 msgid "Te conectezi pe pagina furnizorului; RimiMail nu îți vede parola."
-msgstr "プロバイダーのページでログインします。RimiMailがパスワードを見ることはありません。"
+msgstr "プロバイダーのページでログインします。RimiMailはパスワードを見ません。"
 
 #. en: The password is kept in the system keyring.
 #: src/ui/account_window.rs
@@ -802,7 +802,7 @@ msgstr "ブラウザーで{email}のアカウントを選び、ここに戻っ�
 #. en: For a work or school account, the administrator may have to approve RimiMail first.
 #: src/ui/account_window.rs
 msgid "La un cont de serviciu sau de școală, administratorul trebuie uneori să aprobe întâi RimiMail."
-msgstr "職場や学校のアカウントでは、先に管理者によるRimiMailの承認が必要な場合があります。"
+msgstr "職場や学校では、管理者によるRimiMailの承認が必要な場合があります。"
 
 #. en: Open the page again
 #: src/ui/account_window.rs
@@ -1008,7 +1008,7 @@ msgstr "ブラウザーが見つかりません"
 #. en: Choose a default browser in the system settings.
 #: src/ui/attachments.rs
 msgid "Alege un browser implicit în setările sistemului."
-msgstr "システムの設定でデフォルトのブラウザーを選んでください。"
+msgstr "システムの設定でブラウザーを選んでください。"
 
 #. en: No app can open this file
 #: src/ui/attachments.rs
@@ -2831,6 +2831,7 @@ msgstr "テーマ"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "システム"
 
@@ -2982,6 +2983,11 @@ msgstr "表示する内容"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "トップバーのメニューにも適用されます。"
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "システム"
 
 #. en: Run in the background
 #: src/ui/preferences.rs
@@ -3373,7 +3379,7 @@ msgstr "{who}からのメールを常に「{folder}」に移動しますか？"
 #. en: New ones go straight there while RimiMail is running.
 #: src/ui/rules.rs
 msgid "Cele noi ajung direct acolo, cât RimiMail e pornit."
-msgstr "RimiMailの起動中は、新着メールが直接そこに入ります。"
+msgstr "RimiMailの起動中、新着は直接そこに入ります。"
 
 #. en: Also move the message that is now in Inbox | Also move the {n} messages that are now in Inbox
 #: src/ui/rules.rs
@@ -4175,12 +4181,12 @@ msgstr "{time}に同期"
 #. en: You have a message open from this account
 #: src/ui/window.rs
 msgid "Ai un mesaj deschis din acest cont"
-msgstr "このアカウントの作成中のメールが開いています"
+msgstr "このアカウントで作成中のメールがあります"
 
 #. en: Send it or close it, then remove the account.
 #: src/ui/window.rs
 msgid "Trimite-l sau închide-l, apoi șterge contul."
-msgstr "送信するか閉じてから、アカウントを削除してください。"
+msgstr "送信するか閉じてから、もう一度お試しください。"
 
 #. en: The downloaded messages disappear from this computer. All of them stay in the account on the server.
 #: src/ui/window.rs

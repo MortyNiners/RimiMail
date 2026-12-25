@@ -2855,6 +2855,7 @@ msgstr "Design"
 
 #. en: System
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "System"
 
@@ -3006,6 +3007,11 @@ msgstr "Was angezeigt wird"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "Auch im Menü der oberen Leiste."
+
+#. en: System
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "System"
 
 #. en: Run in the background
 #: src/ui/preferences.rs

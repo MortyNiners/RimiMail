@@ -65,6 +65,13 @@ pub(super) fn section(title: &str) -> (gtk::Box, gtk::Box) {
     (section, card)
 }
 
+/// Numele unei setări; unul lung trece pe rândul următor, ca să nu se taie lângă variantele ei.
+fn setting(name: &str) -> gtk::Label {
+    let label = widgets::paragraph(name, &["t-ui"]);
+    label.set_wrap_mode(gtk::pango::WrapMode::Word);
+    label
+}
+
 /// Un rând de setare: titlu, explicație, control. Întoarce explicația, care poate spune mai târziu ce n-a mers.
 fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) -> gtk::Label {
     let words = widgets::column(0);
@@ -248,7 +255,10 @@ impl Preferences {
                 note.add_css_class(tone);
                 note.set_visible(!text.is_empty());
                 note.append(&widgets::icon(icon, 14));
-                note.append(&widgets::label(text, &["t-meta"]));
+                // Dacă nu încape tot, se scurtează adresa, nu starea contului.
+                let state = widgets::label(text, &["t-meta"]);
+                state.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                note.append(&state);
                 let edit = widgets::button(tr!("Editează"), None, "ghost");
                 let id = account.id;
                 edit.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.edit(id)));
@@ -377,28 +387,28 @@ impl Preferences {
         widgets::remove_children(page);
         let now = self.host.settings();
         let (theme, card) = section(tr!("Temă"));
-        let options = [(tr!("Sistem"), Theme::System), (tr!("temă" => "Deschisă"), Theme::Light), (tr!("temă" => "Întunecată"), Theme::Dark)];
+        let options = [(tr!("temă" => "Sistem"), Theme::System), (tr!("temă" => "Deschisă"), Theme::Light), (tr!("temă" => "Întunecată"), Theme::Dark)];
         let control = choice(tr!("Tema aplicației"), &options, now.theme, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.theme = v)));
-        let title = widgets::label(tr!("Tema aplicației"), &["t-ui"]);
+        let title = setting(tr!("Tema aplicației"));
         pref(&card, &title, tr!("Sistem urmează setarea din GNOME."), &control);
         let control = switch(tr!("Culori în mișcare"), now.moving_colors, glib::clone!(#[weak(rename_to = this)] self, move |on| {
             this.change(|s| s.moving_colors = on);
         }));
-        let title = widgets::label(tr!("Culori în mișcare"), &["t-ui"]);
+        let title = setting(tr!("Culori în mișcare"));
         pref(&card, &title, tr!("Culorile din bara laterală plutesc încet cât folosești aplicația."), &control);
         page.append(&theme);
         let (list, card) = section(tr!("Listă"));
         let options = [(tr!("Normală"), false), (tr!("Compactă"), true)];
         let control = choice(tr!("Densitate"), &options, now.compact, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.compact = v)));
-        let title = widgets::label(tr!("Densitate"), &["t-ui"]);
+        let title = setting(tr!("Densitate"));
         pref(&card, &title, tr!("Compact ascunde fragmentul din mesaj."), &control);
         let options = list_choice::LOOKS.map(|choice| (i18n::of(choice.name), choice.look));
         let control = choice(tr!("Lista din Inbox"), &options, now.look, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.look = v)));
-        let title = widgets::label(tr!("Lista din Inbox"), &["t-ui"]);
+        let title = setting(tr!("Lista din Inbox"));
         pref(&card, &title, tr!("Cum se așază mesajele din Inbox."), &control);
         page.append(&list);
         let (language, card) = section(tr!("Limbă"));
-        let title = widgets::label(tr!("Limba aplicației"), &["t-ui"]);
+        let title = setting(tr!("Limba aplicației"));
         pref(&card, &title, tr!("Se schimbă după ce repornești RimiMail."), &self.language_button(&now.language));
         page.append(&language);
     }
@@ -416,6 +426,7 @@ impl Preferences {
             let scroller = gtk::ScrolledWindow::builder()
                 .hscrollbar_policy(gtk::PolicyType::Never)
                 .propagate_natural_height(true)
+                .propagate_natural_width(true)
                 .max_content_height(280)
                 .child(&menu)
                 .build();
@@ -451,7 +462,6 @@ impl Preferences {
         let page = &self.pages[2];
         widgets::remove_children(page);
         let now = self.host.settings();
-        let label = |text: &str| widgets::label(text, &["t-ui"]);
         let demo = self.host.demo();
         let accounts = self.host.accounts();
         if !accounts.is_empty() {
@@ -474,7 +484,7 @@ impl Preferences {
                     this.show_behaviour();
                 }));
                 let until = later::spoken(&date::ahead(now.quiet_until, &time));
-                pref(&card, &label(&trf!("Notificările sunt oprite până {when}", when = until)), "", &resume);
+                pref(&card, &setting(&trf!("Notificările sunt oprite până {when}", when = until)), "", &resume);
             }
             for account in accounts {
                 let title = widgets::row(6);
@@ -494,33 +504,33 @@ impl Preferences {
             }
             let options = [(tr!("Tot"), Reveal::All), (tr!("Doar expeditorul"), Reveal::Sender), (tr!("Fără detalii"), Reveal::Nothing)];
             let control = choice(tr!("Ce se vede"), &options, now.reveal, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.reveal = v)));
-            pref(&card, &label(tr!("Ce se vede")), tr!("Și în meniul din bara de sus."), &control);
+            pref(&card, &setting(tr!("Ce se vede")), tr!("Și în meniul din bara de sus."), &control);
             let probe = widgets::button(tr!("Trimite"), None, "");
             probe.set_sensitive(!demo);
             probe.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.host.probe_notification()));
-            pref(&card, &label(tr!("Notificare de probă")), "", &probe);
+            pref(&card, &setting(tr!("Notificare de probă")), "", &probe);
             page.append(&section);
         }
 
         let (system_section, card) = section(tr!("Sistem"));
         let control = switch(tr!("Rulează în fundal"), now.background, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.background = on)));
-        pref(&card, &label(tr!("Rulează în fundal")), tr!("După închiderea ferestrei, mesajele noi te anunță în continuare."), &control);
+        pref(&card, &setting(tr!("Rulează în fundal")), tr!("După închiderea ferestrei, mesajele noi te anunță în continuare."), &control);
         let control = switch(tr!("Iconiță în bara de sus"), now.tray, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.tray = on)));
         let hidden = now.tray && !demo && !self.host.tray_seen();
         let note = if hidden { tr!("Acum nu are cine s-o arate. În GNOME e nevoie de extensia AppIndicator.") } else { tr!("Arată dacă ai mesaje necitite; rămâne și după închiderea ferestrei.") };
-        pref(&card, &label(tr!("Iconiță în bara de sus")), note, &control);
+        pref(&card, &setting(tr!("Iconiță în bara de sus")), note, &control);
         let control = switch(tr!("Pornește odată cu sistemul"), system::autostart(), |on| {
             if let Err(e) = system::set_autostart(on) {
                 eprintln!("pornirea automată: {e}");
             }
         });
         control.set_sensitive(!demo);
-        pref(&card, &label(tr!("Pornește odată cu sistemul")), tr!("Fără fereastră, doar în fundal."), &control);
+        pref(&card, &setting(tr!("Pornește odată cu sistemul")), tr!("Fără fereastră, doar în fundal."), &control);
         let control = widgets::button(tr!("Folosește RimiMail"), None, "");
         let done = system::is_default();
         control.set_sensitive(!done && !demo);
         let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
-        let told = pref(&card, &label(tr!("Aplicația implicită de email")), note, &control);
+        let told = pref(&card, &setting(tr!("Aplicația implicită de email")), note, &control);
         control.connect_clicked(move |button| match system::make_default() {
             Ok(()) => button.set_sensitive(false),
             Err(e) => {
@@ -531,16 +541,16 @@ impl Preferences {
         });
         if update::possible() {
             let control = switch(tr!("Anunță versiunile noi"), now.updates, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.updates = on)));
-            pref(&card, &label(tr!("Anunță versiunile noi")), tr!("Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."), &control);
+            pref(&card, &setting(tr!("Anunță versiunile noi")), tr!("Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."), &control);
         }
         page.append(&system_section);
 
         let (reading, card) = section(tr!("Citire"));
         let options = [(tr!("Imediat"), MarkRead::Now), (tr!("După 2 secunde"), MarkRead::After2s), (tr!("Manual"), MarkRead::Never)];
         let control = choice(tr!("Marchează ca citit"), &options, now.mark_read, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.mark_read = v)));
-        pref(&card, &label(tr!("Marchează ca citit")), "", &control);
+        pref(&card, &setting(tr!("Marchează ca citit")), "", &control);
         let control = choice(tr!("Imagini din internet"), &[(tr!("Mereu"), true), (tr!("Întreabă"), false)], now.images, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.images = v)));
-        pref(&card, &label(tr!("Imagini din internet")), tr!("În Spam se întreabă mereu."), &control);
+        pref(&card, &setting(tr!("Imagini din internet")), tr!("În Spam se întreabă mereu."), &control);
         page.append(&reading);
 
         let (sending, card) = section(tr!("Trimitere"));
@@ -548,7 +558,7 @@ impl Preferences {
         let (five, ten, twenty) = (after(5), after(10), after(20));
         let options = [(tr!("Oprit"), 0), (five.as_str(), 5), (ten.as_str(), 10), (twenty.as_str(), 20)];
         let control = choice(tr!("Anulează trimiterea"), &options, now.undo_send, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.undo_send = v)));
-        pref(&card, &label(tr!("Anulează trimiterea")), tr!("Cât mai poți opri un mesaj după ce apeși Trimite."), &control);
+        pref(&card, &setting(tr!("Anulează trimiterea")), tr!("Cât mai poți opri un mesaj după ce apeși Trimite."), &control);
         page.append(&sending);
 
         let shortcuts = widgets::button(tr!("Scurtături de la tastatură"), Some("keyboard"), "");

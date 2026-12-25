@@ -2324,6 +2324,7 @@ msgid "Temă"
 msgstr "Theme"
 
 #: src/ui/preferences.rs
+msgctxt "temă"
 msgid "Sistem"
 msgstr "System"
 
@@ -2446,6 +2447,10 @@ msgstr "What to show"
 #: src/ui/preferences.rs
 msgid "Și în meniul din bara de sus."
 msgstr "Also in the top bar menu."
+
+#: src/ui/preferences.rs
+msgid "Sistem"
+msgstr "System"
 
 #: src/ui/preferences.rs
 msgid "Rulează în fundal"
