@@ -37,8 +37,8 @@ const MIGRATIONS: [&str; 6] = [
 /// Ordinea în care conturile primesc culori, ca primele să difere cât mai mult.
 const COLOR_ORDER: [u8; 8] = [0, 4, 3, 5, 2, 6, 1, 7];
 /// Câte mesaje încarcă lista deodată, dacă utilizatorul nu a cerut mai multe.
-const PAGE: usize = 2000;
-/// Câte mesaje recente se țin sincronizate într-un dosar și cu câte crește la „mai vechi”.
+pub const PAGE: usize = 2000;
+/// Câte mesaje recente se țin sincronizate într-un dosar și câte vin deodată la „mai vechi”.
 pub const DEPTH: u32 = 500;
 /// Felul în care e salvat conținutul; 0 e al versiunilor fără html și atașamente.
 const CONTENT_VERSION: i64 = 1;
@@ -119,7 +119,7 @@ pub struct FolderState {
     pub name: String,
     pub role: Role,
     pub uid_validity: Option<u32>,
-    /// Câte mesaje recente se țin sincronizate.
+    /// Până la câte mesaje de la cel mai nou s-au descărcat, la cererea utilizatorului.
     pub depth: u32,
     /// Mesajele lui au fost descărcate cel puțin o dată.
     pub synced: bool,
@@ -396,9 +396,9 @@ impl Store {
         Ok(first + changed > 0)
     }
 
-    /// Cere mesaje mai vechi: de acum se sincronizează cu `DEPTH` mai multe.
-    pub fn deepen(&self, folder_id: i64) -> Result<()> {
-        self.db.execute("UPDATE folders SET depth = depth + ?2 WHERE id = ?1", params![folder_id, DEPTH])?;
+    /// Utilizatorul a cerut mesaje mai vechi, iar acum sunt aici cele mai noi `depth`.
+    pub fn deepen(&self, folder_id: i64, depth: u32) -> Result<()> {
+        self.db.execute("UPDATE folders SET depth = max(depth, ?2) WHERE id = ?1", params![folder_id, depth])?;
         Ok(())
     }
 
@@ -407,10 +407,10 @@ impl Store {
         let tx = self.write()?;
         tx.execute("DELETE FROM messages WHERE folder_id = ?1", [folder_id])?;
         tx.execute(
-            "UPDATE folders SET uid_validity = ?2, synced_at = NULL, more = 0,
+            "UPDATE folders SET uid_validity = ?2, synced_at = NULL, more = 0, depth = ?3,
                                 local_unread = 0, local_total = 0
              WHERE id = ?1",
-            params![folder_id, uid_validity],
+            params![folder_id, uid_validity, DEPTH],
         )?;
         tx.commit()
     }
@@ -421,7 +421,6 @@ impl Store {
     }
 
     /// Mesajele vechi găsite pe server, în afara ferestrei sincronizate.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn strays(&self, folder_id: i64) -> Result<HashMap<u32, Flags>> {
         self.known_flags(folder_id, "IN")
     }
@@ -453,7 +452,6 @@ impl Store {
 
     /// Salvează mesaje găsite pe server, în afara ferestrei sincronizate. False: dosarul s-a
     /// renumerotat între timp, sau e un Inbox încă nesincronizat, deci nu s-a salvat nimic.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn insert_found(&mut self, folder_id: i64, validity: u32, headers: &[Header], now: i64) -> Result<bool> {
         let tx = self.write()?;
         let fits = tx.execute(
@@ -469,6 +467,93 @@ impl Store {
         Ok(true)
     }
 
+    /// Care dintre aceste uid-uri sunt aici, oricum ar fi ajuns.
+    pub fn known_uids(&self, folder_id: i64, uids: &[u32]) -> Result<HashSet<u32>> {
+        let mut stmt = self.db.prepare("SELECT 1 FROM messages WHERE folder_id = ?1 AND uid = ?2")?;
+        let mut known = HashSet::new();
+        for uid in uids {
+            if stmt.exists(params![folder_id, uid])? {
+                known.insert(*uid);
+            }
+        }
+        Ok(known)
+    }
+
+    /// Mesajele cu aceste uid-uri și copiile lor din celelalte dosare ale contului: lista o alege pe
+    /// cea mai proaspătă.
+    pub fn found_ids(&self, folder_id: i64, uids: &[u32]) -> Result<Vec<i64>> {
+        let own = "SELECT id FROM messages WHERE folder_id = ?1 AND uid = ?2";
+        let mut stmt = self.db.prepare(&format!("{own} UNION {OTHER_COPIES}"))?;
+        let mut found = Vec::new();
+        for uid in uids {
+            for id in stmt.query_map(params![folder_id, uid], |r| r.get(0))? {
+                found.push(id?);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Mesaje deja găsite care au ieșit iar la căutare: starea lor de acum și încă o vreme de păstrat.
+    pub fn refresh_strays(&mut self, folder_id: i64, found: &[(u32, Flags)], now: i64) -> Result<()> {
+        let tx = self.write()?;
+        for (uid, f) in found {
+            if tx.execute(&format!("UPDATE strays SET at = ?3 WHERE {STRAY}"), params![folder_id, uid, now])? > 0 {
+                tx.execute(SET_FLAGS, params![folder_id, uid, f.seen, f.flagged, f.answered])?;
+            }
+        }
+        tx.commit()
+    }
+
+    /// Șterge de aici un mesaj găsit prin căutare care nu mai e pe server. False: e un mesaj ca oricare
+    /// altul, sau are o acțiune nedusă la capăt.
+    pub fn drop_stray(&mut self, message_id: i64) -> Result<bool> {
+        let tx = self.write()?;
+        let sql = format!("SELECT m.id FROM messages m WHERE m.id = ?1 AND {STRAYS_AT_REST}");
+        let there = tx.query_row(&sql, [message_id], |_| Ok(())).optional()?.is_some();
+        if there {
+            tx.execute("DELETE FROM messages WHERE id = ?1", [message_id])?;
+        }
+        tx.commit()?;
+        Ok(there)
+    }
+
+    /// Uită mesajele pe care căutările nu le-au mai găsit de la `before`, cel mult `limit` deodată. Rămân
+    /// cele de care utilizatorul are nevoie: cu stea, amânate, cu o acțiune sau un răspuns început.
+    pub fn forget_strays(&mut self, before: i64, limit: usize) -> Result<usize> {
+        let tx = self.write()?;
+        let old: Vec<i64> = tx
+            .prepare(&format!(
+                "SELECT m.id FROM strays s JOIN messages m ON m.id = s.message
+                 WHERE s.at < ?1 AND NOT m.flagged AND m.snoozed_until IS NULL AND {STRAYS_AT_REST}
+                   AND NOT EXISTS (SELECT 1 FROM outbox WHERE answers = m.id)
+                 ORDER BY s.at LIMIT ?2"
+            ))?
+            .query_map(params![before, limit as i64], |r| r.get(0))?
+            .collect::<Result<_>>()?;
+        for id in &old {
+            tx.execute("DELETE FROM messages WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        Ok(old.len())
+    }
+
+    /// Un dosar niciodată sincronizat, renumerotat de server: ce s-a găsit în el nu mai înseamnă nimic.
+    /// False: dosarul e sincronizat sau are acțiuni neduse la capăt, deci hotărăște sincronizarea.
+    pub fn forget_found(&mut self, folder_id: i64) -> Result<bool> {
+        let idle: bool = self.db.query_row(
+            "SELECT NOT EXISTS (SELECT 1 FROM folders WHERE id = ?1 AND synced_at IS NOT NULL)
+                AND NOT EXISTS (SELECT 1 FROM messages WHERE folder_id = ?1
+                                AND (want_seen IS NOT NULL OR want_flagged IS NOT NULL
+                                     OR want_answered IS NOT NULL OR target IS NOT NULL))",
+            [folder_id],
+            |r| r.get(0),
+        )?;
+        if idle {
+            self.reset_folder(folder_id, None)?;
+        }
+        Ok(idle)
+    }
+
     pub fn apply_changes(
         &mut self,
         folder_id: i64,
@@ -478,11 +563,7 @@ impl Store {
         let tx = self.write()?;
         let place = Origin::of(&tx, folder_id)?;
         for (uid, f) in changed {
-            tx.execute(
-                "UPDATE messages SET seen = ?3, flagged = ?4, answered = ?5
-                 WHERE folder_id = ?1 AND uid = ?2",
-                params![folder_id, uid, f.seen, f.flagged, f.answered],
-            )?;
+            tx.execute(SET_FLAGS, params![folder_id, uid, f.seen, f.flagged, f.answered])?;
             if let Some(place) = place.as_ref().filter(|_| f.answered) {
                 let sql = "SELECT from_addr FROM messages WHERE folder_id = ?1 AND uid = ?2";
                 let sender: Option<String> = tx.query_row(sql, params![folder_id, uid], |r| r.get(0)).optional()?;
@@ -511,7 +592,8 @@ impl Store {
                         f.synced_at IS NOT NULL, f.more
                  FROM folders f LEFT JOIN (
                      SELECT folder_id, count(*) AS count, sum(NOT coalesce(want_seen, seen)) AS unseen
-                     FROM messages WHERE target IS NULL AND NOT asleep GROUP BY folder_id
+                     FROM messages WHERE target IS NULL AND NOT asleep
+                         AND id NOT IN (SELECT message FROM strays) GROUP BY folder_id
                  ) c ON c.folder_id = f.id
                  WHERE f.listed",
             )?
@@ -536,8 +618,8 @@ impl Store {
     }
 
     /// Câte mesaje arată lista cel mult. Un dosar din care s-au cerut mesaje mai vechi le arată pe toate.
-    fn limit(&self, scope: Scope) -> Result<usize> {
-        let (role, folder) = match scope {
+    fn limit(&self, filter: &Filter) -> Result<usize> {
+        let (role, folder) = match filter.scope {
             Scope::Role(role) => (Some(role.id()), None),
             Scope::Folder(id) => (None, Some(id)),
             Scope::Everywhere | Scope::Snoozed => (None, None),
@@ -548,14 +630,24 @@ impl Store {
             params![DEPTH, role, folder],
             |r| r.get(0),
         )?;
-        Ok(if deeper { usize::MAX } else { PAGE })
+        Ok(if deeper { usize::MAX } else { PAGE.max(filter.most) })
     }
 
     pub fn messages(&self, filter: &Filter) -> Result<Vec<Message>> {
         let mut sql = format!("{MESSAGE_SELECT} WHERE m.target IS NULL");
         sql += if filter.scope == Scope::Snoozed { " AND m.asleep" } else { NOT_ASLEEP };
         let mut args: Vec<Box<dyn ToSql>> = Vec::new();
-        let (matched, words) = search(&filter.text, false);
+        let (mut matched, mut words) = search(&filter.text, false);
+        let plain = matched.is_empty();
+        if !plain && !filter.found.is_empty() {
+            let ids = filter.found.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+            words.push(format!("[{ids}]"));
+            // Prima formă merge direct prin index; celălalt fel de căutare citește oricum toate mesajele.
+            matched = if matched == FTS_MATCH { FTS_OR_FOUND.to_owned() } else { format!(" AND ((1{matched}) OR m.id IN ({FOUND}))") };
+        }
+        if plain && matches!(filter.scope, Scope::Role(_) | Scope::Folder(_)) {
+            sql += IN_WINDOW;
+        }
         let words = words.into_iter().map(|word| Box::new(word) as Box<dyn ToSql>);
         match filter.scope {
             Scope::Role(role) => {
@@ -624,7 +716,7 @@ impl Store {
             Sort::Oldest => format!(" ORDER BY {WHEN}, m.id"),
             Sort::Unread => format!(" ORDER BY is_seen, {WHEN} DESC, m.id DESC"),
         };
-        let limit = self.limit(filter.scope)?;
+        let limit = self.limit(filter)?;
         let by_text = matches!(filter.sort, Sort::Sender | Sort::Subject);
         // SQLite nu știe alfabetul românesc: ordinea după text se face aici, deci abia apoi se taie.
         if !by_text && let Ok(limit) = i64::try_from(limit) {
@@ -740,7 +832,7 @@ impl Store {
     /// Cele mai noi mesaje necitite din toate inboxurile.
     pub fn newest_unread(&self, count: u32) -> Result<Vec<Message>> {
         let sql = format!(
-            "{MESSAGE_SELECT} WHERE m.target IS NULL {NOT_ASLEEP} AND f.role = 'inbox' AND NOT coalesce(m.want_seen, m.seen)
+            "{MESSAGE_SELECT} WHERE m.target IS NULL {NOT_ASLEEP} {IN_WINDOW} AND f.role = 'inbox' AND NOT coalesce(m.want_seen, m.seen)
              ORDER BY {WHEN} DESC, m.id DESC LIMIT ?1"
         );
         self.db.prepare_cached(&sql)?.query_map([count], message_from_row)?.collect()
@@ -1164,7 +1256,8 @@ impl Store {
     pub fn uncategorized(&self, folder_id: i64) -> Result<Vec<u32>> {
         let mut stmt = self.db.prepare_cached(
             "SELECT m.uid, m.from_addr, m.subject, s.signals FROM messages m JOIN sorting s ON s.message = m.id
-             WHERE m.folder_id = ?1 AND s.signals IS NOT NULL AND s.category IS NULL",
+             WHERE m.folder_id = ?1 AND s.signals IS NOT NULL AND s.category IS NULL
+               AND m.id NOT IN (SELECT message FROM strays)",
         )?;
         let mut rows = stmt.query([folder_id])?;
         let mut found = Vec::new();
@@ -1304,11 +1397,13 @@ impl Store {
             Scope::Everywhere => ("f.role NOT IN ('junk', 'trash') AND ?1 IS NULL AND NOT m.asleep", Box::new(None::<i64>)),
             Scope::Snoozed => ("?1 IS NULL AND m.asleep", Box::new(None::<i64>)),
         };
+        // O acțiune pentru tot dosarul nu atinge ce lista nu arată.
+        let shown = if matches!(scope, Scope::Role(_) | Scope::Folder(_)) { IN_WINDOW } else { "" };
         let tx = self.write()?;
         let ids: Vec<(i64, i64)> = tx
             .prepare(&format!(
                 "SELECT m.id, f.account_id FROM messages m JOIN folders f ON f.id = m.folder_id
-                 WHERE {place} AND m.target IS NULL AND NOT coalesce(m.want_seen, m.seen)"
+                 WHERE {place}{shown} AND m.target IS NULL AND NOT coalesce(m.want_seen, m.seen)"
             ))?
             .query_map([value], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_>>()?;
@@ -1325,10 +1420,10 @@ impl Store {
     /// Gol pentru orice alt dosar.
     pub fn emptiable(&self, folder_id: i64) -> Result<Vec<i64>> {
         self.db
-            .prepare(
+            .prepare(&format!(
                 "SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id
-                 WHERE f.id = ?1 AND f.role IN ('trash', 'junk') AND m.target IS NULL",
-            )?
+                 WHERE f.id = ?1 AND f.role IN ('trash', 'junk') AND m.target IS NULL{IN_WINDOW}"
+            ))?
             .query_map([folder_id], |r| r.get(0))?
             .collect()
     }
@@ -2122,6 +2217,16 @@ fn resort(tx: &Transaction, folder_id: i64, uid: u32, change: impl Fn(i64) -> Re
 /// Mesajul cu uid-ul ?2 din dosarul ?1, ca rând din `strays`.
 const STRAY: &str = "message = (SELECT id FROM messages WHERE folder_id = ?1 AND uid = ?2)";
 
+/// Mesajul `m` e unul dintre cele din `strays`, iar utilizatorul nu a cerut nimic pentru el.
+const STRAYS_AT_REST: &str = "m.id IN (SELECT message FROM strays) AND m.want_seen IS NULL AND m.want_flagged IS NULL
+    AND m.want_answered IS NULL AND m.target IS NULL";
+
+/// Mesajele vechi găsite prin căutare nu apar între cele descărcate, în afară de unul întors din amânare.
+const IN_WINDOW: &str = " AND (m.snoozed_until IS NOT NULL OR m.id NOT IN (SELECT message FROM strays))";
+
+const SET_FLAGS: &str =
+    "UPDATE messages SET seen = ?3, flagged = ?4, answered = ?5 WHERE folder_id = ?1 AND uid = ?2";
+
 /// Adaugă mesajele care lipsesc. `found`: când au fost găsite prin căutare; None la sincronizare.
 fn add_headers(tx: &Transaction, folder_id: i64, headers: &[Header], found: Option<i64>) -> Result<()> {
     let (mut count, mut unseen) = (0, 0);
@@ -2150,8 +2255,7 @@ fn add_headers(tx: &Transaction, folder_id: i64, headers: &[Header], found: Opti
                 h.thread.references,
                 h.thread.reply_to
             ])?;
-            count += added;
-            unseen += if h.flags.seen { 0 } else { added };
+            let mut counted = added > 0 && found.is_none();
             if added > 0 {
                 let id = tx.last_insert_rowid();
                 link(tx, id, &h.thread.references)?;
@@ -2170,11 +2274,11 @@ fn add_headers(tx: &Transaction, folder_id: i64, headers: &[Header], found: Opti
                 tx.execute(&format!("UPDATE strays SET at = ?3 WHERE {STRAY}"), params![folder_id, h.uid, at])?;
             } else if tx.execute(&format!("DELETE FROM strays WHERE {STRAY}"), params![folder_id, h.uid])? > 0 {
                 // Fereastra a ajuns la el: de acum e un mesaj ca oricare altul.
-                tx.execute(
-                    "UPDATE messages SET seen = ?3, flagged = ?4, answered = ?5 WHERE folder_id = ?1 AND uid = ?2",
-                    params![folder_id, h.uid, h.flags.seen, h.flags.flagged, h.flags.answered],
-                )?;
+                tx.execute(SET_FLAGS, params![folder_id, h.uid, h.flags.seen, h.flags.flagged, h.flags.answered])?;
+                counted = true;
             }
+            count += i64::from(counted);
+            unseen += i64::from(counted && !h.flags.seen);
         }
     }
     // Serverul le numărase deja; ce trece peste numărul lui e nou de tot.
@@ -2182,7 +2286,7 @@ fn add_headers(tx: &Transaction, folder_id: i64, headers: &[Header], found: Opti
         "UPDATE folders SET local_unread = max(local_unread, min(unread, local_unread + ?2)),
                             local_total = max(local_total, min(total, local_total + ?3))
          WHERE id = ?1",
-        params![folder_id, unseen as i64, count as i64],
+        params![folder_id, unseen, count],
     )?;
     Ok(())
 }
@@ -2223,11 +2327,17 @@ fn link_everything(tx: &Transaction) -> Result<()> {
     Ok(())
 }
 
-/// Mesajele unui dosar așa cum le știe serverul, fără acțiunile neduse la capăt.
-const SERVER_COUNTS: &str =
-    "SELECT count(*) AS count, coalesce(sum(NOT seen), 0) AS unseen FROM messages WHERE folder_id = ?1";
+/// Mesajele unui dosar așa cum le știe serverul, fără acțiunile neduse la capăt. Cele găsite prin
+/// căutare nu se numără nicăieri: ele nu schimbă numerele din bara laterală.
+const SERVER_COUNTS: &str = "SELECT count(*) AS count, coalesce(sum(NOT seen), 0) AS unseen FROM messages
+     WHERE folder_id = ?1 AND id NOT IN (SELECT message FROM strays)";
 
 const FTS_MATCH: &str = " AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)";
+/// Id-urile din `Filter::found`, scrise ca listă JSON.
+const FOUND: &str = "SELECT value FROM json_each(?)";
+/// `FTS_MATCH`, plus ce a găsit serverul.
+const FTS_OR_FOUND: &str = " AND m.id IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?
+                                          UNION ALL SELECT value FROM json_each(?))";
 
 /// Copiile mesajului (?1 dosarul, ?2 uid-ul) din celelalte dosare ale contului. Unii expeditori
 /// folosesc același Message-ID la toate mesajele, deci contează și expeditorul, și subiectul.
@@ -3096,6 +3206,121 @@ mod tests {
     }
 
     #[test]
+    fn found_mail_shows_only_where_it_is_looked_for() {
+        let mut s = Store::in_memory();
+        let (a, ids) = with_folders(&mut s, "a@example.com", &[("Casa", Role::Other), ("Trash", Role::Trash), ("All", Role::Archive)]);
+        let [inbox, casa, trash, all] = ids[..] else { panic!("{ids:?}") };
+        s.insert_headers(casa, &[header(100, "Ana", "nou")]).unwrap();
+        s.insert_headers(trash, &[header(100, "Ana", "gunoi")]).unwrap();
+        for (folder, unread, total) in [(casa, 9, 9), (trash, 4, 4)] {
+            s.set_status(folder, unread, total).unwrap();
+        }
+        let numbers = |s: &Store| s.folders().unwrap().into_iter().map(|f| (f.id, f.unread, f.total)).collect::<Vec<_>>();
+        let before = numbers(&s);
+        for folder in [casa, trash] {
+            assert!(s.insert_found(folder, 9, &[header(1, "Ion", "vechi"), header(2, "Ion", "vechi cu stea")], 50).unwrap());
+        }
+        assert_eq!(numbers(&s), before);
+        let (plain, starred) = (id_of(&s, casa, 1), id_of(&s, casa, 2));
+        s.apply_changes(casa, &[(2, Flags { flagged: true, ..Default::default() })], &[]).unwrap();
+        let uids = |s: &Store, filter: Filter| s.messages(&filter).unwrap().into_iter().map(|m| m.header.uid).collect::<Vec<_>>();
+        let within = |scope| Filter { scope, ..Default::default() };
+
+        // Doar la căutare, la „Cu stea” și după o amânare.
+        for scope in [Scope::Folder(casa), Scope::Role(Role::Other)] {
+            assert_eq!(uids(&s, within(scope)), [100]);
+            assert_eq!(uids(&s, Filter { text: "!".into(), ..within(scope) }), [100]);
+            assert_eq!(uids(&s, Filter { text: "vechi".into(), ..within(scope) }).len(), 2);
+        }
+        assert_eq!(uids(&s, Filter { starred: true, ..within(Scope::Everywhere) }), [2]);
+        s.snooze(&[plain], 80).unwrap();
+        assert_eq!(uids(&s, within(Scope::Snoozed)), [1]);
+        s.wake(90).unwrap();
+        assert!(uids(&s, within(Scope::Folder(casa))).contains(&1));
+        assert_eq!(s.unsnooze(&[plain]).unwrap(), 1);
+
+        // Ce a găsit serverul apare și fără potrivire aici, dar trece prin celelalte filtre.
+        let found = |ids: &[i64], text: &str| Filter { text: text.into(), found: ids.to_vec(), ..within(Scope::Folder(casa)) };
+        let id_new = id_of(&s, casa, 100);
+        for text in ["suma", "請求書"] {
+            assert_eq!(uids(&s, found(&[], text)), [0; 0], "{text}");
+            assert_eq!(uids(&s, found(&[plain, id_new, 9999], text)).len(), 2, "{text}");
+            assert_eq!(uids(&s, Filter { scope: Scope::Everywhere, starred: true, ..found(&[plain, starred], text) }), [2], "{text}");
+        }
+        assert_eq!(uids(&s, found(&[plain], "nou")).len(), 2);
+
+        // Acțiunile pentru tot dosarul nu le ating.
+        assert_eq!(s.emptiable(trash).unwrap(), [id_of(&s, trash, 100)]);
+        assert_eq!(s.mark_all_read(Scope::Folder(casa), &[]).unwrap(), [id_new]);
+
+        // Copia din Inbox a unui mesaj găsit în „Toate mesajele”.
+        let mut same = header(7, "Ion", "factura");
+        same.thread.message_id = "f@x".into();
+        s.insert_headers(inbox, &[same.clone()]).unwrap();
+        s.insert_found(all, 3, &[Header { uid: 70, ..same }], 50).unwrap();
+        let mut both = [id_of(&s, inbox, 7), id_of(&s, all, 70)];
+        both.sort_unstable();
+        let mut got = s.found_ids(all, &[70, 71]).unwrap();
+        got.sort_unstable();
+        assert_eq!(got, both);
+        let wide = s.messages(&Filter { scope: Scope::Everywhere, ..found(&both, "suma") }).unwrap();
+        assert_eq!(wide.iter().map(|m| (m.header.uid, m.role)).collect::<Vec<_>>(), [(7, Role::Inbox)]);
+        assert_eq!(s.known_uids(all, &[69, 70]).unwrap(), HashSet::from([70]));
+        assert!(s.account(a).unwrap().is_some());
+        assert_sound(&s.db);
+    }
+
+    #[test]
+    fn found_mail_is_forgotten_unless_needed() {
+        let mut s = Store::in_memory();
+        let (a, ids) = with_folders(&mut s, "a@example.com", &[("Casa", Role::Other)]);
+        let casa = ids[1];
+        let found: Vec<Header> = (1..=8).map(|uid| header(uid, "Ion", "vechi")).collect();
+        s.insert_found(casa, 9, &found, 50).unwrap();
+        s.insert_headers(casa, &[header(100, "Ana", "nou")]).unwrap();
+        let id = |s: &Store, uid| id_of(s, casa, uid);
+        let state = Flags { flagged: true, ..Default::default() };
+        s.refresh_strays(casa, &[(1, state), (100, state)], 50).unwrap();
+        assert_eq!(s.flags(casa).unwrap()[&100], Flags::default()); // pe acesta îl știe sincronizarea
+        let (two, three, four) = (id(&s, 2), id(&s, 3), id(&s, 4));
+        s.snooze(&[two], 1_000).unwrap();
+        s.want(&[three], Mark::Seen, true).unwrap();
+        s.save_draft(&Draft { account_id: a, answers: Some(four), ..Default::default() }, 1).unwrap();
+        s.refresh_strays(casa, &[(5, Flags::default())], 200).unwrap();
+        assert!(!s.drop_stray(three).unwrap());
+        assert!(!s.drop_stray(id(&s, 100)).unwrap());
+        assert_eq!(s.forget_strays(100, 2).unwrap(), 2);
+        assert_eq!(s.forget_strays(100, 2).unwrap(), 1);
+        assert_eq!(s.forget_strays(100, 2).unwrap(), 0);
+        let mut left: Vec<u32> = s.strays(casa).unwrap().into_keys().collect();
+        left.sort_unstable();
+        assert_eq!(left, [1, 2, 3, 4, 5]);
+        let five = id(&s, 5);
+        assert!(s.drop_stray(five).unwrap());
+
+        // Un dosar niciodată sincronizat se poate lua de la capăt doar când nu mai are nimic de dus.
+        assert!(!s.forget_found(casa).unwrap());
+        s.drop_actions(casa).unwrap();
+        s.finish_sync(casa, 9, false, 1).unwrap();
+        assert!(!s.forget_found(casa).unwrap());
+        s.deepen(casa, 900).unwrap();
+        s.reset_folder(casa, None).unwrap();
+        assert_eq!(s.folder_state(casa).unwrap().unwrap().depth, DEPTH);
+        assert!(s.forget_found(casa).unwrap());
+        assert_sound(&s.db);
+    }
+
+    #[test]
+    fn a_full_list_can_grow() {
+        let mut s = Store::in_memory();
+        let (_, ids) = with_folders(&mut s, "a@example.com", &[]);
+        let headers: Vec<_> = (1..=PAGE as u32 + 5).map(|uid| header(uid, "Ana", "s")).collect();
+        s.insert_headers(ids[0], &headers).unwrap();
+        let count = |most| s.messages(&Filter { most, ..Default::default() }).unwrap().len();
+        assert_eq!([0, 10, 2 * PAGE].map(count), [PAGE, PAGE, PAGE + 5]);
+    }
+
+    #[test]
     fn an_invitation_stays_with_its_message() {
         let (mut s, _, _) = sample();
         let with = Content { text: "Ședință".into(), invite: Some("BEGIN:VCALENDAR\r\n".into()), ..Default::default() };
@@ -3638,7 +3863,7 @@ mod tests {
         for sort in [Sort::Newest, Sort::Subject] {
             assert_eq!(count(&s, Scope::Folder(ids[1]), sort), PAGE);
         }
-        s.deepen(ids[1]).unwrap();
+        s.deepen(ids[1], 2 * DEPTH).unwrap();
         assert_eq!(s.folder_state(ids[1]).unwrap().unwrap().depth, 2 * DEPTH);
         for sort in [Sort::Newest, Sort::Subject] {
             assert_eq!(count(&s, Scope::Folder(ids[1]), sort), many as usize);
@@ -4002,7 +4227,8 @@ mod tests {
         assert!(list.contains("messages_date"), "{list}");
         assert!(!list.contains("TEMP B-TREE FOR ORDER BY"), "{list}");
         assert!(!list.contains("SCAN o"), "{list}");
-        let counts = plan("SELECT folder_id, count(*), sum(NOT coalesce(want_seen, seen)) FROM messages WHERE target IS NULL AND NOT asleep GROUP BY folder_id");
+        let counts = plan("SELECT folder_id, count(*), sum(NOT coalesce(want_seen, seen)) FROM messages WHERE target IS NULL AND NOT asleep
+                             AND id NOT IN (SELECT message FROM strays) GROUP BY folder_id");
         assert!(counts.contains("COVERING INDEX messages_counts"), "{counts}");
         let next = plan("SELECT min(snoozed_until) FROM messages WHERE asleep AND target IS NULL");
         assert!(next.contains("messages_asleep"), "{next}");

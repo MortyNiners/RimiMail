@@ -19,6 +19,11 @@ pub(crate) fn fold(c: char) -> char {
     if base.is_ascii_alphabetic() { base } else { c }
 }
 
+/// Textul fără semne pe literele latine, inclusiv cele scrise ca litere separate.
+pub fn folded(text: &str) -> String {
+    text.chars().filter(|c| !('\u{300}'..='\u{36F}').contains(c)).map(fold).collect()
+}
+
 /// Un semn chinezesc sau japonez: acolo cuvintele se scriu fără spații între ele.
 pub fn unspaced(c: char) -> bool {
     matches!(c, '\u{3005}'..='\u{3007}' | '\u{3040}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}'
@@ -224,9 +229,7 @@ pub fn with_prefix(prefix: &str, subject: &str) -> String {
 /// Cheie de ordonare alfabetică, fără diacritice, majuscule și semnele de la început.
 /// Ce nu începe cu o literă stă înaintea literelor, cu un spațiu în față.
 pub fn sort_key(text: &str) -> String {
-    let combining = |c: &char| ('\u{300}'..='\u{36F}').contains(c);
-    let key: String =
-        text.chars().filter(|c| !combining(c)).map(fold).skip_while(|c| !c.is_alphanumeric()).collect();
+    let key: String = folded(text).chars().skip_while(|c| !c.is_alphanumeric()).collect();
     if key.starts_with(char::is_alphabetic) { key } else { format!(" {key}") }
 }
 

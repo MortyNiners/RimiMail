@@ -347,6 +347,11 @@ msgstr ""
 msgid "căutare fără răspuns"
 msgstr ""
 
+#. en: This account’s server can’t search for words with these letters.
+#: src/imap.rs
+msgid "Serverul acestui cont nu poate căuta cuvinte cu astfel de litere."
+msgstr ""
+
 #. en: The server sent the message without its content. Try again later.
 #: src/imap.rs
 msgid "Serverul a trimis mesajul fără conținut. Încearcă mai târziu."
@@ -365,6 +370,11 @@ msgstr ""
 #. en: invalid folder name
 #: src/imap.rs
 msgid "nume de dosar nevalid"
+msgstr ""
+
+#. en: incomplete answer
+#: src/imap.rs
+msgid "răspuns incomplet"
 msgstr ""
 
 #. en: message
@@ -2893,6 +2903,30 @@ msgstr ""
 msgid "Citite"
 msgstr ""
 
+#. en: Couldn’t search the server for {name}
+#: src/ui/seeking.rs
+#, python-brace-format
+msgid "Căutarea pe server nu a mers la {name}"
+msgstr ""
+
+#. en: Searching the server too…
+#: src/ui/seeking.rs
+msgid "Se caută și pe server…"
+msgstr ""
+
+#. en: Searching the server too… {done} of {n} folder | Searching the server too… {done} of {n} folders
+#: src/ui/seeking.rs
+#, python-brace-format
+msgid "Se caută și pe server… {done} din {n} dosar"
+msgid_plural "Se caută și pe server… {done} din {n} de dosare"
+msgstr[0] ""
+msgstr[1] ""
+
+#. en: Searched the server too
+#: src/ui/seeking.rs
+msgid "S-a căutat și pe server"
+msgstr ""
+
 #. en: Sending in {seconds} s
 #: src/ui/sending.rs
 #, python-brace-format
@@ -3335,6 +3369,16 @@ msgstr ""
 msgid "Scoate un filtru sau caută alt cuvânt."
 msgstr ""
 
+#. en: Searching the server…
+#: src/ui/window.rs
+msgid "Se caută pe server…"
+msgstr ""
+
+#. en: Nothing found in the downloaded messages.
+#: src/ui/window.rs
+msgid "Printre mesajele descărcate nu s-a găsit nimic."
+msgstr ""
+
 #. en: You’re all caught up
 #: src/ui/window.rs
 msgid "Ești la zi"
@@ -3443,6 +3487,11 @@ msgstr ""
 #. en: Only in downloaded messages
 #: src/ui/window.rs
 msgid "Doar în mesajele descărcate"
+msgstr ""
+
+#. en: More results
+#: src/ui/window.rs
+msgid "Mai multe rezultate"
 msgstr ""
 
 #. en: Only in this folder

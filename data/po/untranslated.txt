@@ -30,6 +30,7 @@ src/imap.rs	Deleted Messages
 src/imap.rs	Draft
 src/imap.rs	Drafts
 src/imap.rs	In-Reply-To
+src/imap.rs	JanFebMarAprMayJunJulAugSepOctNovDec
 src/imap.rs	Junk
 src/imap.rs	List-Unsubscribe
 src/imap.rs	MIME-Version: 1.0\r\n

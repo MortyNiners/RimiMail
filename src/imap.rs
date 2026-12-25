@@ -165,6 +165,8 @@ pub struct Session<S: Io> {
     has_move: bool,
     has_uidplus: bool,
     gmail: bool,
+    /// Serverul a refuzat o căutare cu diacritice și a primit-o pe aceeași fără ele.
+    ascii_only: bool,
     /// Dosarul s-a schimbat în timpul comenzilor noastre.
     dirty: bool,
     /// Dosarul la care se referă acum uid-urile.
@@ -350,6 +352,7 @@ pub async fn login<S: Io>(
                     has_move: caps.has_str("MOVE"),
                     has_uidplus: caps.has_str("UIDPLUS"),
                     gmail: caps.has_str("X-GM-EXT-1"),
+                    ascii_only: false,
                     dirty: false,
                     selected: None,
                     inner,
@@ -369,21 +372,27 @@ pub async fn login<S: Io>(
 
 impl<S: Io> Session<S> {
     /// Trimite o comandă și dă fiecare răspuns lui `on`. Reușește doar la OK.
-    async fn run(
-        &mut self,
-        limit: Duration,
-        command: &str,
-        mut on: impl FnMut(&Response<'_>),
-    ) -> Result<()> {
+    async fn run(&mut self, limit: Duration, command: &str, on: impl FnMut(&Response<'_>)) -> Result<()> {
+        self.talk(limit, &[command.to_owned()], on).await.map(|_| ())
+    }
+
+    /// La fel, pentru o comandă ruptă în bucăți după fiecare `{n}`: serverul o cere pe următoarea cu „+”.
+    async fn talk(&mut self, limit: Duration, parts: &[String], mut on: impl FnMut(&Response<'_>)) -> Result<Reach> {
         let work = async {
-            let id = self.inner.run_command(command).await?;
+            let mut parts = parts.iter();
+            let id = self.inner.run_command(parts.next().map_or("", String::as_str)).await?;
             while let Some(data) = self.inner.read_response().await? {
                 let response = data.parsed();
                 on(response);
                 match response {
+                    Response::Continue { .. } => {
+                        if let Some(part) = parts.next() {
+                            self.inner.run_command_untagged(part).await?;
+                        }
+                    }
                     Response::Done { tag, status, outcome } if *tag == id => {
                         if *status == Status::Ok {
-                            return Ok(());
+                            return Ok(Reach::of(outcome.information.as_deref().unwrap_or_default()));
                         }
                         let text = outcome.information.as_deref().unwrap_or(tr!("comandă refuzată"));
                         return Err(MailError::Server(text.to_owned()));
@@ -445,12 +454,7 @@ impl<S: Io> Session<S> {
         }
         let first = exists.saturating_sub(window - 1).max(1);
         let mut out = Vec::new();
-        self.run(FETCH_TIMEOUT, &format!("FETCH {first}:* (UID FLAGS)"), |r| {
-            if let Some(Item { uid: Some(uid), flags: Some(flags), .. }) = item(r) {
-                out.push((uid, flags));
-            }
-        })
-        .await?;
+        self.run(FETCH_TIMEOUT, &format!("FETCH {first}:* (UID FLAGS)"), |r| out.extend(state(r))).await?;
         Ok(out)
     }
 
@@ -554,25 +558,96 @@ impl<S: Io> Session<S> {
     }
 
     /// Stările mesajelor dintre două uid-uri, inclusiv.
-    pub async fn older_flags(&mut self, from: u32, to: u32) -> Result<Vec<(u32, Flags)>> {
+    pub async fn older_flags(&mut self, from: u32, mut to: u32) -> Result<Vec<(u32, Flags)>> {
         let mut out = Vec::new();
-        self.run(FETCH_TIMEOUT, &format!("UID FETCH {from}:{to} (UID FLAGS)"), |r| {
-            if let Some(Item { uid: Some(uid), flags: Some(flags), .. }) = item(r) {
-                out.push((uid, flags));
+        loop {
+            let command = format!("UID FETCH {from}:{to} (UID FLAGS)");
+            match self.talk(FETCH_TIMEOUT, &[command], |r| out.extend(state(r))).await? {
+                Reach::Whole => return Ok(out),
+                Reach::Down(low) if low <= from => return Ok(out),
+                Reach::Down(low) if low <= to => to = low - 1,
+                Reach::Down(_) => return Err(incomplete()),
             }
-        })
-        .await?;
+        }
+    }
+
+    /// Stările mesajelor cu aceste numere de ordine din dosar, inclusiv. Numerele nu sunt uid-uri.
+    pub async fn flags_between(&mut self, first: u32, last: u32) -> Result<Vec<(u32, Flags)>> {
+        let mut out = Vec::new();
+        self.run(FETCH_TIMEOUT, &format!("FETCH {first}:{last} (UID FLAGS)"), |r| out.extend(state(r))).await?;
         Ok(out)
+    }
+
+    /// Stările acestor mesaje. Cele care lipsesc poate nu mai există: hotărăște `existing`.
+    pub async fn flags_of(&mut self, uids: &[u32]) -> Result<Vec<(u32, Flags)>> {
+        let mut out = Vec::new();
+        for set in uid_sets(uids) {
+            self.run(FETCH_TIMEOUT, &format!("UID FETCH {set} (UID FLAGS)"), |r| out.extend(state(r))).await?;
+        }
+        out.retain(|(uid, _)| uids.contains(uid));
+        Ok(out)
+    }
+
+    /// Cele mai noi `most` mesaje din dosarul deschis care se potrivesc și dacă mai sunt altele. După
+    /// uid, adică în ordinea sosirii în dosar.
+    pub async fn search(&mut self, query: &Query<'_>, most: usize) -> Result<(Vec<u32>, bool)> {
+        if query.text.is_ascii() {
+            return self.seek(query, query.text, most).await;
+        }
+        if !self.ascii_only {
+            match self.seek(query, query.text, most).await {
+                Err(e @ MailError::Server(_)) if !e.is_temporary() => {}
+                other => return other,
+            }
+        }
+        // Unele servere nu primesc decât litere simple. „ș” și „s” sunt oricum la fel și în căutarea de aici.
+        let plain = text::folded(query.text);
+        if !plain.is_ascii() {
+            return Err(MailError::Refused(tr!("Serverul acestui cont nu poate căuta cuvinte cu astfel de litere.").into()));
+        }
+        let found = self.seek(query, &plain, most).await?;
+        self.ascii_only = true;
+        Ok(found)
+    }
+
+    async fn seek(&mut self, query: &Query<'_>, text: &str, most: usize) -> Result<(Vec<u32>, bool)> {
+        /// Unele servere se opresc după un număr de mesaje cercetate, nu găsite (RFC 9738).
+        const ROUNDS: usize = 20;
+        let (mut found, mut more) = (HashSet::new(), false);
+        let mut below = None;
+        // Cine cere mai multe rezultate ajunge și mai departe în trecut.
+        for _ in 0..ROUNDS * most.div_ceil(HITS).max(1) {
+            let parts = query.command(text, self.gmail, below);
+            let reach = self
+                .talk(FETCH_TIMEOUT, &parts, |r| {
+                    if let Response::MailboxData(MailboxDatum::Search(uids)) = r {
+                        found.extend(uids.iter().copied());
+                    }
+                })
+                .await?;
+            more = matches!(reach, Reach::Down(low) if low > 1);
+            match reach {
+                Reach::Down(low) if more && found.len() <= most && low <= below.unwrap_or(u32::MAX - 1) => below = Some(low - 1),
+                _ => break,
+            }
+        }
+        let mut found: Vec<u32> = found.into_iter().collect();
+        found.sort_unstable_by(|a, b| b.cmp(a));
+        more |= found.len() > most;
+        found.truncate(most);
+        Ok((found, more))
     }
 
     /// Care dintre aceste uid-uri mai există în dosar.
     pub async fn existing(&mut self, uids: &[u32]) -> Result<HashSet<u32>> {
         let mut out = HashSet::new();
         for set in uid_sets(uids) {
-            self.run(FETCH_TIMEOUT, &format!("UID FETCH {set} (UID)"), |r| {
-                out.extend(item(r).and_then(|i| i.uid));
-            })
-            .await?;
+            let command = format!("UID FETCH {set} (UID)");
+            let reach = self.talk(FETCH_TIMEOUT, &[command], |r| out.extend(item(r).and_then(|i| i.uid))).await?;
+            // O listă ciuntită ar arăta ca o ștergere.
+            if reach != Reach::Whole {
+                return Err(incomplete());
+            }
         }
         Ok(out)
     }
@@ -1167,7 +1242,7 @@ fn quote(name: &str) -> Result<String> {
     if name.contains(['\r', '\n', '\0']) {
         return Err(MailError::Server(tr!("nume de dosar nevalid").into()));
     }
-    Ok(format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\"")))
+    Ok(quoted(name))
 }
 
 /// imap-proto lasă barele inverse din numele primite între ghilimele.
@@ -1249,6 +1324,130 @@ pub fn is_short(len: usize, size: usize) -> bool {
 fn has_text(raw: &[u8]) -> bool {
     let end = raw.windows(4).position(|w| w == b"\r\n\r\n").map(|at| at + 4);
     end.is_some_and(|end| !raw[end..].iter().all(u8::is_ascii_whitespace))
+}
+
+/// Câte rezultate se cer deodată de la o căutare.
+pub const HITS: usize = 100;
+
+/// Ce se caută într-un dosar de pe server.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Query<'a> {
+    pub text: &'a str,
+    /// Secunde Unix. Serverul știe doar zile, în ora lui: întoarce mai mult, iar lista taie exact.
+    pub since: Option<i64>,
+    pub until: Option<i64>,
+    pub unread: bool,
+    pub starred: bool,
+    pub sender: Option<&'a str>,
+}
+
+impl Query<'_> {
+    /// Comanda, ruptă în bucăți pentru `Session::talk`. `below`: doar uid-urile până la acesta.
+    fn command(&self, text: &str, gmail: bool, below: Option<u32>) -> Vec<String> {
+        /// Un text lipit din greșeală nu face o comandă nesfârșită.
+        const WORDS: usize = 20;
+        const DAY: i64 = 86_400;
+        let mut parts = vec!["UID SEARCH".to_owned()];
+        if !text.is_ascii() {
+            parts[0].push_str(" CHARSET UTF-8");
+        }
+        if let Some(below) = below {
+            parts[0].push_str(&format!(" UID 1:{below}"));
+        }
+        if gmail {
+            parts[0].push_str(" X-GM-RAW");
+            say(&mut parts, text);
+        } else {
+            // Nu TEXT: ar găsi și în antetele pe care nu le vede nimeni.
+            let mut words = text.split_whitespace().filter(|word| word.contains(char::is_alphanumeric)).take(WORDS).peekable();
+            if words.peek().is_none() {
+                parts[0].push_str(" ALL");
+            }
+            for word in words {
+                for key in [" OR OR OR FROM", " TO", " SUBJECT", " BODY"] {
+                    if let Some(last) = parts.last_mut() {
+                        last.push_str(key);
+                    }
+                    say(&mut parts, word);
+                }
+            }
+        }
+        let mut keys = String::new();
+        if let Some(since) = self.since {
+            keys += &format!(" SINCE {}", day(since - DAY));
+        }
+        if let Some(until) = self.until {
+            keys += &format!(" BEFORE {}", day(until + 2 * DAY));
+        }
+        if self.unread {
+            keys += " UNSEEN";
+        }
+        if self.starred {
+            keys += " FLAGGED";
+        }
+        if let Some(sender) = self.sender.filter(|s| s.is_ascii()) {
+            keys += &format!(" FROM {}", quoted(sender));
+        }
+        if let Some(last) = parts.last_mut() {
+            last.push_str(&keys);
+        }
+        parts
+    }
+}
+
+/// Adaugă un text la comandă: între ghilimele sau, cu alte litere decât cele simple, ca literal.
+fn say(parts: &mut Vec<String>, text: &str) {
+    let last = parts.last_mut().expect("comanda are un început");
+    if text.is_ascii() {
+        last.push(' ');
+        last.push_str(&quoted(text));
+    } else {
+        let text = text.replace(['\r', '\n', '\0'], " ");
+        last.push_str(&format!(" {{{}}}", text.len()));
+        parts.push(text);
+    }
+}
+
+fn quoted(text: &str) -> String {
+    let text = text.replace(['\r', '\n', '\0'], " ");
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// „14-Mar-2025”
+fn day(unix: i64) -> String {
+    const MONTHS: &str = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    let date = mail_parser::DateTime::from_timestamp(unix.max(0));
+    let month = 3 * usize::from(date.month.clamp(1, 12));
+    format!("{}-{}-{}", date.day, &MONTHS[month - 3..month], date.year)
+}
+
+/// Până unde a ajuns serverul într-o comandă reușită.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    Whole,
+    /// S-a oprit la acest uid, de la cele mai noi în jos, și restul trebuie cerut separat (RFC 9738).
+    Down(u32),
+}
+
+impl Reach {
+    /// După „[MESSAGELIMIT 1000 23221]”: câte mesaje a cercetat și ultimul dintre ele.
+    fn of(text: &str) -> Self {
+        let Some(code) = text.trim_start().strip_prefix("[MESSAGELIMIT") else { return Self::Whole };
+        let code = code.split(']').next().unwrap_or_default();
+        // Fără uid nu se știe unde s-a oprit.
+        Self::Down(code.split_whitespace().nth(1).and_then(|uid| uid.parse().ok()).unwrap_or(u32::MAX))
+    }
+}
+
+/// Un răspuns din care lipsesc mesaje, fără să fie o eroare trecătoare.
+fn incomplete() -> MailError {
+    MailError::Server(tr!("răspuns incomplet").into())
+}
+
+/// Uid-ul și starea dintr-un răspuns FETCH.
+fn state(response: &Response<'_>) -> Option<(u32, Flags)> {
+    let found = item(response)?;
+    found.uid.zip(found.flags)
 }
 
 /// Părțile unui răspuns FETCH care ne interesează.
@@ -1664,7 +1863,7 @@ pub mod tests {
     /// că acesta e doar ocupat, fiindcă acțiunea s-ar relua la nesfârșit.
     #[test]
     fn our_own_reasons_never_look_temporary() {
-        for reason in ["comandă refuzată", "salvare refuzată", "căutare fără răspuns", "nume de dosar nevalid", "fără explicații", "serverul nu permite mutarea mesajelor"] {
+        for reason in ["comandă refuzată", "salvare refuzată", "căutare fără răspuns", "răspuns incomplet", "nume de dosar nevalid", "fără explicații", "serverul nu permite mutarea mesajelor"] {
             for text in crate::i18n::every(reason) {
                 assert!(!MailError::Server(text.to_owned()).is_temporary(), "{text}");
             }

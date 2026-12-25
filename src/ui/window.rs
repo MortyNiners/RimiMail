@@ -27,6 +27,7 @@ use super::previews::Likely;
 use super::reader::{Ask, Reader};
 use super::row::{Click, MessageRow};
 use super::sections::{self, Item, Row, Sections, Slot};
+use super::seeking::{self, Seeking, Stage};
 use super::sending::Held;
 use super::shell::{Mode, Shell};
 use super::sidebar::{self, Sidebar, View};
@@ -98,6 +99,7 @@ struct Extra {
     filling: bool,
     /// S-a căutat doar în ce e descărcat, iar pe server sunt mai multe.
     local: bool,
+    server: seeking::Reach,
 }
 
 /// O acțiune a ferestrei, legată de un buton sau de o scurtătură.
@@ -123,6 +125,10 @@ pub struct Window {
     pub(super) broken: RefCell<HashMap<i64, (bool, MailError)>>,
     /// Căutarea de acum se face în toate dosarele.
     pub(super) wide: Cell<bool>,
+    pub(super) seeking: RefCell<Seeking>,
+    /// Câte mesaje are lista de acum și câte arată cel mult, când s-a ajuns la capătul ei.
+    pub(super) loaded: Cell<usize>,
+    pub(super) most: Cell<usize>,
     extra: Cell<Extra>,
     /// Lista a ajuns la capăt; se verifică imediat dacă a rămas acolo.
     pub(super) at_end: Cell<bool>,
@@ -394,6 +400,9 @@ impl Window {
                 pending: RefCell::default(),
                 broken: RefCell::default(),
                 wide: Cell::default(),
+                seeking: RefCell::default(),
+                loaded: Cell::default(),
+                most: Cell::default(),
                 extra: Cell::default(),
                 at_end: Cell::default(),
                 reveal: Cell::default(),
@@ -613,6 +622,7 @@ impl Window {
                 tr!("Scoate un filtru sau caută alt cuvânt."),
                 Some(&clear),
             )),
+            ("seeking", widgets::empty("search", tr!("Se caută pe server…"), tr!("Printre mesajele descărcate nu s-a găsit nimic."), None)),
             ("zero", widgets::empty("check", tr!("Ești la zi"), tr!("Mesajele noi apar aici singure."), None)),
             ("empty", widgets::empty("folder", tr!("Dosar gol"), "", None)),
             ("absent", widgets::empty(
@@ -708,13 +718,13 @@ impl Window {
         let position = self.list.scroller.vadjustment();
         // O listă scurtă sau în curs de refacere e și ea „la capăt”.
         let scrolled = position.value() > 0.0 && position.upper() > position.page_size();
-        if edge == gtk::PositionType::Bottom && scrolled && self.list.sort.get() != Sort::Oldest && !self.at_end.replace(true) {
+        if edge == gtk::PositionType::Bottom && scrolled && !self.at_end.replace(true) {
             // Cât se reface lista, capătul e atins și fără ca cineva să deruleze.
             glib::timeout_add_local_once(Duration::from_millis(150), glib::clone!(#[weak(rename_to = this)] self, move || {
                 this.at_end.set(false);
                 let position = this.list.scroller.vadjustment();
                 if position.value() > 0.0 && position.value() + position.page_size() >= position.upper() - 1.0 {
-                    this.load_older();
+                    this.go_further();
                 }
             }));
         }
@@ -1050,6 +1060,7 @@ impl Window {
                 }
             }
             Event::Contents(ids) => self.contents_came(&ids),
+            Event::Found { ticket, folder, result } => self.found(ticket, folder, result),
             Event::Body(id, result) => {
                 self.body_came(id, result);
                 self.schedule_reload();
@@ -1136,7 +1147,7 @@ impl Window {
         self.wide.get() && !self.query().is_empty()
     }
 
-    fn scope(&self) -> Scope {
+    pub(super) fn scope(&self) -> Scope {
         if self.is_wide() { Scope::Everywhere } else { scope_of(self.sidebar.selected()) }
     }
 
@@ -1153,13 +1164,7 @@ impl Window {
 
     /// Pe server sunt mesaje care nu s-au descărcat, deci căutarea nu le găsește.
     fn beyond(&self) -> bool {
-        let missing = |f: &Folder| f.more || !f.synced;
-        if self.scope() != Scope::Everywhere {
-            return self.viewed().iter().any(missing);
-        }
-        let chosen = self.filters.filter().accounts;
-        let within = |f: &&Folder| !matches!(f.role, Role::Junk | Role::Trash) && (chosen.is_empty() || chosen.contains(&f.account_id));
-        self.folders.borrow().iter().filter(within).any(missing)
+        self.sources().iter().any(|f| f.more || !f.synced)
     }
 
     /// Rolul dosarelor din lista de acum; None când le amestecă.
@@ -1299,14 +1304,16 @@ impl Window {
         let few = if self.smart() { FEW_ROWS } else { FEW };
         let by_hand = count < few || searching || self.filters.is_active()
             || matches!(self.list.sort.get(), Sort::Oldest | Sort::Sender | Sort::Subject);
+        let server = self.search_reach();
         let extra = Extra {
             loading,
             wide: self.is_wide(),
             everywhere: searching && count < FEW && self.scope() != Scope::Everywhere && self.sidebar.selected() != View::Drafts,
-            older: !loading && by_hand && viewed.iter().any(|f| f.more && f.synced) && self.partly_picked().is_none(),
+            older: !loading && by_hand && server.stage == Stage::Off && viewed.iter().any(|f| f.more && f.synced) && self.partly_picked().is_none(),
             partly: self.partly_picked(),
             filling: self.filling.borrow().is_some(),
             local: searching && self.beyond(),
+            server,
         };
         if self.extra.replace(extra) == extra {
             return;
@@ -1323,10 +1330,22 @@ impl Window {
             line.append(&link);
         };
         match (extra.wide, extra.local) {
+            _ if server.stage != Stage::Off => {
+                let (text, error) = self.search_note(server);
+                let label = widgets::label(&text, &["t-meta", "ink-3"]);
+                label.set_tooltip_text(error.as_deref());
+                line.append(&label);
+            }
             (true, true) => note(tr!("Din toate dosarele, doar mesajele descărcate")),
             (true, false) => note(tr!("Rezultate din toate dosarele")),
             (false, true) => note(tr!("Doar în mesajele descărcate")),
             (false, false) => {}
+        }
+        if server.failed.is_some() {
+            link(tr!("Reîncearcă"), "", |w| w.retry_search());
+        }
+        if server.more {
+            link(tr!("Mai multe rezultate"), "", |w| w.more_results());
         }
         if extra.wide {
             link(tr!("Doar din acest dosar"), "", |w| w.search_everywhere(false));
@@ -1864,6 +1883,15 @@ impl Window {
             View::Inbox(id) => filter.accounts = vec![id],
             View::Common(_) | View::Folder(_) | View::Snoozed | View::Drafts => {}
         }
+        // Ce definește lista. Mesajele găsite de server intră în aceeași listă.
+        let shows = Some((view, Filter { keep: Vec::new(), sort: chosen, ..filter.clone() }));
+        if *self.shown.borrow() != shows {
+            self.most.set(0);
+        }
+        filter.most = self.most.get();
+        if let Some((_, key)) = &shows {
+            filter.found = self.follow_search(&Filter { sort: Sort::default(), ..key.clone() });
+        }
         let store = self.store.borrow();
         let mut messages = if view == View::Drafts {
             let mut drafts = or_default(store.drafts());
@@ -1876,6 +1904,7 @@ impl Window {
             or_default(store.messages(&filter))
         };
         drop(store);
+        self.loaded.set(messages.len());
         if sort == Sort::Unread {
             sections::keep_unread_first(&mut messages, &kept);
         }
@@ -1895,9 +1924,6 @@ impl Window {
         self.keep_filling(&messages);
         self.show_counts(&messages, filtered);
         self.show_sort(sort, smart);
-        filter.keep.clear();
-        filter.sort = chosen;
-        let shows = Some((view, filter));
         let day = today();
         let new_day = self.day.replace(day) != day;
         let fresh = new_day || *self.shown.borrow() != shows;
@@ -1955,6 +1981,7 @@ impl Window {
         match self.sidebar.selected() {
             _ if self.accounts.borrow().is_empty() => "welcome",
             _ if self.list.model.n_items() > 0 => "list",
+            _ if filtered && matches!(self.search_reach().stage, Stage::Running { .. }) => "seeking",
             _ if filtered => "none",
             View::Starred => "stars",
             View::Snoozed => "snoozed",

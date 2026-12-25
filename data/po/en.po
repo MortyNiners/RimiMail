@@ -283,6 +283,10 @@ msgid "căutare fără răspuns"
 msgstr "the search got no answer"
 
 #: src/imap.rs
+msgid "Serverul acestui cont nu poate căuta cuvinte cu astfel de litere."
+msgstr "This account’s server can’t search for words with these letters."
+
+#: src/imap.rs
 msgid "Serverul a trimis mesajul fără conținut. Încearcă mai târziu."
 msgstr "The server sent the message without its content. Try again later."
 
@@ -297,6 +301,10 @@ msgstr "saving was refused"
 #: src/imap.rs
 msgid "nume de dosar nevalid"
 msgstr "invalid folder name"
+
+#: src/imap.rs
+msgid "răspuns incomplet"
+msgstr "incomplete answer"
 
 #: src/imap.rs src/ui/rich_view.rs
 msgctxt "fișier"
@@ -2351,6 +2359,26 @@ msgstr "Seen"
 msgid "Citite"
 msgstr "Read"
 
+#: src/ui/seeking.rs
+#, python-brace-format
+msgid "Căutarea pe server nu a mers la {name}"
+msgstr "Couldn’t search the server for {name}"
+
+#: src/ui/seeking.rs
+msgid "Se caută și pe server…"
+msgstr "Searching the server too…"
+
+#: src/ui/seeking.rs
+#, python-brace-format
+msgid "Se caută și pe server… {done} din {n} dosar"
+msgid_plural "Se caută și pe server… {done} din {n} de dosare"
+msgstr[0] "Searching the server too… {done} of {n} folder"
+msgstr[1] "Searching the server too… {done} of {n} folders"
+
+#: src/ui/seeking.rs
+msgid "S-a căutat și pe server"
+msgstr "Searched the server too"
+
 #: src/ui/sending.rs
 #, python-brace-format
 msgid "Se trimite în {seconds} s"
@@ -2719,6 +2747,14 @@ msgid "Scoate un filtru sau caută alt cuvânt."
 msgstr "Remove a filter or search for something else."
 
 #: src/ui/window.rs
+msgid "Se caută pe server…"
+msgstr "Searching the server…"
+
+#: src/ui/window.rs
+msgid "Printre mesajele descărcate nu s-a găsit nimic."
+msgstr "Nothing found in the downloaded messages."
+
+#: src/ui/window.rs
 msgid "Ești la zi"
 msgstr "You’re all caught up"
 
@@ -2806,6 +2842,10 @@ msgstr "Results from all folders"
 #: src/ui/window.rs
 msgid "Doar în mesajele descărcate"
 msgstr "Only in downloaded messages"
+
+#: src/ui/window.rs
+msgid "Mai multe rezultate"
+msgstr "More results"
 
 #: src/ui/window.rs
 msgid "Doar din acest dosar"
