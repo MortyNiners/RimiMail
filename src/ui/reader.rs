@@ -243,10 +243,13 @@ impl Reader {
             line.set_halign(gtk::Align::End);
             meta.append(line);
         }
+        // Cu text mare într-o fereastră îngustă, data trece sub expeditor, în loc să iasă din ea.
+        let fields = adw::WrapBox::builder().child_spacing(12).line_spacing(4).wrap_policy(adw::WrapPolicy::Minimum).hexpand(true).build();
+        fields.append(&who);
+        fields.append(&meta);
         let people = widgets::row(12);
         people.append(&avatar);
-        people.append(&who);
-        people.append(&meta);
+        people.append(&fields);
         let head = widgets::column(12);
         head.add_css_class("reader-head");
         head.append(&subject);

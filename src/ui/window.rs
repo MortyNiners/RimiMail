@@ -1011,6 +1011,7 @@ impl Window {
                             composer.sent();
                         }
                         self.toast(tr!("Mesaj trimis"));
+                        self.refresh_invites(); // poate era un răspuns continuat din Ciorne
                     }
                     (Err(failure), Some(composer)) => {
                         composer.failed(&failure);

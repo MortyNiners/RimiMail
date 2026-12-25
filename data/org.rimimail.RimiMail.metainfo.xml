@@ -194,21 +194,6 @@
   <languages>
     <lang>ro</lang>
     <lang>en</lang>
-    <lang>cs</lang>
-    <lang>de</lang>
-    <lang>es</lang>
-    <lang>fr</lang>
-    <lang>it</lang>
-    <lang>ja</lang>
-    <lang>ko</lang>
-    <lang>nl</lang>
-    <lang>pl</lang>
-    <lang>pt_BR</lang>
-    <lang>ru</lang>
-    <lang>sv</lang>
-    <lang>tr</lang>
-    <lang>uk</lang>
-    <lang>zh_CN</lang>
   </languages>
   <supports>
     <control>pointing</control>

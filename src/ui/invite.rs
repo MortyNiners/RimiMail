@@ -143,12 +143,25 @@ fn state(invite: &Invite, around: &Around) -> State {
     if invite.varies {
         lines.push(tr!("Unele date diferă.").to_owned());
     }
+    if invite.more {
+        lines.push(tr!("Fișierul are și alte evenimente.").to_owned());
+    }
     lines.extend(Some(invite.place.clone()).filter(|place| !place.is_empty()));
     if !own_event && !organizer.email.is_empty() {
         lines.push(trf!("Organizator: {name}", name = shown_name(organizer)));
     }
     let title = if invite.title.is_empty() { tr!("Eveniment fără titlu").to_owned() } else { invite.title.clone() };
     let mut state = State { title, lines, can_open: true, ..Default::default() };
+    // O anulare sau un răspuns pot fi scrise de oricine, în numele altcuiva.
+    let claimed = match invite.method {
+        Method::Reply => invite.people.first(),
+        _ if invite.cancelled => Some(organizer),
+        _ => None,
+    };
+    if let Some(who) = claimed.filter(|who| !who.email.is_empty() && !text::same_mailbox(&who.email, around.sender)) {
+        let sender = if around.sender.is_empty() { tr!("Expeditor necunoscut") } else { around.sender };
+        state.lines.push(trf!("Mesajul vine de la {sender}, nu de la {address}", sender = sender, address = who.email));
+    }
     if invite.cancelled {
         return State { note: tr!("Eveniment anulat").to_owned(), can_open: false, ..state };
     }
@@ -179,7 +192,9 @@ fn state(invite: &Invite, around: &Around) -> State {
         state.note = tr!("Adresa contului nu e printre invitați").to_owned();
     } else if invite.is_over(around.now) {
         state.note = tr!("A trecut").to_owned();
-    } else if !invite.uid.is_empty() && compose::valid_address(&organizer.email).is_some() {
+    } else if invite.uid.is_empty() || compose::valid_address(&organizer.email).is_none() {
+        state.note = tr!("La invitația aceasta nu se poate răspunde de aici").to_owned();
+    } else {
         state.can_answer = true;
         if !text::same_mailbox(&organizer.email, around.sender) {
             state.lines.push(trf!("Răspunsul merge la {address}", address = organizer.email));
@@ -198,7 +213,7 @@ fn state(invite: &Invite, around: &Around) -> State {
 fn attends(who: &str, answer: Answer) -> String {
     match answer {
         Answer::Yes => trf!("{name} participă", name = who),
-        Answer::Maybe => trf!("{name} poate participă", name = who),
+        Answer::Maybe => trf!("Poate că {name} participă", name = who),
         Answer::No => trf!("{name} nu participă", name = who),
     }
 }
@@ -222,10 +237,17 @@ fn when(start: &Moment, end: Option<&Moment>) -> String {
     let to = end.filter(same).and_then(clock).map(|(to, _)| to);
     let span = date::span(&from, to.as_ref(), hours);
     match start {
-        // traducere: ora și fusul orar, când fusul nu e cunoscut
+        // traducere: ora și fusul orar
         Moment::Unplaced(_, zone) => trf!("{when} ({zone})", when = span, zone = zone),
         _ => span,
     }
+}
+
+/// Când începe, pentru organizator: el poate fi în alt fus, deci ora își spune fusul.
+fn when_abroad(start: &Moment) -> String {
+    let zone = clock(start).filter(|_| matches!(start, Moment::At(_))).and_then(|(from, _)| from.format("UTC%:z").ok());
+    let when = when(start, None);
+    zone.map_or_else(|| when.clone(), |zone| trf!("{when} ({zone})", when = when, zone = zone))
 }
 
 fn repeats(repeat: &Repeat) -> String {
@@ -257,12 +279,11 @@ fn repeats(repeat: &Repeat) -> String {
 }
 
 /// Fișierele de calendar care spun același lucru cu cardul nu mai apar și ca atașamente. Mai multe
-/// evenimente trimise fără invitație rămân, fiindcă pe card e doar unul.
+/// evenimente rămân, în același fișier sau în mai multe trimise fără invitație: pe card e doar unul.
 pub fn covers(content: &Content) -> impl Fn(&Part) -> bool {
     let calendar = |p: &Part| imap::is_calendar(&p.mime, &p.name);
-    let covers = content.invite.as_deref().is_some_and(|ics| {
-        content.parts.iter().filter(|p| calendar(p)).count() == 1 || invite::parse(ics).is_some_and(|i| i.method != Method::Other)
-    });
+    let single = || content.parts.iter().filter(|p| calendar(p)).count() == 1;
+    let covers = content.invite.as_deref().and_then(invite::parse).is_some_and(|i| !i.more && (i.method != Method::Other || single()));
     move |p| covers && calendar(p)
 }
 
@@ -280,7 +301,7 @@ fn subject(title: &str, answer: Answer) -> String {
 fn body(name: &str, title: &str, when: &str, answer: Answer) -> String {
     match answer {
         Answer::Yes => trf!("{name} participă la „{title}”, {when}.", name = name, title = title, when = when),
-        Answer::Maybe => trf!("{name} poate participă la „{title}”, {when}.", name = name, title = title, when = when),
+        Answer::Maybe => trf!("Poate că {name} participă la „{title}”, {when}.", name = name, title = title, when = when),
         Answer::No => trf!("{name} nu participă la „{title}”, {when}.", name = name, title = title, when = when),
     }
 }
@@ -295,7 +316,7 @@ fn reply(ics: &str, account: &Account, answer: Answer, now: i64) -> Option<Draft
         account_id: account.id,
         to: vec![Person { name: shown_name(&invite.organizer).to_owned(), email: invite.organizer.email.clone() }],
         subject: subject(title, answer),
-        body: body(name, title, &when(&invite.start, None), answer),
+        body: body(name, title, &when_abroad(&invite.start), answer),
         calendar,
         ..Default::default()
     })
@@ -330,11 +351,12 @@ impl Window {
         }
     }
 
-    /// Un răspuns a pornit, s-a oprit sau a ajuns: cardurile deschise spun ce e acum.
+    /// Un răspuns a pornit, s-a oprit sau a ajuns: cardurile deschise spun ce e acum, chiar dacă fereastra
+    /// e ascunsă.
     pub(super) fn refresh_invites(&self) {
         let own = self.own.borrow().iter().cloned().map(Spot::Own).collect::<Vec<_>>();
         for spot in std::iter::once(Spot::Main).chain(own) {
-            let Some(message) = self.message_in(&spot).filter(|_| self.reader(&spot).invite.widget.is_visible()) else { continue };
+            let Some(message) = self.message_in(&spot).filter(|_| self.reader(&spot).invite.widget.get_visible()) else { continue };
             if let Some(content) = or_default(self.store.borrow().content(message.id)) {
                 self.show_invite(&spot, &message, &content);
             }
@@ -391,8 +413,8 @@ impl Window {
         match result {
             Ok(()) => self.toast(tr!("Răspuns trimis")),
             Err(failure) => {
-                // Oprirea cerută între timp ar ascunde că nu a plecat.
-                if self.quitting.get() {
+                // Ascunsă sau pe cale să se oprească, fereastra nu ar spune că nu a plecat.
+                if self.quitting.get() || !self.window.is_visible() {
                     self.present();
                 }
                 self.toast(&trf!("Răspunsul a rămas în Ciorne. {reason}", reason = failure.text));
@@ -452,11 +474,11 @@ mod tests {
             (GOOGLE.to_owned(), Around { role: Role::Sent, ..around() }, "", (false, None, false, true)),
             (past, around(), "A trecut", (false, None, false, true)),
             (GOOGLE.replace("mailto:ana@firma.example", "mailto:ana@firma"), Around { sender: "ana@firma", ..around() }, "", (true, None, false, true)),
-            (GOOGLE.replace("ORGANIZER;CN=Ana Pop:mailto:ana@firma.example", "ORGANIZER;CN=Ana Pop:mailto:ana pop@x"), around(), "", (false, None, false, true)),
+            (GOOGLE.replace("ORGANIZER;CN=Ana Pop:mailto:ana@firma.example", "ORGANIZER;CN=Ana Pop:mailto:ana pop@x"), around(), "La invitația aceasta nu se poate răspunde de aici", (false, None, false, true)),
             (method("CANCEL"), around(), "Eveniment anulat", (false, None, false, false)),
             (method("PUBLISH"), around(), "", (false, None, false, true)),
             (reply(Answer::Yes), Around { own: "ana@firma.example", ..around() }, "Radu participă", (false, None, false, false)),
-            (reply(Answer::Maybe), Around { own: "ana@firma.example", ..around() }, "Radu poate participă", (false, None, false, false)),
+            (reply(Answer::Maybe), Around { own: "ana@firma.example", ..around() }, "Poate că Radu participă", (false, None, false, false)),
             (reply(Answer::No), Around { own: "ana@firma.example", ..around() }, "Radu nu participă", (false, None, false, false)),
         ] {
             let s = of(&ics, around);
@@ -475,6 +497,19 @@ mod tests {
         // Un nume care pretinde altă adresă nu se arată.
         let s = of(&GOOGLE.replace("CN=Ana Pop:", "CN=sef@firma.example:"), around());
         assert_eq!(s.lines.last().unwrap(), "Organizator: ana@firma.example");
+        // O anulare sau un răspuns venite de la altcineva spun de la cine.
+        let stranger = || Around { sender: "hot@rau.example", ..around() };
+        let cancel = GOOGLE.replace("METHOD:REQUEST", "METHOD:CANCEL");
+        let warning = "Mesajul vine de la hot@rau.example, nu de la ana@firma.example";
+        assert_eq!(of(&cancel, stranger()).lines.last().unwrap(), warning);
+        assert_eq!(of(&cancel, around()).lines.last().unwrap(), "Organizator: Ana Pop");
+        assert_eq!(of(&cancel, Around { sender: "", ..around() }).lines.last().unwrap(), "Mesajul vine de la Expeditor necunoscut, nu de la ana@firma.example");
+        let answer = invite::reply(GOOGLE, "eu@example.com", "Directorul", Answer::Yes, NOW).unwrap();
+        assert_eq!(of(&answer, stranger()).lines.last().unwrap(), "Mesajul vine de la hot@rau.example, nu de la eu@example.com");
+        assert_eq!(of(&answer, Around { sender: "eu@example.com", ..around() }).lines.last().unwrap(), "Organizator: Ana Pop");
+        // Adresele din iCloud sunt lungi.
+        let long = GOOGLE.replace("mailto:ana@firma.example\r\nUID", &format!("mailto:2_{}@imip.me.com\r\nUID", "GE2DKNBW".repeat(9)));
+        assert!(of(&long, around()).can_answer);
         let s = of(&event("REQUEST", "DTSTART;TZID=Undeva:20261217T140000\r\nDTEND;TZID=Undeva:20261217T150000\r\nEXDATE:20261224"), around());
         assert_eq!((s.title.as_str(), &s.lines[..]), ("Eveniment fără titlu", &["joi, 17 dec. 2026, 14:00–15:00 (Undeva)".to_owned(), "Unele date diferă.".into()][..]));
     }
@@ -500,8 +535,13 @@ mod tests {
         let draft = reply(&ics, &account, Answer::Maybe, NOW).unwrap();
         assert_eq!(draft.to, [Person { name: "Ana Pop".into(), email: "ana@firma.example".into() }]);
         assert_eq!(draft.subject, "Poate particip: Ședință de proiect");
-        assert_eq!(draft.body, "Sanda Vieru poate participă la „Ședință de proiect”, joi, 17 dec. 2026.");
+        assert_eq!(draft.body, "Poate că Sanda Vieru participă la „Ședință de proiect”, joi, 17 dec. 2026.");
         assert_eq!(invite::answered(&draft.calendar).unwrap().3, Answer::Maybe);
+        // Ora e cea de aici, deci spune și fusul.
+        let draft = reply(GOOGLE, &account, Answer::Yes, NOW).unwrap();
+        let start = glib::DateTime::from_utc(2026, 12, 17, 12, 0, 0.0).unwrap().to_local().unwrap();
+        let zone = start.format("UTC%:z").unwrap();
+        assert!(draft.body.ends_with(&format!("({zone}).")) && zone.len() == "UTC+02:00".len(), "{}", draft.body);
         account.settings.email = "strain@example.com".into();
         assert!(reply(&ics, &account, Answer::Yes, NOW).is_none());
     }
@@ -521,6 +561,11 @@ mod tests {
         assert_eq!(hidden(&content), [false, false, false]);
         content.parts.remove(0);
         assert_eq!(hidden(&content), [true, false]);
+        // Două zboruri în același fișier: al doilea se vede doar din el.
+        let second = "BEGIN:VEVENT\r\nUID:intors@x\r\nDTSTART:20261224T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR";
+        content.invite = content.invite.map(|ics| ics.replace("END:VCALENDAR", second));
+        assert_eq!(hidden(&content), [false, false]);
+        assert!(of(content.invite.as_deref().unwrap(), around()).lines.contains(&"Fișierul are și alte evenimente.".to_owned()));
         content.invite = None;
         assert_eq!(hidden(&content), [false, false]);
     }

@@ -74,6 +74,13 @@ fn condition(rule: &Rule) -> String {
     }
 }
 
+fn shown(rule: &Rule, folders: &[Folder], accounts: &[Account]) -> Shown {
+    let deed = deed_title(rule, folders, accounts);
+    let raw = if let Action::Folder(name) = &rule.action { imap::utf7(name) } else { String::new() };
+    let there = deed.is_some();
+    (rule.id, condition(rule), deed.unwrap_or(raw), there)
+}
+
 // --- din meniul unui mesaj ---
 
 impl Window {
@@ -169,9 +176,14 @@ impl Window {
 
 // --- pagina din Setări ---
 
+/// Ce se vede dintr-o regulă: id-ul, condiția, locul și dacă locul mai există.
+type Shown = (i64, String, String, bool);
+
 pub struct Page {
     host: Rc<dyn Host>,
     list: gtk::Box,
+    /// Rândurile de acum și butoanele lor de ștergere.
+    lines: RefCell<Vec<(Shown, gtk::Button)>>,
     field: Segments,
     value: gtk::Entry,
     act: gtk::Button,
@@ -184,6 +196,7 @@ impl Page {
         let this = Rc::new(Self {
             host,
             list: widgets::column(0),
+            lines: RefCell::default(),
             field: Segments::new(tr!("Condiția regulii"), &[tr!("De la"), tr!("Subiectul conține")]),
             value: widgets::field(""),
             act: widgets::button("", None, ""),
@@ -224,7 +237,8 @@ impl Page {
         this
     }
 
-    /// Reface lista. Ce s-a scris pentru o regulă nouă rămâne.
+    /// Reface lista, dacă s-a schimbat. Ce s-a scris pentru o regulă nouă rămâne, iar focusul rămâne pe
+    /// aceeași regulă: pe alta, o tastă ar șterge-o pe ea.
     pub fn refresh(self: &Rc<Self>) {
         let (folders, accounts) = (self.host.folders(), self.host.accounts());
         let gone = self.deed.borrow().as_ref().is_some_and(|deed| !deeds(&folders, &accounts).contains(deed));
@@ -232,34 +246,45 @@ impl Page {
             self.deed.take();
         }
         self.check();
-        widgets::remove_children(&self.list);
-        let rules = self.host.rules();
+        let rules: Vec<Shown> = self.host.rules().iter().map(|rule| shown(rule, &folders, &accounts)).collect();
         self.list.set_visible(!rules.is_empty());
+        if self.lines.borrow().iter().map(|(rule, _)| rule).eq(&rules) {
+            return;
+        }
+        let focused = self.lines.borrow().iter().find(|(_, remove)| remove.is_focus()).map(|(rule, _)| rule.0);
+        widgets::remove_children(&self.list);
         let (section, card) = section(tr!("Regulile tale"));
-        for rule in &rules {
-            card.append(&self.line(rule, &folders, &accounts, card.first_child().is_some()));
+        let mut lines = Vec::new();
+        for rule in rules {
+            let (line, remove) = self.line(&rule, card.first_child().is_some());
+            card.append(&line);
+            lines.push((rule, remove));
         }
         self.list.append(&section);
+        if let Some(id) = focused {
+            match lines.iter().find(|(rule, _)| rule.0 == id) {
+                Some((_, remove)) => remove.grab_focus(),
+                None => self.value.grab_focus(),
+            };
+        }
+        self.lines.replace(lines);
     }
 
-    fn line(self: &Rc<Self>, rule: &Rule, folders: &[Folder], accounts: &[Account], next: bool) -> gtk::Box {
-        let deed = deed_title(rule, folders, accounts);
+    fn line(self: &Rc<Self>, (id, what, place, there): &Shown, next: bool) -> (gtk::Box, gtk::Button) {
         let words = widgets::column(0);
         words.set_hexpand(true);
         words.set_valign(gtk::Align::Center);
         let title = widgets::row(6);
-        let raw = if let Action::Folder(name) = &rule.action { imap::utf7(name) } else { String::new() };
-        let (what, place) = (condition(rule), deed.clone().unwrap_or(raw));
         title.set_tooltip_text(Some(&format!("{what} → {place}")));
-        title.append(&widgets::label(&what, &["t-ui"]));
+        title.append(&widgets::label(what, &["t-ui"]));
         title.append(&widgets::label("→", &["t-ui", "ink-3"]));
-        title.append(&widgets::label(&place, &["t-ui"]));
+        title.append(&widgets::label(place, &["t-ui"]));
         words.append(&title);
-        if deed.is_none() {
+        if !there {
             words.append(&widgets::paragraph(tr!("Dosarul nu mai există; mesajele rămân în Inbox."), &["t-snippet", "tone-warning"]));
         }
         let remove = widgets::icon_button("trash-2", tr!("Șterge regula"));
-        let id = rule.id;
+        let id = *id;
         remove.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
             this.host.remove_rule(id);
             this.refresh();
@@ -271,7 +296,7 @@ impl Page {
         }
         line.append(&words);
         line.append(&remove);
-        line
+        (line, remove)
     }
 
     fn act_label(&self) -> Option<gtk::Label> {

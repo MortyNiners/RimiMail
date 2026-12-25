@@ -642,9 +642,9 @@ impl AccountWindow {
         widgets::open_link(&self.window, page);
     }
 
-    /// Nimeni nu mai așteaptă browserul.
+    /// Nimeni nu mai așteaptă rezultatul.
     fn cancel_sign_in(&self) {
-        if self.way.get() == Login::Browser && self.waiting.replace(false) {
+        if self.waiting.replace(false) {
             (self.on_action)(Action::CancelSignIn);
         }
     }

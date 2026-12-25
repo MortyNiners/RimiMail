@@ -2,7 +2,7 @@
 //!
 //! Lista arată imediat ce se potrivește aici; mesajele găsite de server intră în ea pe măsură ce vin.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -20,14 +20,14 @@ use crate::text;
 const PAUSE: Duration = Duration::from_millis(600);
 /// Mai scurt de atât, serverul ar găsi aproape orice.
 const LETTERS: usize = 3;
-/// Câte dosare ale unui cont se cercetează cel mult.
+/// Câte dosare ale unui cont se cercetează deodată; următoarele, la „Mai multe rezultate”.
 const FOLDERS: usize = 40;
 
 /// Unde a ajuns căutarea, pentru linia de deasupra listei.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Reach {
     pub stage: Stage,
-    /// Pe server se potrivesc și altele, mai vechi.
+    /// Pe server se potrivesc și altele, mai vechi, sau au rămas dosare necercetate.
     pub more: bool,
     /// Un dosar în care nu s-a putut căuta.
     pub failed: Option<i64>,
@@ -49,6 +49,9 @@ pub struct Seeking {
     /// Numărul ultimei cereri; răspunsurile la altele nu mai contează.
     ticket: u64,
     most: usize,
+    /// Câte dosare ale unui cont se cercetează și dacă are vreunul mai multe.
+    breadth: usize,
+    beyond: bool,
     /// Dosarele cerute de când e lista aceasta.
     covered: HashSet<i64>,
     /// Cele care încă nu au răspuns, și câte au fost la început.
@@ -65,7 +68,7 @@ impl Seeking {
     fn restart(&mut self, key: &Filter) -> bool {
         self.stop_timer();
         let busy = !self.waiting.is_empty();
-        *self = Self { key: Some(key.clone()), ticket: self.ticket + 1, most: HITS, ..Self::default() };
+        *self = Self { key: Some(key.clone()), ticket: self.ticket + 1, most: HITS, breadth: FOLDERS, ..Self::default() };
         busy
     }
 
@@ -75,12 +78,18 @@ impl Seeking {
         }
     }
 
-    /// Dosarele încă necerute se adaugă la cele așteptate. Întoarce dacă sunt.
-    fn add(&mut self, folders: &[i64]) -> bool {
+    /// Dosarele încă necerute, cel mult `breadth` de cont, se adaugă la cele așteptate. Întoarce dacă sunt.
+    fn add(&mut self, folders: &[Folder]) -> bool {
         let before = self.waiting.len();
-        for id in folders {
-            if self.covered.insert(*id) {
-                self.waiting.push(*id);
+        let mut counts = HashMap::new();
+        self.beyond = false;
+        for folder in folders {
+            let count = counts.entry(folder.account_id).or_insert(0);
+            *count += 1;
+            if *count > self.breadth {
+                self.beyond = true;
+            } else if self.covered.insert(folder.id) {
+                self.waiting.push(folder.id);
             }
         }
         let new = self.waiting.len() > before;
@@ -88,6 +97,18 @@ impl Seeking {
             self.total = self.waiting.len();
         }
         new
+    }
+
+    /// „Mai multe rezultate”; `folders`: toate cele în care merită căutat.
+    fn go_on(&mut self, folders: &[Folder]) {
+        self.waiting = std::mem::take(&mut self.more);
+        if !self.waiting.is_empty() {
+            self.most += HITS;
+        }
+        if self.beyond {
+            self.breadth += FOLDERS;
+            self.add(folders);
+        }
     }
 
     /// Cererea pentru toate dosarele așteptate.
@@ -136,7 +157,7 @@ impl Seeking {
             left => Stage::Running { done: self.total.saturating_sub(left), total: self.total },
         };
         let idle = stage == Stage::Done;
-        Reach { stage, more: idle && !self.more.is_empty(), failed: self.failed.first().filter(|_| idle).map(|(id, _)| *id) }
+        Reach { stage, more: idle && (self.beyond || !self.more.is_empty()), failed: self.failed.first().filter(|_| idle).map(|(id, _)| *id) }
     }
 }
 
@@ -145,7 +166,7 @@ fn is_enough(text: &str) -> bool {
     text.chars().filter(|c| c.is_alphanumeric()).count() >= LETTERS || text.contains(text::unspaced)
 }
 
-/// Ordinea în care se cercetează dosarele: unde e mai probabil, întâi. Cel mult `FOLDERS` de cont.
+/// Ordinea în care se cercetează dosarele: unde e mai probabil, întâi.
 fn ordered(mut folders: Vec<Folder>) -> Vec<Folder> {
     folders.sort_by_key(|f| match f.role {
         Role::Inbox => 0,
@@ -153,12 +174,13 @@ fn ordered(mut folders: Vec<Folder>) -> Vec<Folder> {
         Role::Sent => 2,
         _ => 3,
     });
-    let mut counts = std::collections::HashMap::new();
-    folders.retain(|f| {
-        let count = counts.entry(f.account_id).or_insert(0);
-        *count += 1;
-        *count <= FOLDERS
-    });
+    folders
+}
+
+/// La Gmail „Toate mesajele” le are pe toate, iar motorul caută doar acolo: etichetele lui ar fi căutate degeaba.
+fn without_labels(mut folders: Vec<Folder>, is_gmail: impl Fn(i64) -> bool) -> Vec<Folder> {
+    let whole: HashSet<i64> = folders.iter().filter(|f| f.role == Role::Archive && is_gmail(f.account_id)).map(|f| f.account_id).collect();
+    folders.retain(|f| f.role == Role::Archive || !whole.contains(&f.account_id));
     folders
 }
 
@@ -174,7 +196,7 @@ impl Window {
     }
 
     /// Dosarele în care merită căutat acum pe server.
-    fn sought(&self, key: &Filter) -> Vec<i64> {
+    fn sought(&self, key: &Filter) -> Vec<Folder> {
         let own = !self.is_wide() && matches!(self.sidebar.selected(), View::Drafts | View::Snoozed);
         if self.demo || own || !is_enough(&key.text) {
             return Vec::new();
@@ -186,7 +208,10 @@ impl Window {
             let coming = f.role == Role::Inbox && !f.synced;
             !empty && !coming && !matches!(states.get(&f.account_id), Some(State::Failed(_)))
         };
-        ordered(self.sources().into_iter().filter(ready).collect()).into_iter().map(|f| f.id).collect()
+        let accounts = self.accounts.borrow();
+        // Și pe domenii proprii, conectate cu adresa serverului.
+        let is_gmail = |id| accounts.iter().any(|a| a.id == id && a.settings.imap_host.eq_ignore_ascii_case("imap.gmail.com"));
+        ordered(without_labels(self.sources().into_iter().filter(ready).collect(), is_gmail))
     }
 
     /// La fiecare listă refăcută: caută pe server pentru ea, dacă nu s-a căutat deja. Întoarce mesajele
@@ -251,16 +276,14 @@ impl Window {
         (text, None)
     }
 
-    /// Încă o sută de rezultate din dosarele care mai au.
+    /// Încă o sută de rezultate din dosarele care mai au, și dosarele la care nu s-a ajuns.
     pub(super) fn more_results(self: &Rc<Self>) {
-        {
-            let mut seeking = self.seeking.borrow_mut();
-            if !seeking.reach().more {
-                return;
-            }
-            seeking.most += HITS;
-            seeking.waiting = std::mem::take(&mut seeking.more);
+        if !self.search_reach().more {
+            return;
         }
+        let key = self.seeking.borrow().key.clone();
+        let folders = key.map(|key| self.sought(&key)).unwrap_or_default();
+        self.seeking.borrow_mut().go_on(&folders);
         self.ask_server();
     }
 
@@ -304,20 +327,28 @@ mod tests {
         Ok(Hits { ids: ids.to_vec(), more })
     }
 
+    fn folder(id: i64, account_id: i64, role: Role) -> Folder {
+        Folder { id, account_id, role, name: String::new(), title: String::new(), unread: 0, total: 1, synced: true, more: false }
+    }
+
+    fn others(ids: std::ops::RangeInclusive<i64>) -> Vec<Folder> {
+        ids.map(|id| folder(id, 1, Role::Other)).collect()
+    }
+
     #[test]
     fn a_search_follows_its_folders() {
         let mut s = Seeking::default();
         assert_eq!(s.reach(), Reach::default());
         assert!(!s.restart(&key("fact")));
-        assert!(s.add(&[1, 2, 3]));
-        assert!(!s.add(&[1, 2, 3])); // aceeași listă nu întreabă din nou
+        assert!(s.add(&others(1..=3)));
+        assert!(!s.add(&others(1..=3))); // aceeași listă nu întreabă din nou
         let first = s.quest().unwrap();
         assert_eq!((first.folders.as_slice(), first.most, first.text.as_str()), ([1, 2, 3].as_slice(), HITS, "fact"));
         assert!(s.take(first.ticket, 1, hits(&[10, 11], true)));
         assert_eq!(s.reach(), Reach { stage: Stage::Running { done: 1, total: 3 }, more: false, failed: None });
 
         // Un dosar apărut între timp nu le pierde pe cele fără răspuns.
-        assert!(s.add(&[1, 2, 3, 4]));
+        assert!(s.add(&others(1..=4)));
         let second = s.quest().unwrap();
         assert_eq!(second.folders, [2, 3, 4]);
         assert!(!s.take(first.ticket, 2, hits(&[99], false)));
@@ -332,7 +363,7 @@ mod tests {
         assert!(!s.restart(&key("factu")));
         assert!(!s.take(second.ticket, 2, hits(&[1], false)));
         assert_eq!((s.reach(), s.ids.len()), (Reach::default(), 0));
-        s.add(&[1]);
+        s.add(&others(1..=1));
         assert!(s.restart(&key("")));
     }
 
@@ -344,14 +375,45 @@ mod tests {
     }
 
     #[test]
+    fn gmail_labels_are_not_searched_again() {
+        let mut all = vec![folder(1, 1, Role::Inbox), folder(2, 1, Role::Archive), folder(3, 2, Role::Inbox), folder(4, 2, Role::Archive)];
+        all.extend(others(10..=59));
+        let ids = |folders: Vec<Folder>| folders.into_iter().map(|f| f.id).collect::<Vec<_>>();
+        assert_eq!(ids(without_labels(all.clone(), |id| id == 1)), [2, 3, 4]);
+        // „Toate mesajele” ascuns din setările Gmail: rămân etichetele.
+        all.retain(|f| f.id != 2);
+        assert_eq!(without_labels(all.clone(), |id| id == 1).len(), all.len());
+    }
+
+    #[test]
     fn likely_folders_come_first() {
-        let folder = |id, account_id, role| Folder {
-            id, account_id, role, name: String::new(), title: String::new(), unread: 0, total: 1, synced: true, more: false,
-        };
         let mut all = vec![folder(1, 1, Role::Sent), folder(2, 1, Role::Other), folder(3, 1, Role::Archive), folder(4, 1, Role::Inbox)];
-        all.extend((10..60).map(|id| folder(id, 1, Role::Other)));
+        all.extend(others(10..=59));
         all.push(folder(100, 2, Role::Other));
-        let ids: Vec<i64> = ordered(all).into_iter().map(|f| f.id).collect();
-        assert_eq!((&ids[..5], ids.len(), ids.last()), ([4, 3, 1, 2, 10].as_slice(), FOLDERS + 1, Some(&100)));
+        let all = ordered(all);
+        assert_eq!(all.iter().take(5).map(|f| f.id).collect::<Vec<_>>(), [4, 3, 1, 2, 10]);
+
+        // Un cont cu multe dosare se cercetează pe rând, dar până la capăt.
+        let mut s = Seeking::default();
+        s.restart(&key("fact"));
+        s.add(&all);
+        let first = s.quest().unwrap();
+        assert_eq!((first.folders.len(), first.folders.last()), (FOLDERS + 1, Some(&100)));
+        for id in first.folders {
+            s.take(first.ticket, id, hits(&[], false));
+        }
+        assert!(s.reach().more && !s.add(&all));
+        s.go_on(&all);
+        let rest = s.quest().unwrap();
+        assert_eq!((rest.folders.len(), rest.most), (all.len() - FOLDERS - 1, HITS));
+        for id in rest.folders {
+            s.take(rest.ticket, id, hits(&[], id == 59));
+        }
+        assert_eq!(s.reach(), Reach { stage: Stage::Done, more: true, failed: None });
+        s.go_on(&all);
+        let last = s.quest().unwrap();
+        assert_eq!((last.folders.as_slice(), last.most), ([59].as_slice(), 2 * HITS));
+        s.take(last.ticket, 59, hits(&[], false));
+        assert!(!s.reach().more);
     }
 }

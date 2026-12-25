@@ -13,6 +13,11 @@ msgctxt "fișier"
 msgid "atașament"
 msgstr "添付ファイル"
 
+#. en: The folder changed on the server in the meantime. Try again.
+#: src/engine.rs src/engine/search.rs
+msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
+msgstr "サーバー上でフォルダーが変更されました。もう一度お試しください。"
+
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
@@ -27,11 +32,6 @@ msgstr "別のメールを送信中です。1分ほど待ってから、もう�
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
 msgstr "メールの残りの部分は、次に開いたときにダウンロードします。"
-
-#. en: The folder changed on the server in the meantime. Try again.
-#: src/engine.rs
-msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
-msgstr "サーバー上でフォルダーが変更されました。もう一度お試しください。"
 
 #. en: The folder is not open.
 #: src/engine.rs
@@ -254,6 +254,11 @@ msgstr "このアカウントは、もう一度ログインが必要です。"
 msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
 msgstr "Microsoftはアカウントを認識していますが、メールボックスを開けません。Outlook.comの「設定」>「メール」>「転送とIMAP」で、IMAPが有効になっているか確認してください。すでに有効な場合はMicrosoft側の問題です。時間をおいてお試しください。"
 
+#. en: The server is busy right now. Try again in a few minutes.
+#: src/imap.rs
+msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
+msgstr ""
+
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
@@ -447,10 +452,10 @@ msgstr "ブラウザーでのログインが完了しませんでした。職場
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr "ブラウザーでのログインが完了しませんでした。もう一度お試しください。"
 
-#. en: The reply made no sense.
-#: src/oauth.rs src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr "応答を解釈できませんでした。"
+#. en: RimiMail couldn’t understand the server’s reply. Try again.
+#: src/oauth.rs
+msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
+msgstr ""
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -461,6 +466,11 @@ msgstr "RimiMailに戻ってください。"
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr "その他のプロバイダー"
+
+#. en: The reply made no sense.
+#: src/smtp.rs
+msgid "Răspuns de neînțeles."
+msgstr "応答を解釈できませんでした。"
 
 #. en: Invalid command.
 #: src/smtp.rs
@@ -1821,6 +1831,11 @@ msgstr "選択中"
 msgid "Unele date diferă."
 msgstr "一部の日程は異なります。"
 
+#. en: The file also has other events.
+#: src/ui/invite.rs
+msgid "Fișierul are și alte evenimente."
+msgstr ""
+
 #. en: Organizer: {name}
 #: src/ui/invite.rs
 #, python-brace-format
@@ -1831,6 +1846,17 @@ msgstr "主催者: {name}"
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
 msgstr "タイトルなしの予定"
+
+#. en: Unknown sender
+#: src/ui/invite.rs src/ui/row.rs
+msgid "Expeditor necunoscut"
+msgstr "差出人不明"
+
+#. en: This message comes from {sender}, not from {address}
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Mesajul vine de la {sender}, nu de la {address}"
+msgstr ""
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1851,6 +1877,11 @@ msgstr "このアカウントのアドレスは招待リストにありません
 #: src/ui/invite.rs
 msgid "A trecut"
 msgstr "この予定は終了しました"
+
+#. en: You can’t reply to this invitation from here
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
+msgstr "この招待にはここから回答できません"
 
 #. en: Your reply goes to {address}
 #: src/ui/invite.rs
@@ -1883,8 +1914,8 @@ msgstr "{name}さんは出席します"
 #. en: {name} might go
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă"
-msgstr "{name}さんは未定です"
+msgid "Poate că {name} participă"
+msgstr ""
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -1893,7 +1924,7 @@ msgid "{name} nu participă"
 msgstr "{name}さんは欠席します"
 
 #. en: {when} ({zone})
-#. ora și fusul orar, când fusul nu e cunoscut
+#. ora și fusul orar
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
@@ -1979,19 +2010,14 @@ msgstr "{name}は「{title}」に出席します。日時: {when}"
 #. en: {name} might go to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă la „{title}”, {when}."
-msgstr "{name}は「{title}」への出席が未定です。日時: {when}"
+msgid "Poate că {name} participă la „{title}”, {when}."
+msgstr ""
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
 msgstr "{name}は「{title}」を欠席します。日時: {when}"
-
-#. en: You can’t reply to this invitation from here
-#: src/ui/invite.rs
-msgid "La invitația aceasta nu se poate răspunde de aici"
-msgstr "この招待にはここから回答できません"
 
 #. en: Your reply couldn’t be saved: {error}
 #: src/ui/invite.rs
@@ -3294,11 +3320,6 @@ msgstr "未読。"
 msgid "Bifat"
 msgstr "選択済み"
 
-#. en: Unknown sender
-#: src/ui/row.rs
-msgid "Expeditor necunoscut"
-msgstr "差出人不明"
-
 #. en: (no subject)
 #: src/ui/row.rs
 msgid "(fără subiect)"
@@ -3757,6 +3778,16 @@ msgstr "これらのメールはすでにそのフォルダーにあります"
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
 msgstr "元に戻せません。移動はすでにサーバーに反映されています"
+
+#. en: The new rule was deleted
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă"
+msgstr ""
+
+#. en: The new rule was deleted, but the messages stay where they were moved
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
+msgstr ""
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs

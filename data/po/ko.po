@@ -13,6 +13,11 @@ msgctxt "fișier"
 msgid "atașament"
 msgstr "첨부파일"
 
+#. en: The folder changed on the server in the meantime. Try again.
+#: src/engine.rs src/engine/search.rs
+msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
+msgstr "그사이 서버에서 폴더가 변경됐어요. 다시 시도하세요."
+
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
@@ -27,11 +32,6 @@ msgstr "지금 다른 메일을 보내는 중이에요. 1분 후에 다시 시�
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
 msgstr "메일의 나머지 부분은 다음에 열 때 다운로드돼요."
-
-#. en: The folder changed on the server in the meantime. Try again.
-#: src/engine.rs
-msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
-msgstr "그사이 서버에서 폴더가 변경됐어요. 다시 시도하세요."
 
 #. en: The folder is not open.
 #: src/engine.rs
@@ -254,6 +254,11 @@ msgstr "이 계정은 다시 로그인해야 해요."
 msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
 msgstr "Microsoft에서 계정은 확인했지만 사서함을 열지 못했어요. Outlook.com의 설정 > 메일 > 전달 및 IMAP에서 IMAP이 켜져 있는지 확인하세요. 이미 켜져 있다면 Microsoft 쪽 문제이니 나중에 다시 시도하세요."
 
+#. en: The server is busy right now. Try again in a few minutes.
+#: src/imap.rs
+msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
+msgstr ""
+
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
@@ -447,10 +452,10 @@ msgstr "브라우저에서 로그인을 마치지 못했어요. 직장 또는 �
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr "브라우저에서 로그인을 마치지 못했어요. 다시 시도하세요."
 
-#. en: The reply made no sense.
-#: src/oauth.rs src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr "응답을 이해할 수 없어요."
+#. en: RimiMail couldn’t understand the server’s reply. Try again.
+#: src/oauth.rs
+msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
+msgstr ""
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -461,6 +466,11 @@ msgstr "이제 RimiMail로 돌아가도 돼요."
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr "다른 메일 서비스"
+
+#. en: The reply made no sense.
+#: src/smtp.rs
+msgid "Răspuns de neînțeles."
+msgstr "응답을 이해할 수 없어요."
 
 #. en: Invalid command.
 #: src/smtp.rs
@@ -1821,6 +1831,11 @@ msgstr "현재 선택됨"
 msgid "Unele date diferă."
 msgstr "일부 날짜는 일정이 달라요."
 
+#. en: The file also has other events.
+#: src/ui/invite.rs
+msgid "Fișierul are și alte evenimente."
+msgstr ""
+
 #. en: Organizer: {name}
 #: src/ui/invite.rs
 #, python-brace-format
@@ -1831,6 +1846,17 @@ msgstr "주최자: {name}"
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
 msgstr "제목 없는 일정"
+
+#. en: Unknown sender
+#: src/ui/invite.rs src/ui/row.rs
+msgid "Expeditor necunoscut"
+msgstr "보낸 사람 알 수 없음"
+
+#. en: This message comes from {sender}, not from {address}
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Mesajul vine de la {sender}, nu de la {address}"
+msgstr ""
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1851,6 +1877,11 @@ msgstr "이 계정의 주소가 초대 명단에 없어요"
 #: src/ui/invite.rs
 msgid "A trecut"
 msgstr "이미 끝난 일정이에요"
+
+#. en: You can’t reply to this invitation from here
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
+msgstr "여기에서는 이 초대에 답변할 수 없어요"
 
 #. en: Your reply goes to {address}
 #: src/ui/invite.rs
@@ -1883,8 +1914,8 @@ msgstr "{name}님이 참석해요"
 #. en: {name} might go
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă"
-msgstr "{name}님의 참석 여부는 미정이에요"
+msgid "Poate că {name} participă"
+msgstr ""
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -1893,7 +1924,7 @@ msgid "{name} nu participă"
 msgstr "{name}님이 참석하지 않아요"
 
 #. en: {when} ({zone})
-#. ora și fusul orar, când fusul nu e cunoscut
+#. ora și fusul orar
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
@@ -1979,19 +2010,14 @@ msgstr "‘{title}’ 일정에 대한 {name}의 답변: 참석. 일시: {when}.
 #. en: {name} might go to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă la „{title}”, {when}."
-msgstr "‘{title}’ 일정에 대한 {name}의 답변: 미정. 일시: {when}."
+msgid "Poate că {name} participă la „{title}”, {when}."
+msgstr ""
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
 msgstr "‘{title}’ 일정에 대한 {name}의 답변: 불참. 일시: {when}."
-
-#. en: You can’t reply to this invitation from here
-#: src/ui/invite.rs
-msgid "La invitația aceasta nu se poate răspunde de aici"
-msgstr "여기에서는 이 초대에 답변할 수 없어요"
 
 #. en: Your reply couldn’t be saved: {error}
 #: src/ui/invite.rs
@@ -3294,11 +3320,6 @@ msgstr "읽지 않음."
 msgid "Bifat"
 msgstr "선택됨"
 
-#. en: Unknown sender
-#: src/ui/row.rs
-msgid "Expeditor necunoscut"
-msgstr "보낸 사람 알 수 없음"
-
 #. en: (no subject)
 #: src/ui/row.rs
 msgid "(fără subiect)"
@@ -3757,6 +3778,16 @@ msgstr "메일이 모두 이미 그 폴더에 있어요"
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
 msgstr "너무 늦었어요. 이동이 이미 서버에 반영됐어요"
+
+#. en: The new rule was deleted
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă"
+msgstr ""
+
+#. en: The new rule was deleted, but the messages stay where they were moved
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
+msgstr ""
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs

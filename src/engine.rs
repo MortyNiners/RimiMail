@@ -38,7 +38,7 @@ use tokio::task::AbortHandle;
 
 use crate::ahead::{Ahead, Half, Next, Why, Wish};
 use crate::compose::{self, Attachment, ComposeError, Outgoing};
-use crate::imap::{self, Folders, Io, MailError, Result, Session};
+use crate::imap::{self, Folders, Io, MailError, Mailbox, Result, Session};
 use crate::kinds::Category;
 use crate::login::{Login, Proof};
 use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Part, Place, Role, Thread};
@@ -123,7 +123,8 @@ pub enum Command {
     RemoveAccount(i64),
     /// Altă parolă sau încă o conectare în browser; contul poate trece și de la una la alta.
     Renew { account: i64, login: Login, password: String },
-    /// Utilizatorul nu mai așteaptă conectarea din browser.
+    /// Utilizatorul nu mai așteaptă `AddAccount` sau `Renew`; dacă nu s-a salvat încă nimic, nu mai
+    /// vine niciun răspuns.
     CancelSignIn,
     Refresh,
     LoadBody(i64),
@@ -245,6 +246,8 @@ enum Request {
     Source(Download),
     Previews(Vec<i64>),
     Ahead(Vec<i64>, Why),
+    /// Verifică mesajele cu stea găsite prin căutare în acest dosar.
+    Starred(i64),
     CreateFolder(String),
     Reconnect,
 }
@@ -452,10 +455,14 @@ struct Engine {
     tokens: RefCell<HashMap<i64, Slot>>,
     /// Conectarea din browser care se mai poate opri.
     signing: RefCell<Option<AbortHandle>>,
+    /// Câte un cont se salvează odată: secretul și rândul din baza de date merg împreună.
+    adding: tokio::sync::Mutex<()>,
     events: Sender<Event>,
     workers: RefCell<HashMap<i64, Worker>>,
     /// Conexiunile pentru căutare, doar cât e nevoie de ele.
     seekers: RefCell<HashMap<i64, Seeker>>,
+    /// De câte ori s-a schimbat rețeaua: conexiunile de căutare dinainte nu mai sunt bune.
+    network: Cell<u32>,
     started: i64,
     /// Unde se scriu atașamentele descărcate.
     cache: PathBuf,
@@ -505,9 +512,11 @@ impl Engine {
             web: Web::Real,
             tokens: RefCell::default(),
             signing: RefCell::default(),
+            adding: tokio::sync::Mutex::default(),
             events,
             workers: RefCell::default(),
             seekers: RefCell::default(),
+            network: Cell::default(),
             started: now(),
             cache,
             unreadable: RefCell::default(),
@@ -595,6 +604,7 @@ impl Engine {
                 tokio::time::sleep(Duration::from_millis(200)).await;
             }
             self.forget_strays().await;
+            self.ask_starred();
             if let Err(e) = self.store.borrow().forget_ruled(now() - 2 * rules::REACH) {
                 eprintln!("mesajele atinse de reguli: {e}");
             }
@@ -641,7 +651,6 @@ impl Engine {
         }
         match command {
             Command::AddAccount { settings, password } => {
-                let browser = settings.login == Login::Browser;
                 let task = tokio::task::spawn_local(async move {
                     let result = this.add_account(settings, &password, imap::connect).await;
                     if let Ok(account) = &result {
@@ -649,9 +658,7 @@ impl Engine {
                     }
                     this.emit(Event::AccountAdded(result.map(|a| a.id)));
                 });
-                if browser {
-                    self.sign_in_task(Some(task.abort_handle()));
-                }
+                self.sign_in_task(Some(task.abort_handle()));
             }
             Command::RemoveAccount(id) => {
                 tokio::task::spawn_local(async move {
@@ -667,9 +674,7 @@ impl Engine {
                     }
                     this.emit(Event::Renewed(result.map(|()| login)));
                 });
-                if login == Login::Browser {
-                    self.sign_in_task(Some(task.abort_handle()));
-                }
+                self.sign_in_task(Some(task.abort_handle()));
             }
             Command::CancelSignIn => self.sign_in_task(None),
             Command::Send(id) => {
@@ -687,7 +692,10 @@ impl Engine {
             }
             Command::Refresh => self.ask_all(|| Request::Refresh),
             Command::Push => self.ask_all(|| Request::Push),
-            Command::Reconnect => self.ask_all(|| Request::Reconnect),
+            Command::Reconnect => {
+                self.network.set(self.network.get() + 1);
+                self.ask_all(|| Request::Reconnect);
+            }
             Command::LoadBody(id) => {
                 let place = self.store.borrow().locate(id).ok().flatten();
                 let asked = place.is_some_and(|(account, ..)| self.ask(account, Request::Body(id)));
@@ -782,7 +790,8 @@ impl Engine {
 
     // --- conturi ---
 
-    /// O singură conectare în browser odată: cea nouă o oprește pe cea veche.
+    /// O singură conectare odată, cu parolă sau în browser: cea nouă o oprește pe cea veche, ca
+    /// răspunsul ei să nu ajungă la altă fereastră.
     fn sign_in_task(&self, new: Option<AbortHandle>) {
         if let Some(old) = self.signing.replace(new) {
             old.abort();
@@ -801,6 +810,11 @@ impl Engine {
         let usernames = settings.provider.usernames(&settings.email);
         let (username, secret, token) = self.try_login(&settings, &usernames, password, connect).await?;
         settings.username = username;
+        let _one = self.adding.lock().await;
+        // Cât s-a așteptat, aceeași adresă putea fi adăugată altfel, iar secretul ei e altul.
+        if self.store.borrow().has_account(&settings.email)? {
+            return Err(MailError::Duplicate);
+        }
         // Întâi secretul: un cont fără el nu ar fi de folos.
         self.secrets.set(&settings.email, &secret).await?;
         let store = self.store.borrow();
@@ -841,6 +855,7 @@ impl Engine {
         if s.login == Login::Password {
             let password = s.provider.clean_password(password);
             let (_, username) = connect(s, usernames, &Proof::Password(password.clone())).await?;
+            self.signing.take();
             return Ok((username, password, None));
         }
         let app = browser_app(s)?;
@@ -1270,6 +1285,11 @@ impl Engine {
                         let missing = self.store.borrow().contents_missing(&ids)?;
                         self.wish(work, missing.into_iter().map(|w| (w.folder, w.id)), why, true);
                     }
+                    Request::Starred(folder) => match self.check_starred(&mut session, work, folder).await {
+                        Err(MailError::Network) => return Err(MailError::Network),
+                        Err(e) => eprintln!("mesajele cu stea: {e}"),
+                        Ok(()) => {}
+                    },
                     Request::CreateFolder(name) => {
                         if let Err(e) = self.create_folder(&mut session, work, &name).await {
                             self.emit(Event::ActionFailed(e.clone()));
@@ -1901,11 +1921,13 @@ impl Engine {
 
     /// Compară numerotarea serverului cu cea știută. Dacă diferă, uid-urile vechi nu mai înseamnă
     /// nimic, deci nici mesajele și acțiunile legate de ele. Întoarce dacă dosarul e luat de la capăt.
-    fn check(&self, folder: &FolderState, uid_validity: Option<u32>) -> Result<bool> {
+    fn check(&self, id: i64, uid_validity: Option<u32>) -> Result<bool> {
+        let mut store = self.store.borrow_mut();
+        // Citit abia acum: cât s-a deschis dosarul, o căutare putea salva mesaje în el.
+        let folder = store.folder_state(id)?.ok_or(MailError::NoFolder(Place::Folder(id)))?;
         if folder.uid_validity == uid_validity {
             return Ok(false);
         }
-        let mut store = self.store.borrow_mut();
         let dropped = store.drop_actions(folder.id)?;
         store.reset_folder(folder.id, uid_validity)?;
         if folder.uid_validity.is_some() {
@@ -1923,16 +1945,21 @@ impl Engine {
         if session.is_in(&folder.name) {
             return Ok(());
         }
+        self.reopen(session, work, folder).await?;
+        Ok(())
+    }
+
+    async fn reopen<S: Io>(&self, session: &mut Session<S>, work: &mut Work, folder: &FolderState) -> Result<Mailbox> {
         // Inclusiv pentru INBOX: ce s-a schimbat în el cât am lipsit încă nu s-a citit.
         work.away = true;
         let mailbox = session.open(&folder.name).await?;
-        if self.check(folder, mailbox.uid_validity)? {
+        if self.check(folder.id, mailbox.uid_validity)? {
             work.forget_checked(folder.id);
             if folder.synced {
                 work.sync_later(folder.id);
             }
         }
-        Ok(())
+        Ok(mailbox)
     }
 
     /// Aduce un dosar la zi cu serverul: cele mai noi `DEPTH` mesaje și, din când în când, starea celor
@@ -1943,7 +1970,7 @@ impl Engine {
         work.away = true;
         let mut mailbox = session.open(&folder.name).await?;
         // Nu după câte mesaje avem local: un inbox golit de utilizator nu e o primă descărcare.
-        let first_sync = self.check(&folder, mailbox.uid_validity)?;
+        let first_sync = self.check(id, mailbox.uid_validity)?;
         if first_sync {
             work.forget_checked(id);
         }
@@ -1980,7 +2007,8 @@ impl Engine {
             }
             work.checked.insert(id, Instant::now());
         }
-        if !recent && self.check_strays(session, id, &remote).await? {
+        let speaks = mailbox.exists == 0 || !remote.is_empty();
+        if !recent && self.check_strays(session, id, &remote, speaks).await? {
             work.checked.insert(id, Instant::now());
         }
         let mut diff = Diff::new(&local, &remote, complete);
@@ -2008,26 +2036,30 @@ impl Engine {
         }
         // Câte mesaje de sub fereastră lipsesc de aici, deși sunt pe server. Cele știute sunt lipite de
         // fereastră, deci numărul spune și unde încep celelalte.
-        let beneath = {
+        let (beneath, lowest) = {
             let unreadable = self.unreadable.borrow();
             let gone: HashSet<u32> = diff.removed.iter().copied().collect();
             let mut held: HashSet<u32> = local.keys().copied().filter(|uid| !gone.contains(uid)).collect();
             held.extend(diff.new.iter().chain(&gap));
             held.extend(unreadable.iter().filter(|(at, _)| *at == id).map(|(_, uid)| uid));
-            held.into_iter().filter(|uid| *uid < oldest).count() as u32
+            held.retain(|uid| *uid < oldest);
+            (held.len() as u32, held.into_iter().min().unwrap_or(oldest))
         };
         let mut left = mailbox.exists.saturating_sub(DEPTH).saturating_sub(beneath);
         let deeper = older && left > 0;
+        // Mai erau de adus, dar numărul spune că nu: dintre cele de aici s-au șters.
+        let mut doubtful = folder.more && left == 0 && !below && mailbox.exists > DEPTH;
         if deeper {
             let first = left.saturating_sub(DEPTH - 1).max(1);
-            let mut found = session.flags_between(first, left).await?;
+            // Cu unul în plus, care trebuie să fie primul de aici: altfel numărul e greșit și rămâne un gol.
+            let mut found = session.flags_between(first, left + 1).await?;
+            doubtful = !found.iter().any(|(uid, _)| *uid == lowest);
+            found.retain(|(uid, _)| *uid != lowest);
             found.retain(|(uid, _)| !local.contains_key(uid) && !diff.new.contains(uid));
             found.sort_unstable_by_key(|(uid, _)| std::cmp::Reverse(*uid));
+            // Golul știut nu era doar la capăt.
+            doubtful |= found.len() < (left - first + 1) as usize;
             // Nu în `remote`: ce e între ele și ce e aici ar părea șters.
-            if found.len() < (left - first + 1) as usize {
-                // Golul știut nu era doar la capăt: la sincronizarea următoare se verifică tot.
-                work.checked.remove(&id);
-            }
             diff.new.extend(found.into_iter().map(|(uid, _)| uid));
             left = first - 1;
         }
@@ -2050,7 +2082,8 @@ impl Engine {
                 }
             };
             self.store.borrow_mut().insert_headers(id, &headers)?;
-            if is_inbox && !first_sync {
+            // O primă descărcare întreruptă nu e gata nici la a doua încercare.
+            if is_inbox && !first_sync && folder.synced {
                 // Ce a readus utilizatorul în Inbox rămâne acolo, iar ce e sub mesajele de aici e vechi:
                 // abia acum a ajuns lista la el.
                 let returned = self.returned.borrow();
@@ -2164,6 +2197,10 @@ impl Engine {
                     self.wish(work, missing.into_iter().map(|message| (id, message)), why, true);
                 }
             }
+        }
+        if doubtful {
+            work.checked.remove(&id); // se verifică tot
+            work.sync_later(id);
         }
         if !gap.is_empty() {
             work.gaps.insert(id, gap);
@@ -3396,7 +3433,7 @@ mod tests {
                     } => {
                         let now = fake.borrow_mut().inbox().len();
                         io.write_all(format!("* {now} EXISTS\r\n").as_bytes()).await.unwrap();
-                        io.read_line(&mut done).await.unwrap();
+                        if io.read_line(&mut done).await.unwrap_or(0) == 0 { return }
                     }
                 } }
                 assert_eq!(done, "DONE\r\n");
@@ -4658,6 +4695,12 @@ mod tests {
             b.sync().await.unwrap();
             assert_eq!(b.fake.borrow().uids("INBOX"), [10, 12]);
             assert_eq!(b.fake.borrow().count("UID STORE"), 0);
+            // Nici reluarea primei descărcări, întreruptă înainte să se salveze ceva.
+            b.fake.borrow_mut().validity = 9;
+            b.fake.borrow_mut().cut = Some(("UID FETCH", false));
+            assert_eq!(b.sync().await, Err(MailError::Network));
+            b.sync().await.unwrap();
+            assert_eq!((b.fake.borrow().uids("INBOX"), b.fake.borrow().count("UID STORE")), (vec![10, 12], 0));
         })
         .await;
     }
@@ -5657,6 +5700,50 @@ mod tests {
             assert_eq!(b.drain(), []);
             assert_eq!(b.store().accounts().unwrap().len(), 2);
             assert!(script.borrow().asked.is_empty());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_same_address_added_twice_keeps_its_secret() {
+        local(async {
+            let (b, script) = Bench::browser(two_mails()).await;
+            let fake = b.fake.clone();
+            let connect = async |_: &NewAccount, names: &[String], proof: &Proof| {
+                let names = if matches!(proof, Proof::Password(_)) { vec!["ana".to_owned()] } else { names.to_vec() };
+                connect_with(&fake, &names, proof).await
+            };
+            let browser = NewAccount { email: "ana@gmail.com".into(), provider: Provider::Gmail, ..outlook("x@y.z") };
+            let password = NewAccount { login: Login::Password, ..browser.clone() };
+            script.borrow_mut().give("bun", "refresh-jeton");
+            // Parola e acceptată cât utilizatorul e încă în browser.
+            let page = async {
+                let Event::Browse(page) = expect(&b.events, |e| matches!(e, Event::Browse(_))).await else { unreachable!() };
+                b.engine.add_account(password, "secret", connect).await.unwrap();
+                oauth::testing::browse(&page.replace("127.0.0.1", "localhost"), "code=cod").await;
+            };
+            let (second, ()) = tokio::join!(b.engine.add_account(browser, "", connect), page);
+            assert_eq!(second.err(), Some(MailError::Duplicate));
+            assert_eq!(b.secret("ana@gmail.com").await.as_deref(), Some("secret"));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_abandoned_password_check_says_nothing() {
+        local(async {
+            let b = Bench::new(two_mails());
+            // Un server care acceptă conexiunea și tace.
+            let silent = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = silent.local_addr().unwrap().port();
+            let settings = NewAccount { email: "ana@tacut.example".into(), imap_host: "127.0.0.1".into(), imap_port: port, ..b.account.settings.clone() };
+            b.engine.obey(Command::AddAccount { settings, password: "x".into() });
+            let (mut open, _) = silent.accept().await.unwrap();
+            b.engine.obey(Command::CancelSignIn);
+            // Conexiunea se închide, iar fereastra următoare nu primește un răspuns care nu e al ei.
+            let mut rest = Vec::new();
+            tokio::time::timeout(Duration::from_secs(5), tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest)).await.unwrap().unwrap();
+            assert_eq!(b.drain(), []);
         })
         .await;
     }

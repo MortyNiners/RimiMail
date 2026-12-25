@@ -13,6 +13,11 @@ msgctxt "fișier"
 msgid "atașament"
 msgstr "bilaga"
 
+#. en: The folder changed on the server in the meantime. Try again.
+#: src/engine.rs src/engine/search.rs
+msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
+msgstr "Mappen har ändrats på servern under tiden. Försök igen."
+
 #. en: This account no longer exists.
 #: src/engine.rs
 msgid "Contul nu mai există."
@@ -27,11 +32,6 @@ msgstr "Ett meddelande skickas just nu. Försök igen om en minut."
 #: src/engine.rs
 msgid "Restul mesajului se descarcă la următoarea deschidere."
 msgstr "Resten av meddelandet hämtas nästa gång du öppnar det."
-
-#. en: The folder changed on the server in the meantime. Try again.
-#: src/engine.rs
-msgid "Dosarul s-a schimbat pe server între timp. Încearcă din nou."
-msgstr "Mappen har ändrats på servern under tiden. Försök igen."
 
 #. en: The folder is not open.
 #: src/engine.rs
@@ -254,6 +254,11 @@ msgstr "Du behöver logga in på kontot igen."
 msgid "Microsoft îți recunoaște contul, dar nu deschide căsuța. Verifică dacă IMAP e pornit în Outlook.com, la Setări, E-mail, Redirecționare și IMAP. Dacă e deja pornit, problema e la Microsoft: încearcă mai târziu."
 msgstr "Microsoft känner igen ditt konto men öppnar inte e-postlådan. Kontrollera att IMAP är på i Outlook.com, under Inställningar, E-post, Vidarebefordran och IMAP. Om det redan är på ligger problemet hos Microsoft: försök igen senare."
 
+#. en: The server is busy right now. Try again in a few minutes.
+#: src/imap.rs
+msgid "Serverul e ocupat acum. Încearcă peste câteva minute."
+msgstr ""
+
 #. en: The server isn’t responding. Check your internet connection and the server address.
 #: src/imap.rs
 msgid "Serverul nu răspunde. Verifică internetul și adresa serverului."
@@ -447,10 +452,10 @@ msgstr "Inloggningen slutfördes inte i webbläsaren. För ett jobb- eller skolk
 msgid "Conectarea nu s-a încheiat în browser. Încearcă din nou."
 msgstr "Inloggningen slutfördes inte i webbläsaren. Försök igen."
 
-#. en: The reply made no sense.
-#: src/oauth.rs src/smtp.rs
-msgid "Răspuns de neînțeles."
-msgstr "Svaret gick inte att förstå."
+#. en: RimiMail couldn’t understand the server’s reply. Try again.
+#: src/oauth.rs
+msgid "RimiMail nu a înțeles răspunsul serverului. Încearcă din nou."
+msgstr ""
 
 #. en: You can go back to RimiMail.
 #: src/oauth.rs
@@ -461,6 +466,11 @@ msgstr "Du kan gå tillbaka till RimiMail."
 #: src/provider.rs src/ui/account_window.rs
 msgid "Alt furnizor"
 msgstr "Annan leverantör"
+
+#. en: The reply made no sense.
+#: src/smtp.rs
+msgid "Răspuns de neînțeles."
+msgstr "Svaret gick inte att förstå."
 
 #. en: Invalid command.
 #: src/smtp.rs
@@ -1832,6 +1842,11 @@ msgstr "Valt just nu"
 msgid "Unele date diferă."
 msgstr "Vissa datum avviker."
 
+#. en: The file also has other events.
+#: src/ui/invite.rs
+msgid "Fișierul are și alte evenimente."
+msgstr ""
+
 #. en: Organizer: {name}
 #: src/ui/invite.rs
 #, python-brace-format
@@ -1842,6 +1857,17 @@ msgstr "Arrangör: {name}"
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
 msgstr "Händelse utan titel"
+
+#. en: Unknown sender
+#: src/ui/invite.rs src/ui/row.rs
+msgid "Expeditor necunoscut"
+msgstr "Okänd avsändare"
+
+#. en: This message comes from {sender}, not from {address}
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Mesajul vine de la {sender}, nu de la {address}"
+msgstr ""
 
 #. en: Event canceled
 #: src/ui/invite.rs
@@ -1862,6 +1888,11 @@ msgstr "Kontots adress finns inte på gästlistan"
 #: src/ui/invite.rs
 msgid "A trecut"
 msgstr "Händelsen är över"
+
+#. en: You can’t reply to this invitation from here
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
+msgstr "Det går inte att svara på den här inbjudan härifrån"
 
 #. en: Your reply goes to {address}
 #: src/ui/invite.rs
@@ -1894,8 +1925,8 @@ msgstr "{name} kommer"
 #. en: {name} might go
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă"
-msgstr "{name} kommer kanske"
+msgid "Poate că {name} participă"
+msgstr ""
 
 #. en: {name} is not going
 #: src/ui/invite.rs
@@ -1904,7 +1935,7 @@ msgid "{name} nu participă"
 msgstr "{name} kommer inte"
 
 #. en: {when} ({zone})
-#. ora și fusul orar, când fusul nu e cunoscut
+#. ora și fusul orar
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
@@ -1995,19 +2026,14 @@ msgstr "{name} kommer på ”{title}”, {when}."
 #. en: {name} might go to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă la „{title}”, {when}."
-msgstr "{name} kommer kanske på ”{title}”, {when}."
+msgid "Poate că {name} participă la „{title}”, {when}."
+msgstr ""
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
 msgstr "{name} kommer inte på ”{title}”, {when}."
-
-#. en: You can’t reply to this invitation from here
-#: src/ui/invite.rs
-msgid "La invitația aceasta nu se poate răspunde de aici"
-msgstr "Det går inte att svara på den här inbjudan härifrån"
 
 #. en: Your reply couldn’t be saved: {error}
 #: src/ui/invite.rs
@@ -3318,11 +3344,6 @@ msgstr "Oläst."
 msgid "Bifat"
 msgstr "Markerat"
 
-#. en: Unknown sender
-#: src/ui/row.rs
-msgid "Expeditor necunoscut"
-msgstr "Okänd avsändare"
-
 #. en: (no subject)
 #: src/ui/row.rs
 msgid "(fără subiect)"
@@ -3792,6 +3813,16 @@ msgstr "Meddelandena finns redan där"
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
 msgstr "För sent: ändringen finns redan på servern"
+
+#. en: The new rule was deleted
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă"
+msgstr ""
+
+#. en: The new rule was deleted, but the messages stay where they were moved
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
+msgstr ""
 
 #. en: Message archived | {n} messages archived
 #: src/ui/triage.rs
