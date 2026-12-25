@@ -1,0 +1,226 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: RimiMail\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: src/i18n.rs
+msgid "Client de email"
+msgstr "Email client"
+
+#: src/i18n.rs
+msgid "Toate adresele tale de email, într-un singur loc liniștit"
+msgstr "All your email addresses, in one calm place"
+
+#. cuvinte de căutare, despărțite și încheiate cu „;”
+#: src/i18n.rs
+msgid "email;e-mail;mail;posta;inbox;"
+msgstr "email;e-mail;mail;post;inbox;"
+
+#: src/i18n.rs
+msgid "Mesaj nou"
+msgstr "New message"
+
+#: src/i18n.rs
+msgid "Client de email mic și rapid"
+msgstr "Small and fast email client"
+
+#: src/i18n.rs
+msgid "RimiMail ține toate adresele tale de email într-un singur loc liniștit."
+msgstr "RimiMail keeps all your email addresses in one calm place."
+
+#: src/i18n.rs
+msgid "Mai multe conturi (Gmail, iCloud, Yahoo sau orice server IMAP), împreună sau pe rând"
+msgstr "Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one"
+
+#: src/i18n.rs
+msgid "Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi"
+msgstr "Three kinds of inbox: simple, in cards, or smart, with people first"
+
+#: src/i18n.rs
+msgid "Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri"
+msgstr "HTML messages shown as they were sent, without scripts or cookies"
+
+#: src/i18n.rs
+msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
+msgstr "Search, filters, snoozing, several messages at once and undo"
+
+#: src/i18n.rs
+msgid "Parolele stau în inelul de chei al sistemului"
+msgstr "Passwords stay in the keyring of the system"
+
+#: src/i18n.rs
+msgid "Alegerea felului de inbox"
+msgstr "Choosing the kind of inbox"
+
+#: src/i18n.rs
+msgid "Inboxul în carduri"
+msgstr "The inbox in cards"
+
+#: src/main.rs
+#, python-brace-format
+msgid "RimiMail e instalat ca pachet: {program}. O copie pornită dinainte trebuie închisă (Ctrl+Q)."
+msgstr "RimiMail is installed as a package: {program}. A copy that is still running must be closed (Ctrl+Q)."
+
+#: src/text.rs
+#, python-brace-format
+msgid "1 mesaj"
+msgid_plural "{n} de mesaje"
+msgstr[0] "1 message"
+msgstr[1] "{n} messages"
+
+#: src/text.rs
+#, python-brace-format
+msgid "1 atașament"
+msgid_plural "{n} de atașamente"
+msgstr[0] "1 attachment"
+msgstr[1] "{n} attachments"
+
+#: src/text.rs
+#, python-brace-format
+msgid "1 necitit"
+msgid_plural "{n} necitite"
+msgstr[0] "1 unread"
+msgstr[1] "{n} unread"
+
+#: src/text.rs
+#, python-brace-format
+msgid "Către: {who}"
+msgstr "To: {who}"
+
+#: src/text.rs
+msgid "Legătura s-a întrerupt înainte de confirmare."
+msgstr "The connection dropped before the server confirmed."
+
+#. începuturi de cuvinte care anunță un atașament, cu litere mici, fără semne pe literele latine, despărțite prin spațiu
+#: src/text.rs
+msgctxt "cuvinte"
+msgid "atasa atase anexa anexe"
+msgstr "attach enclos"
+
+#: src/text.rs
+#, python-brace-format
+msgid "{size} B"
+msgstr "{size} B"
+
+#: src/text.rs
+#, python-brace-format
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/text.rs
+#, python-brace-format
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: src/text.rs
+msgid "(mesajul e prea lung; restul nu se afișează)"
+msgstr "(this message is too long; the rest is not shown)"
+
+#: src/ui/date.rs
+msgid "luni|marți|miercuri|joi|vineri|sâmbătă|duminică"
+msgstr "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"
+
+#: src/ui/date.rs
+msgid "ian.|feb.|mar.|apr.|mai|iun.|iul.|aug.|sept.|oct.|nov.|dec."
+msgstr "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
+
+#: src/ui/date.rs src/ui/month.rs
+#, python-brace-format
+msgid "{day} {month}"
+msgstr "{day} {month}"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{day} {month} {year}"
+msgstr "{day} {month} {year}"
+
+#: src/ui/date.rs
+msgid "ieri"
+msgstr "yesterday"
+
+#: src/ui/date.rs
+msgid "mâine"
+msgstr "tomorrow"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+#: src/ui/date.rs
+msgid "Azi"
+msgstr "Today"
+
+#: src/ui/date.rs
+msgid "Mâine"
+msgstr "Tomorrow"
+
+#: src/ui/date.rs
+msgid "În următoarele zile"
+msgstr "In the next few days"
+
+#: src/ui/date.rs
+msgid "Mai târziu"
+msgstr "Later"
+
+#: src/ui/date.rs
+msgid "Ieri"
+msgstr "Yesterday"
+
+#: src/ui/date.rs
+msgid "Săptămâna aceasta"
+msgstr "This week"
+
+#: src/ui/date.rs
+msgid "Mai vechi"
+msgstr "Older"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{d}.{m}.{y}"
+msgstr "{y}-{m}-{d}"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{from}–{to} {month}"
+msgstr "{from}–{to} {month}"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{from} – {to}"
+msgstr "{from} – {to}"
+
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{weekday}, {date}, {time}"
+msgstr "{weekday}, {date}, {time}"
+
+#: src/ui/month.rs
+msgid "Luna dinainte"
+msgstr "Previous month"
+
+#: src/ui/month.rs
+msgid "Luna următoare"
+msgstr "Next month"
+
+#: src/ui/month.rs
+msgid "Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie"
+msgstr "January|February|March|April|May|June|July|August|September|October|November|December"
+
+#: src/ui/month.rs
+#, python-brace-format
+msgid "{month} {year}"
+msgstr "{month} {year}"
+
+#: src/ui/month.rs
+msgid "L|Ma|Mi|J|V|S|D"
+msgstr "M|T|W|T|F|S|S"
+
+#. lunile, cum se spun după zi („14 ianuarie”)
+#: src/ui/month.rs
+msgid "ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie"
+msgstr "January|February|March|April|May|June|July|August|September|October|November|December"

@@ -110,6 +110,8 @@ pub fn run(demo: bool) -> glib::ExitCode {
     let running = Rc::new(RefCell::new(Running::default()));
     // `startup` rulează doar în primul proces, deci baza de date nu se deschide de două ori.
     app.connect_startup(glib::clone!(#[strong] running, move |app| {
+        // Ferestrele nu știu încă scrierea de la dreapta la stânga, iar textele lor nu sunt în astfel de limbi.
+        gtk::Widget::set_default_direction(gtk::TextDirection::Ltr);
         gtk::Window::set_default_icon_name(APP_ID);
         if let Err(e) = load_fonts() {
             eprintln!("fontul Inter nu s-a încărcat, rămâne cel al sistemului: {e}");

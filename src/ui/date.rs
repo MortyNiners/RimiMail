@@ -1,11 +1,30 @@
-//! Date scurte în română, pentru lista de mesaje.
+//! Datele, scrise în limba interfeței. Ora are mereu 24 de ore.
 
 use gtk::glib::DateTime;
 
-const DAYS: [&str; 7] = ["luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"];
-const MONTHS: [&str; 12] = [
-    "ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec.",
-];
+/// Elementul `at`, de la 1, dintr-o listă tradusă ca un singur text cu „|”.
+pub(super) fn item(list: &'static str, at: i32) -> &'static str {
+    usize::try_from(at - 1).ok().and_then(|at| list.split('|').nth(at)).unwrap_or_default()
+}
+
+fn weekday(date: &DateTime) -> &'static str {
+    item(tr!("luni|marți|miercuri|joi|vineri|sâmbătă|duminică"), date.day_of_week())
+}
+
+/// „mar.”
+fn month(date: &DateTime) -> &'static str {
+    item(tr!("ian.|feb.|mar.|apr.|mai|iun.|iul.|aug.|sept.|oct.|nov.|dec."), date.month())
+}
+
+/// „14 mar.”
+fn day_month(date: &DateTime) -> String {
+    trf!("{day} {month}", day = date.day_of_month(), month = month(date))
+}
+
+/// „14 mar. 2025”
+fn day_month_year(date: &DateTime) -> String {
+    trf!("{day} {month} {year}", day = date.day_of_month(), month = month(date), year = date.year())
+}
 
 pub fn now() -> Option<DateTime> {
     DateTime::now_local().ok()
@@ -26,19 +45,14 @@ pub fn short(unix: i64, now: &DateTime) -> String {
     };
     let since = |days| midnight(now, days).is_some_and(|m| unix >= m);
     if since(-1) || !since(6) {
-        let (d, m, y) = (date.day_of_month(), date.month(), date.year());
-        return if y == now.year() {
-            format!("{d} {}", MONTHS[m as usize - 1])
-        } else {
-            format!("{d:02}.{m:02}.{y}")
-        };
+        return if date.year() == now.year() { day_month(&date) } else { numeric(&date) };
     }
     if since(0) {
-        format!("{:02}:{:02}", date.hour(), date.minute())
+        time(&date)
     } else if since(1) {
-        "ieri".into()
+        tr!("ieri").to_owned()
     } else {
-        DAYS[date.day_of_week() as usize - 1].into()
+        weekday(&date).to_owned()
     }
 }
 
@@ -51,18 +65,19 @@ pub fn ahead(unix: i64, now: &DateTime) -> String {
     let day = if before(1) {
         return time(&date);
     } else if before(2) {
-        "mâine".to_owned()
+        tr!("mâine").to_owned()
     } else if before(7) {
-        DAYS[date.day_of_week() as usize - 1].to_owned()
+        weekday(&date).to_owned()
+    } else if date.year() == now.year() || before(180) {
+        day_month(&date)
     } else {
-        let day = format!("{} {}", date.day_of_month(), MONTHS[date.month() as usize - 1]);
-        if date.year() == now.year() || before(180) { day } else { format!("{day} {}", date.year()) }
+        day_month_year(&date)
     };
-    format!("{day}, {}", time(&date))
+    trf!("{date}, {time}", date = day, time = time(&date))
 }
 
-/// Grupurile din „Amânate”, după cât mai e până se întorc mesajele.
-pub const RETURNS: [&str; 4] = ["Azi", "Mâine", "În următoarele zile", "Mai târziu"];
+/// Grupurile din „Amânate”, după cât mai e până se întorc mesajele. Se citesc cu `i18n::of`.
+pub const RETURNS: [&str; 4] = [mark!("Azi"), mark!("Mâine"), mark!("În următoarele zile"), mark!("Mai târziu")];
 
 /// Indexul din `RETURNS`.
 pub fn returns(unix: i64, now: &DateTime) -> usize {
@@ -77,7 +92,8 @@ pub fn parse_time(text: &str) -> Option<(i32, i32)> {
     Some((part(hour)?, part(minute)?)).filter(|(h, m)| *h < 24 && *m < 60)
 }
 
-pub const SECTIONS: [&str; 4] = ["Azi", "Ieri", "Săptămâna aceasta", "Mai vechi"];
+/// Grupurile din listă. Se citesc cu `i18n::of`.
+pub const SECTIONS: [&str; 4] = [mark!("Azi"), mark!("Ieri"), mark!("Săptămâna aceasta"), mark!("Mai vechi")];
 
 /// De când încep „Azi”, „Ieri” și „Săptămâna aceasta” (ultimele 7 zile), în secunde Unix.
 pub fn days(now: &DateTime) -> [i64; 3] {
@@ -91,8 +107,7 @@ pub fn section(unix: i64, days: &[i64; 3]) -> usize {
 
 /// „14 mar. 2025, 10:42”
 pub fn medium(unix: i64) -> String {
-    let full = long(unix);
-    full.split_once(", ").map(|(_, rest)| rest.to_owned()).unwrap_or(full)
+    DateTime::from_unix_local(unix).map_or_else(|_| String::new(), |d| trf!("{date}, {time}", date = day_month_year(&d), time = time(&d)))
 }
 
 /// „10:43”
@@ -100,24 +115,27 @@ pub fn time(now: &DateTime) -> String {
     format!("{:02}:{:02}", now.hour(), now.minute())
 }
 
-/// „23.12.2026” → miezul nopții acelei zile.
+/// „23.12.2026”, „23/12/2026” sau „2026-12-23” → miezul nopții acelei zile.
 pub fn parse_day(text: &str) -> Option<DateTime> {
-    let parts: Vec<i32> = text.trim().split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
-    let [d, m, y] = parts[..] else { return None };
+    let parts: Vec<&str> = text.split(['.', '/', '-']).map(str::trim).collect();
+    let numbers: Vec<i32> = parts.iter().map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    let [d, m, y] = numbers[..] else { return None };
+    // Un an întreg la început înseamnă ordinea inversă.
+    let (y, d) = if parts[0].len() == 4 { (d, y) } else { (y, d) };
     DateTime::from_local(y, m, d, 0, 0, 0.0).ok()
 }
 
 pub fn numeric(date: &DateTime) -> String {
-    format!("{:02}.{:02}.{}", date.day_of_month(), date.month(), date.year())
+    let two = |n: i32| format!("{n:02}");
+    trf!("{d}.{m}.{y}", d = two(date.day_of_month()), m = two(date.month()), y = date.year())
 }
 
 /// „1–23 dec.” sau „28 nov. – 3 dec.”
 pub fn range(from: &DateTime, to: &DateTime) -> String {
-    let month = |d: &DateTime| MONTHS[d.month() as usize - 1];
     if from.month() == to.month() && from.year() == to.year() {
-        format!("{}–{} {}", from.day_of_month(), to.day_of_month(), month(to))
+        trf!("{from}–{to} {month}", from = from.day_of_month(), to = to.day_of_month(), month = month(to))
     } else {
-        format!("{} {} – {} {}", from.day_of_month(), month(from), to.day_of_month(), month(to))
+        trf!("{from} – {to}", from = day_month(from), to = day_month(to))
     }
 }
 
@@ -126,15 +144,7 @@ pub fn long(unix: i64) -> String {
     let Ok(d) = DateTime::from_unix_local(unix) else {
         return String::new();
     };
-    format!(
-        "{}, {} {} {}, {:02}:{:02}",
-        DAYS[d.day_of_week() as usize - 1],
-        d.day_of_month(),
-        MONTHS[d.month() as usize - 1],
-        d.year(),
-        d.hour(),
-        d.minute()
-    )
+    trf!("{weekday}, {date}, {time}", weekday = weekday(&d), date = day_month_year(&d), time = time(&d))
 }
 
 #[cfg(test)]
@@ -184,5 +194,22 @@ mod tests {
         assert_eq!(range(&day("28.11.2026"), &day("3.12.2026")), "28 nov. – 3 dec.");
         assert_eq!(numeric(&day("3.2.2026")), "03.02.2026");
         assert!(parse_day("31.02.2026").is_none() && parse_day("azi").is_none());
+    }
+
+    #[test]
+    fn dates_in_every_language() {
+        use crate::i18n::{LANGUAGES, testing::with};
+        let day = DateTime::from_local(2026, 2, 3, 0, 0, 0.0).unwrap();
+        for language in &LANGUAGES {
+            let text = with(language.code, || numeric(&day));
+            assert_eq!(with(language.code, || parse_day(&text)), Some(day.clone()), "{}: {text}", language.code);
+        }
+        assert_eq!(["de", "fr", "nl", "en", "ja"].map(|code| with(code, || numeric(&day))), ["03.02.2026", "03/02/2026", "03-02-2026", "2026-02-03", "2026-02-03"]);
+        assert_eq!(parse_day(" 3. 2. 2026 "), Some(day.clone()));
+        assert!(parse_day("2026-02").is_none() && parse_day("2026-13-01").is_none());
+        let at = day.to_unix() + 9 * 3600;
+        assert_eq!((long(at), medium(at)), ("marți, 3 feb. 2026, 09:00".into(), "3 feb. 2026, 09:00".into()));
+        assert_eq!(with("en", || long(at)), "Tuesday, 3 Feb 2026, 09:00");
+        assert_eq!((item("a|b", 0), item("a|b", 2), item("a|b", 3)), ("", "b", ""));
     }
 }

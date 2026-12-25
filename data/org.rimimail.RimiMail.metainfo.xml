@@ -9,7 +9,7 @@
   <summary xml:lang="ro">Client de email mic și rapid</summary>
 
   <description>
-    <p>RimiMail keeps all your email addresses in one calm place. The interface is in Romanian.</p>
+    <p>RimiMail keeps all your email addresses in one calm place.</p>
     <p xml:lang="ro">RimiMail ține toate adresele tale de email într-un singur loc liniștit.</p>
     <ul>
       <li>Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one</li>
@@ -56,6 +56,10 @@
     <category>Network</category>
     <category>Email</category>
   </categories>
+  <languages>
+    <lang>ro</lang>
+    <lang>en</lang>
+  </languages>
   <supports>
     <control>pointing</control>
     <control>keyboard</control>

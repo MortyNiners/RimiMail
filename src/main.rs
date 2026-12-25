@@ -1,3 +1,6 @@
+#[macro_use] // întâi, pentru `tr!` și celelalte
+mod i18n;
+
 mod ahead;
 mod compose;
 mod demo;
@@ -7,6 +10,8 @@ mod gpu;
 mod imap;
 mod kinds;
 mod model;
+#[cfg(test)]
+mod po;
 mod provider;
 mod rich;
 mod secrets;
@@ -24,13 +29,17 @@ use gtk::glib;
 pub const APP_ID: &str = "org.rimimail.RimiMail";
 
 fn main() -> glib::ExitCode {
-    // Înainte de orice alt fir și de GTK.
-    gpu::prepare(&ui::WEB_ENVIRONMENT);
     let has = |flag: &str| std::env::args().any(|a| a == flag);
+    let demo = has("--demo");
+    // Limba și mediul se pregătesc înainte de orice alt fir și de GTK.
+    let language = std::env::var("RIMIMAIL_LANG").ok().filter(|wanted| !wanted.is_empty());
+    i18n::start(&language.unwrap_or_else(|| if demo { String::new() } else { settings::Settings::load().language }));
+    gpu::prepare(&ui::WEB_ENVIRONMENT);
     if has("--install") {
         if let Some(program) = system::packaged() {
             system::make_way_for_package();
-            println!("RimiMail e instalat ca pachet: {}. O copie pornită dinainte trebuie închisă (Ctrl+Q).", program.display());
+            let program = program.display();
+            println!("{}", trf!("RimiMail e instalat ca pachet: {program}. O copie pornită dinainte trebuie închisă (Ctrl+Q).", program = program));
             return glib::ExitCode::SUCCESS;
         }
         return match system::install() {
@@ -46,7 +55,6 @@ fn main() -> glib::ExitCode {
             }
         };
     }
-    let demo = has("--demo");
     if !demo {
         system::make_way_for_package();
     }

@@ -1,18 +1,28 @@
 //! Operații pe text care nu depind de interfață.
 
-use crate::compose::Person;
+use gtk::glib::{CharacterDecomposition, Unichar};
 
-/// Literă mică, fără diacriticele românești. O literă dă mereu o literă,
-/// deci pozițiile rămân aceleași.
-fn fold(c: char) -> char {
+use crate::compose::Person;
+use crate::i18n;
+
+/// Literă mică, fără semne, dar numai la literele latine, ca în căutarea din baza de date.
+/// O literă dă mereu o literă, deci pozițiile rămân aceleași.
+pub(crate) fn fold(c: char) -> char {
     let c = c.to_lowercase().next().unwrap_or(c);
-    match c {
-        'ă' | 'â' => 'a',
-        'î' => 'i',
-        'ș' | 'ş' => 's',
-        'ț' | 'ţ' => 't',
-        other => other,
+    if c.is_ascii() {
+        return c;
     }
+    let mut base = c;
+    while let CharacterDecomposition::Pair(first, _) | CharacterDecomposition::Singleton(first) = base.decompose() {
+        base = first;
+    }
+    if base.is_ascii_alphabetic() { base } else { c }
+}
+
+/// Un semn chinezesc sau japonez: acolo cuvintele se scriu fără spații între ele.
+pub fn unspaced(c: char) -> bool {
+    matches!(c, '\u{3005}'..='\u{3007}' | '\u{3040}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}'
+                 | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF66}'..='\u{FF9F}' | '\u{20000}'..='\u{3FFFF}')
 }
 
 /// Zonele (în octeți) din `text` care încep un cuvânt cu unul dintre termenii căutați.
@@ -26,7 +36,7 @@ pub fn matches(text: &str, query: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut i = 0;
     while i < chars.len() {
-        let word_start = i == 0 || !chars[i - 1].1.is_alphanumeric();
+        let word_start = i == 0 || !chars[i - 1].1.is_alphanumeric() || unspaced(chars[i].1);
         let length = terms
             .iter()
             .filter(|t| {
@@ -61,7 +71,7 @@ pub fn split_quote(body: &str) -> (&str, Option<&str>) {
             start = begin;
         } else if !text.is_empty() {
             // „Pe 22 decembrie, Ana a scris:” aparține citatului.
-            if quoted && text.ends_with(':') {
+            if quoted && opens_quote(text) {
                 start = begin;
             }
             break;
@@ -75,15 +85,45 @@ pub fn split_quote(body: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Un rând ca „Pe 22 decembrie, Ana a scris:”, în orice limbă.
+pub fn opens_quote(text: &str) -> bool {
+    text.trim_end().ends_with([':', '：'])
+}
+
 /// „1 mesaj”, „19 mesaje”, „20 de mesaje”, „101 mesaje”, „1.200 de mesaje”.
 pub fn messages(n: usize) -> String {
-    counted(n, "mesaj", "mesaje")
+    trn!(n, "1 mesaj", "{n} mesaje", "{n} de mesaje")
 }
 
 pub fn attachments(n: usize) -> String {
-    counted(n, "atașament", "atașamente")
+    trn!(n, "1 atașament", "{n} atașamente", "{n} de atașamente")
 }
 
+#[allow(dead_code)] // pentru ui/picking.rs și ui/group_row.rs
+pub fn unread(n: usize) -> String {
+    trn!(n, "1 necitit", "{n} necitite", "{n} necitite")
+}
+
+/// Cui i s-a scris, în locul expeditorului.
+#[allow(dead_code)] // pentru store.rs și ui
+pub fn addressed(names: &str) -> String {
+    trf!("Către: {who}", who = names)
+}
+
+/// Numele fără ce pune `addressed` în jurul lui.
+#[allow(dead_code)] // pentru ui/picking.rs
+pub fn bare(name: &str) -> &str {
+    let (before, after) = tr!("Către: {who}").split_once("{who}").unwrap_or_default();
+    name.strip_prefix(before).and_then(|name| name.strip_suffix(after)).unwrap_or(name)
+}
+
+/// Nu se știe dacă mesajul a plecat. După textul acesta își dă seama și fereastra de scris.
+#[allow(dead_code)] // pentru engine.rs și ui/composer.rs
+pub fn unconfirmed() -> &'static str {
+    tr!("Legătura s-a întrerupt înainte de confirmare.")
+}
+
+/// Numai pentru română; dispare când nu îl mai folosește nimeni.
 pub fn counted(n: usize, one: &str, many: &str) -> String {
     match n {
         1 => format!("1 {one}"),
@@ -92,13 +132,14 @@ pub fn counted(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// Punct la mii, ca în română.
+/// Cu miile despărțite cum cere limba.
 pub fn number(n: usize) -> String {
     let digits = n.to_string();
+    let group = i18n::language().group(digits.len());
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('.');
+            out.push_str(group);
         }
         out.push(c);
     }
@@ -148,23 +189,47 @@ pub fn parse_people(text: &str) -> Vec<Person> {
 
 /// Mesajul pomenește un fișier atașat?
 pub fn mentions_attachment(text: &str) -> bool {
-    const DIRECT: [&str; 6] = ["atasa", "atase", "anexa", "anexe", "attach", "enclosed"];
+    const ENGLISH: [&str; 2] = ["attach", "enclosed"];
+    // traducere: începuturi de cuvinte care anunță un atașament, cu litere mici, fără semne pe literele latine, despărțite prin spațiu
+    const DIRECT: &str = mark!("cuvinte" => "atasa atase anexa anexe");
     const SEND: [&str; 3] = ["trimit", "trimis", "trimet"];
     const THING: [&str; 9] =
         ["contract", "factur", "document", "fisier", "poze", "poza", "oferta", "cv", "raport"];
     let folded: String = text.chars().map(fold).collect();
+    let direct: Vec<&str> = i18n::of(DIRECT).split_whitespace().collect();
+    if direct.iter().any(|stem| stem.contains(unspaced) && folded.contains(stem)) {
+        return true;
+    }
+    let romanian = i18n::language().code == "ro";
     let words: Vec<&str> =
         folded.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
     let starts = |word: &str, list: &[&str]| list.iter().any(|t| word.starts_with(t));
     words.iter().enumerate().any(|(i, word)| {
-        starts(word, &DIRECT)
-            || (starts(word, &SEND) && words[i + 1..].iter().take(5).any(|w| starts(w, &THING)))
+        starts(word, &direct)
+            || starts(word, &ENGLISH)
+            || (romanian && starts(word, &SEND) && words[i + 1..].iter().take(5).any(|w| starts(w, &THING)))
     })
 }
 
-/// „Re: Subiect”, fără să repete prefixul.
+/// Cum încep răspunsurile și mesajele redirecționate în alte programe și limbi. În Danemarca și
+/// Norvegia „VS” e o redirecționare, iar în Finlanda un răspuns.
+const REPLIES: [&str; 12] = ["Re", "AW", "SV", "VS", "Antw", "Odp", "RES", "RIF", "YNT", "回复", "答复", "返信"];
+const FORWARDS: [&str; 9] = ["Fwd", "Fw", "WG", "VB", "RV", "ENC", "TR", "VS", "转发"];
+
+/// Prefixul fără două puncte și ce urmează după el. Unele programe numără răspunsurile: „Re[2]:”.
+fn prefixed(subject: &str) -> Option<(&str, &str)> {
+    let (prefix, after) = subject.split_once([':', '：'])?;
+    Some((prefix.split('[').next().unwrap_or(prefix).trim_end(), after))
+}
+
+fn among(word: &str, known: &[&str]) -> bool {
+    known.iter().any(|k| word.eq_ignore_ascii_case(k))
+}
+
+/// „Re: Subiect”, fără să repete prefixul, nici când e scris în altă limbă. Al nostru e mereu „Re:” sau „Fwd:”.
 pub fn with_prefix(prefix: &str, subject: &str) -> String {
-    let has = subject.get(..prefix.len()).is_some_and(|s| s.eq_ignore_ascii_case(prefix));
+    let same: &[&str] = if prefix.eq_ignore_ascii_case("Re:") { &REPLIES } else { &FORWARDS };
+    let has = prefixed(subject.trim_start()).is_some_and(|(word, _)| among(word, same));
     if has { subject.to_owned() } else { format!("{prefix} {subject}").trim_end().to_owned() }
 }
 
@@ -180,12 +245,7 @@ pub fn sort_key(text: &str) -> String {
 /// Cheia unui subiect, fără „Re:” și „Fwd:”, oricâte ar fi.
 pub fn subject_key(subject: &str) -> String {
     let mut rest = subject.trim_start();
-    while let Some((prefix, after)) = rest.split_once(':') {
-        // Unele programe numără răspunsurile: „Re[2]:”.
-        let word = prefix.split('[').next().unwrap_or(prefix).trim_end();
-        if !["re", "fw", "fwd"].iter().any(|known| word.eq_ignore_ascii_case(known)) {
-            break;
-        }
+    while let Some((_, after)) = prefixed(rest).filter(|(word, _)| among(word, &REPLIES) || among(word, &FORWARDS)) {
         rest = after.trim_start();
     }
     sort_key(rest)
@@ -202,9 +262,9 @@ pub fn group(key: &str) -> String {
 /// „184 KB”, „2,1 MB”
 pub fn size(bytes: u64) -> String {
     match bytes {
-        0..1000 => format!("{bytes} B"),
-        1000..1_000_000 => format!("{} KB", bytes.div_ceil(1000)),
-        _ => format!("{:.1} MB", bytes as f64 / 1e6).replace('.', ","),
+        0..1000 => trf!("{size} B", size = bytes),
+        1000..1_000_000 => trf!("{size} KB", size = bytes.div_ceil(1000)),
+        _ => trf!("{size} MB", size = format!("{:.1}", bytes as f64 / 1e6).replace('.', i18n::language().decimal.encode_utf8(&mut [0; 4]))),
     }
 }
 
@@ -420,7 +480,8 @@ pub fn displayable(body: &str) -> String {
         loop {
             lines += 1;
             if out.len() > MAX || lines > MAX_LINES {
-                out.push_str("\n(mesajul e prea lung; restul nu se afișează)");
+                out.push('\n');
+                out.push_str(tr!("(mesajul e prea lung; restul nu se afișează)"));
                 return out;
             }
             let Some((cut, _)) = rest.char_indices().nth(LONG) else { break };
@@ -677,6 +738,50 @@ mod tests {
         let all: Vec<_> = [0, 1, 2, 19, 20, 101, 119, 235, 1200].map(messages).into();
         assert_eq!(all, ["0 mesaje", "1 mesaj", "2 mesaje", "19 mesaje", "20 de mesaje",
             "101 mesaje", "119 mesaje", "235 de mesaje", "1.200 de mesaje"]);
+    }
+
+    #[test]
+    fn numbers_and_sizes_in_other_languages() {
+        let all = |code| i18n::testing::with(code, || [number(999), number(1200), number(1_234_567), size(999), size(2_100_000)].join("; "));
+        assert_eq!(all("en"), "999; 1,200; 1,234,567; 999 B; 2.1 MB");
+        assert!(all("fr").starts_with("999; 1\u{202F}200; 1\u{202F}234\u{202F}567; ") && all("fr").contains("2,1"));
+        assert!(all("es").starts_with("999; 1200; 1.234.567; "));
+        assert_eq!(i18n::testing::with("en", || [1, 2].map(messages)), ["1 message", "2 messages"]);
+        assert_eq!([1, 2, 20].map(unread), ["1 necitit", "2 necitite", "20 necitite"]);
+    }
+
+    #[test]
+    fn marks_are_folded_only_on_latin_letters() {
+        assert_eq!("éüșţłßйёÉếİ한ア".chars().map(fold).collect::<String>(), "eustłßйёeei한ア");
+        assert_eq!(matches("Herr Müller", "muller"), [(5, 12)]);
+        // Între semnele chinezești nu sunt spații, deci un cuvânt poate începe oriunde.
+        assert_eq!(matches("明日の会議", "会議"), [(9, 15)]);
+    }
+
+    #[test]
+    fn prefixes_of_other_languages() {
+        for kept in ["AW: x", "Sv: x", "Antw: x", "RE : x", "Re[2]: x", "回复：x"] {
+            assert_eq!(with_prefix("Re:", kept), kept);
+        }
+        assert_eq!(with_prefix("Re:", "WG: x"), "Re: WG: x");
+        assert_eq!((with_prefix("Fwd:", "WG: x"), with_prefix("Fwd:", "AW: x")), ("WG: x".into(), "Fwd: AW: x".into()));
+        assert_eq!(with_prefix("Re:", "Răspuns: x"), "Re: Răspuns: x");
+        assert_eq!(subject_key("AW: WG: Re: 回复：Preis"), "preis");
+    }
+
+    #[test]
+    fn texts_that_are_also_data() {
+        for code in ["ro", "en", "de"] {
+            i18n::testing::with(code, || {
+                assert_eq!(bare(&addressed("Ana, Ion")), "Ana, Ion");
+                assert_eq!(bare("Ana"), "Ana");
+                assert!(mentions_attachment("See the attached file"));
+            });
+        }
+        assert_eq!(addressed("Ana"), "Către: Ana");
+        assert!(!i18n::testing::with("en", || mentions_attachment("Îți trimit contractul")));
+        assert_eq!(split_quote("好\n\n安娜写道：\n> 你好").0, "好");
+        assert!(unconfirmed().ends_with('.'));
     }
 
     #[test]

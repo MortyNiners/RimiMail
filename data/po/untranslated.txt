@@ -1,0 +1,146 @@
+# Texte din cod care nu se traduc: fișierul, un Tab și textul. Le compară `nothing_escapes`.
+src/i18n.rs	Comment
+src/i18n.rs	Deutsch
+src/i18n.rs	English
+src/i18n.rs	Español
+src/i18n.rs	Français
+src/i18n.rs	GenericName
+src/i18n.rs	Italiano
+src/i18n.rs	Keywords
+src/i18n.rs	Name
+src/i18n.rs	Nederlands
+src/i18n.rs	Polski
+src/i18n.rs	Português (Brasil)
+src/i18n.rs	Română
+src/i18n.rs	Svenska
+src/i18n.rs	Türkçe
+src/i18n.rs	Čeština
+src/i18n.rs	Русский
+src/i18n.rs	Українська
+src/i18n.rs	日本語
+src/i18n.rs	简体中文
+src/i18n.rs	한국어
+src/imap.rs	APPEND {} (\\Seen) {{{}}}
+src/imap.rs	Archive
+src/imap.rs	Bulk
+src/imap.rs	Bulk Mail
+src/imap.rs	Content-Type: multipart/mixed; boundary="{line}"
+src/imap.rs	Date: {} {rest}\r\n\r\n
+src/imap.rs	Deleted Messages
+src/imap.rs	Draft
+src/imap.rs	Drafts
+src/imap.rs	In-Reply-To
+src/imap.rs	Junk
+src/imap.rs	List-Unsubscribe
+src/imap.rs	MIME-Version: 1.0\r\n
+src/imap.rs	Message-ID
+src/imap.rs	References
+src/imap.rs	Sent
+src/imap.rs	Sent Messages
+src/imap.rs	Some("
+src/imap.rs	Spam
+src/imap.rs	Trash
+src/imap.rs	info: 
+src/provider.rs	Gmail
+src/provider.rs	Yahoo
+src/system.rs	 (deleted)
+src/system.rs	Exec=
+src/system.rs	Exec="/
+src/system.rs	Exec=env "/
+src/system.rs	Exec=rimimail
+src/system.rs	Exec={}
+src/system.rs	Exec={} --background
+src/system.rs	PrepareForSleep
+src/system.rs	Update
+src/system.rs	[Desktop Entry]\nType=Application\nName=RimiMail\nIcon={APP_ID}\nExec={} --background\nX-GNOME-Autostart-enabled=true\n
+src/system.rs	env {}
+src/system.rs	gnome-control-center notifications
+src/system.rs	intrarea din meniul de aplicații nu a fost găsită
+src/text.rs	Antw
+src/text.rs	Fw
+src/text.rs	Fwd
+src/text.rs	Odp
+src/text.rs	Re
+src/text.rs	Re:
+src/text.rs	email client
+src/text.rs	enable html
+src/text.rs	hash: sha
+src/text.rs	having trouble viewing
+src/text.rs	html email
+src/text.rs	html messages
+src/text.rs	html version
+src/text.rs	in browser
+src/text.rs	in your browser
+src/text.rs	multi-part message in mime
+src/text.rs	suportă html
+src/text.rs	support html
+src/text.rs	versiunea online
+src/text.rs	versiunea web
+src/text.rs	view online
+src/text.rs	view this email
+src/text.rs	web version
+src/text.rs	în browser
+src/text.rs	回复
+src/text.rs	答复
+src/text.rs	转发
+src/text.rs	返信
+src/tray.rs	cerere greșită
+src/tray.rs	iconița nu mai există
+src/tray.rs	proprietate necunoscută
+src/tray.rs	rând necunoscut
+src/ui/account_window.rs	Gmail
+src/ui/account_window.rs	Outlook
+src/ui/account_window.rs	Yahoo
+src/ui/attachments.rs	OpenFile
+src/ui/frames.rs	mișcare
+src/ui/frames.rs	mărime
+src/ui/frames.rs	{} arătate, {late} pierdute; între ele {:.1} ms de obicei, 95% sub {:.1}, cel mult {:.1}; firul principal cel mult {:.1} ms
+src/ui/keys.rs	/ · Ctrl F
+src/ui/keys.rs	A · Ctrl Shift R
+src/ui/keys.rs	Ctrl 1 … 9
+src/ui/keys.rs	Ctrl A
+src/ui/keys.rs	Ctrl Enter
+src/ui/keys.rs	Ctrl P
+src/ui/keys.rs	Ctrl Q
+src/ui/keys.rs	Ctrl Shift A
+src/ui/keys.rs	Ctrl Shift U
+src/ui/keys.rs	Ctrl W
+src/ui/keys.rs	Ctrl Z
+src/ui/keys.rs	Delete
+src/ui/keys.rs	Enter
+src/ui/keys.rs	Esc
+src/ui/keys.rs	N · Ctrl N
+src/ui/keys.rs	R · Ctrl R
+src/ui/keys.rs	Shift ↑ ↓
+src/ui/logo.rs	RimiMail
+src/ui/menus.rs	Delete
+src/ui/menus.rs	Enter
+src/ui/menus.rs	Esc
+src/ui/mod.rs	Inter-cyrillic.woff2
+src/ui/mod.rs	Inter-latin-ext.woff2
+src/ui/mod.rs	Inter-latin.woff2
+src/ui/mod.rs	RimiMail
+src/ui/notices.rs	Inter Semi-Bold
+src/ui/notices.rs	RimiMail
+src/ui/paper.rs	Inter Variable, Inter, sans-serif
+src/ui/picking.rs	 (Delete)
+src/ui/picking.rs	Esc
+src/ui/topbar.rs	ActivateAction
+src/ui/web_view.rs	Accept
+src/ui/web_view.rs	Access-Control-Allow-Origin
+src/ui/web_view.rs	Arial
+src/ui/web_view.rs	Cache-Control
+src/ui/web_view.rs	Content-Type
+src/ui/web_view.rs	Copy
+src/ui/web_view.rs	Location
+src/ui/web_view.rs	Mozilla/5.0
+src/ui/web_view.rs	SelectAll
+src/ui/web_view.rs	WebKitWebProc
+src/ui/web_view.rs	const ID={};{SCRIPT}
+src/ui/web_view.rs	mesajul cere prea multă memorie
+src/ui/web_view.rs	mesajul ține procesorul ocupat
+src/ui/web_view.rs	nu se încarcă
+src/ui/window.rs	RimiMail
+src/ui/window.rs	listview.messages {{ padding-top: {height}px; }}
+src/ui/writing.rs	Fwd:
+src/ui/writing.rs	Re:

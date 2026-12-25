@@ -97,7 +97,7 @@ Description: small and fast email client
  inbox, search, filters, snoozing, notifications and an icon in the top bar.
  .
  HTML messages are shown as they were sent, without scripts or cookies.
- Passwords stay in the keyring of the system. The interface is in Romanian.
+ Passwords stay in the keyring of the system.
 EOF
 (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum > DEBIAN/md5sums)
 

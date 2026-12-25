@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use gtk::glib;
 
+use crate::i18n;
 use crate::model::{Kind, Sort};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +75,8 @@ pub struct Settings {
     pub undo_send: u32,
     /// Imaginile din internet se încarcă singure; altfel se cer la fiecare mesaj.
     pub images: bool,
+    /// Limba interfeței, un cod din `i18n::LANGUAGES`; gol = ca sistemul. Se aplică la pornire.
+    pub language: String,
 }
 
 /// Între ce limite rămâne lista, oricât s-ar trage de margine.
@@ -101,6 +104,7 @@ impl Default for Settings {
             moving_colors: true,
             undo_send: 10,
             images: true,
+            language: String::new(),
         }
     }
 }
@@ -127,9 +131,18 @@ impl Settings {
     pub fn load() -> Self {
         let file = glib::KeyFile::new();
         match file.load_from_file(path(), glib::KeyFileFlags::NONE) {
-            Ok(()) => Self::read(&file),
+            Ok(()) => Self::opened(&file),
             Err(_) => Self::default(),
         }
+    }
+
+    /// Fișierele fără limbă sunt din vremea când interfața era doar în română, deci așa rămâne.
+    fn opened(file: &glib::KeyFile) -> Self {
+        let mut settings = Self::read(file);
+        if !file.has_key(GROUP, "language").unwrap_or(false) {
+            settings.language = "ro".to_owned();
+        }
+        settings
     }
 
     fn read(file: &glib::KeyFile) -> Self {
@@ -170,6 +183,7 @@ impl Settings {
             moving_colors: file.boolean(GROUP, "moving-colors").unwrap_or(base.moving_colors),
             undo_send: text("undo-send").parse().ok().filter(|s| UNDO_SENDS.contains(s)).unwrap_or(base.undo_send),
             images: file.boolean(GROUP, "images").unwrap_or(base.images),
+            language: Some(text("language")).filter(|code| i18n::known(code).is_some()).unwrap_or(base.language),
         }
     }
 
@@ -206,6 +220,7 @@ impl Settings {
         file.set_boolean(GROUP, "moving-colors", self.moving_colors);
         file.set_string(GROUP, "undo-send", &self.undo_send.to_string());
         file.set_boolean(GROUP, "images", self.images);
+        file.set_string(GROUP, "language", &self.language);
         if let Some(folder) = self.save_folder.as_ref().and_then(|f| f.to_str()) {
             file.set_string(GROUP, "save-folder", folder);
         }
@@ -232,7 +247,7 @@ mod tests {
         let s = Settings { theme: Theme::Dark, compact: true, mark_read: MarkRead::After2s, background: false, muted: vec![3, 7],
             reveal: Reveal::Nothing, quiet_until: 1_798_000_000, tray: false,
             sort: Sort::Oldest, look: ListLook::Cards, open_groups: vec![Kind::Notification, Kind::Newsletter], collapsed: vec![2], expanded: vec![1, 4], save_folder: Some("/tmp/Poze și acte = 2026 ".into()),
-            list_width: 512, moving_colors: false, undo_send: 0, images: false };
+            list_width: 512, moving_colors: false, undo_send: 0, images: false, language: "pt_BR".into() };
         assert_eq!(Settings::read(&s.write()), s);
         for sort in [Sort::Newest, Sort::Oldest, Sort::Unread, Sort::Sender, Sort::Subject] {
             let s = Settings { sort, ..Default::default() };
@@ -247,8 +262,22 @@ mod tests {
         file.set_string(GROUP, "save-folder", "aici");
         file.set_string(GROUP, "list-width", "lată");
         file.set_string(GROUP, "undo-send", "7");
+        file.set_string(GROUP, "language", "klingon");
         assert_eq!(Settings::read(&file), Settings { muted: vec![1, 2], ..Default::default() });
         file.set_integer(GROUP, "list-width", 9000);
         assert_eq!(Settings::read(&file).list_width, 640);
+    }
+
+    #[test]
+    fn an_older_file_keeps_the_interface_romanian() {
+        let file = glib::KeyFile::new();
+        file.set_string(GROUP, "theme", "dark");
+        assert_eq!(Settings::read(&file).language, "");
+        assert_eq!(Settings::opened(&file), Settings { theme: Theme::Dark, language: "ro".into(), ..Default::default() });
+        // „Ca sistemul” se scrie și el, deci nu se confundă cu un fișier vechi.
+        for language in ["", "de"] {
+            let settings = Settings { language: language.into(), ..Default::default() };
+            assert_eq!(Settings::opened(&settings.write()), settings);
+        }
     }
 }

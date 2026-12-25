@@ -1,0 +1,271 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: RimiMail\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. en: Email client
+#: src/i18n.rs
+msgid "Client de email"
+msgstr ""
+
+#. en: All your email addresses, in one calm place
+#: src/i18n.rs
+msgid "Toate adresele tale de email, într-un singur loc liniștit"
+msgstr ""
+
+#. en: email;e-mail;mail;post;inbox;
+#. cuvinte de căutare, despărțite și încheiate cu „;”
+#: src/i18n.rs
+msgid "email;e-mail;mail;posta;inbox;"
+msgstr ""
+
+#. en: New message
+#: src/i18n.rs
+msgid "Mesaj nou"
+msgstr ""
+
+#. en: Small and fast email client
+#: src/i18n.rs
+msgid "Client de email mic și rapid"
+msgstr ""
+
+#. en: RimiMail keeps all your email addresses in one calm place.
+#: src/i18n.rs
+msgid "RimiMail ține toate adresele tale de email într-un singur loc liniștit."
+msgstr ""
+
+#. en: Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one
+#: src/i18n.rs
+msgid "Mai multe conturi (Gmail, iCloud, Yahoo sau orice server IMAP), împreună sau pe rând"
+msgstr ""
+
+#. en: Three kinds of inbox: simple, in cards, or smart, with people first
+#: src/i18n.rs
+msgid "Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi"
+msgstr ""
+
+#. en: HTML messages shown as they were sent, without scripts or cookies
+#: src/i18n.rs
+msgid "Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri"
+msgstr ""
+
+#. en: Search, filters, snoozing, several messages at once and undo
+#: src/i18n.rs
+msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
+msgstr ""
+
+#. en: Passwords stay in the keyring of the system
+#: src/i18n.rs
+msgid "Parolele stau în inelul de chei al sistemului"
+msgstr ""
+
+#. en: Choosing the kind of inbox
+#: src/i18n.rs
+msgid "Alegerea felului de inbox"
+msgstr ""
+
+#. en: The inbox in cards
+#: src/i18n.rs
+msgid "Inboxul în carduri"
+msgstr ""
+
+#. en: RimiMail is installed as a package: {program}. A copy that is still running must be closed (Ctrl+Q).
+#: src/main.rs
+#, python-brace-format
+msgid "RimiMail e instalat ca pachet: {program}. O copie pornită dinainte trebuie închisă (Ctrl+Q)."
+msgstr ""
+
+#. en: 1 message | {n} messages
+#: src/text.rs
+#, python-brace-format
+msgid "1 mesaj"
+msgid_plural "{n} de mesaje"
+msgstr[0] ""
+
+#. en: 1 attachment | {n} attachments
+#: src/text.rs
+#, python-brace-format
+msgid "1 atașament"
+msgid_plural "{n} de atașamente"
+msgstr[0] ""
+
+#. en: 1 unread | {n} unread
+#: src/text.rs
+#, python-brace-format
+msgid "1 necitit"
+msgid_plural "{n} necitite"
+msgstr[0] ""
+
+#. en: To: {who}
+#: src/text.rs
+#, python-brace-format
+msgid "Către: {who}"
+msgstr ""
+
+#. en: The connection dropped before the server confirmed.
+#: src/text.rs
+msgid "Legătura s-a întrerupt înainte de confirmare."
+msgstr ""
+
+#. en: attach enclos
+#. începuturi de cuvinte care anunță un atașament, cu litere mici, fără semne pe literele latine, despărțite prin spațiu
+#: src/text.rs
+msgctxt "cuvinte"
+msgid "atasa atase anexa anexe"
+msgstr ""
+
+#. en: {size} B
+#: src/text.rs
+#, python-brace-format
+msgid "{size} B"
+msgstr ""
+
+#. en: {size} KB
+#: src/text.rs
+#, python-brace-format
+msgid "{size} KB"
+msgstr ""
+
+#. en: {size} MB
+#: src/text.rs
+#, python-brace-format
+msgid "{size} MB"
+msgstr ""
+
+#. en: (this message is too long; the rest is not shown)
+#: src/text.rs
+msgid "(mesajul e prea lung; restul nu se afișează)"
+msgstr ""
+
+#. en: Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday
+#: src/ui/date.rs
+msgid "luni|marți|miercuri|joi|vineri|sâmbătă|duminică"
+msgstr ""
+
+#. en: Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec
+#: src/ui/date.rs
+msgid "ian.|feb.|mar.|apr.|mai|iun.|iul.|aug.|sept.|oct.|nov.|dec."
+msgstr ""
+
+#. en: {day} {month}
+#: src/ui/date.rs src/ui/month.rs
+#, python-brace-format
+msgid "{day} {month}"
+msgstr ""
+
+#. en: {day} {month} {year}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{day} {month} {year}"
+msgstr ""
+
+#. en: yesterday
+#: src/ui/date.rs
+msgid "ieri"
+msgstr ""
+
+#. en: tomorrow
+#: src/ui/date.rs
+msgid "mâine"
+msgstr ""
+
+#. en: {date}, {time}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{date}, {time}"
+msgstr ""
+
+#. en: Today
+#: src/ui/date.rs
+msgid "Azi"
+msgstr ""
+
+#. en: Tomorrow
+#: src/ui/date.rs
+msgid "Mâine"
+msgstr ""
+
+#. en: In the next few days
+#: src/ui/date.rs
+msgid "În următoarele zile"
+msgstr ""
+
+#. en: Later
+#: src/ui/date.rs
+msgid "Mai târziu"
+msgstr ""
+
+#. en: Yesterday
+#: src/ui/date.rs
+msgid "Ieri"
+msgstr ""
+
+#. en: This week
+#: src/ui/date.rs
+msgid "Săptămâna aceasta"
+msgstr ""
+
+#. en: Older
+#: src/ui/date.rs
+msgid "Mai vechi"
+msgstr ""
+
+#. en: {y}-{m}-{d}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{d}.{m}.{y}"
+msgstr "{y}-{m}-{d}"
+
+#. en: {from}–{to} {month}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{from}–{to} {month}"
+msgstr ""
+
+#. en: {from} – {to}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{from} – {to}"
+msgstr ""
+
+#. en: {weekday}, {date}, {time}
+#: src/ui/date.rs
+#, python-brace-format
+msgid "{weekday}, {date}, {time}"
+msgstr ""
+
+#. en: Previous month
+#: src/ui/month.rs
+msgid "Luna dinainte"
+msgstr ""
+
+#. en: Next month
+#: src/ui/month.rs
+msgid "Luna următoare"
+msgstr ""
+
+#. en: January|February|March|April|May|June|July|August|September|October|November|December
+#: src/ui/month.rs
+msgid "Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie"
+msgstr ""
+
+#. en: {month} {year}
+#: src/ui/month.rs
+#, python-brace-format
+msgid "{month} {year}"
+msgstr ""
+
+#. en: M|T|W|T|F|S|S
+#: src/ui/month.rs
+msgid "L|Ma|Mi|J|V|S|D"
+msgstr ""
+
+#. en: January|February|March|April|May|June|July|August|September|October|November|December
+#. lunile, cum se spun după zi („14 ianuarie”)
+#: src/ui/month.rs
+msgid "ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie"
+msgstr ""

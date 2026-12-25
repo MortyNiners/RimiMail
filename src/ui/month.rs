@@ -1,4 +1,4 @@
-//! Un calendar de o lună, în română și cu săptămâna de luni; cel din GTK urmează limba sistemului.
+//! Un calendar de o lună, în limba interfeței și cu săptămâna de luni; cel din GTK urmează limba sistemului.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -6,12 +6,8 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib::{self, DateTime};
 
+use super::date::item;
 use super::widgets;
-
-const NAMES: [&str; 12] = [
-    "Ianuarie", "Februarie", "Martie", "Aprilie", "Mai", "Iunie", "Iulie", "August", "Septembrie", "Octombrie", "Noiembrie", "Decembrie",
-];
-const DAYS: [&str; 7] = ["L", "Ma", "Mi", "J", "V", "S", "D"];
 
 /// An, lună, zi.
 pub type Day = (i32, i32, i32);
@@ -54,11 +50,11 @@ impl Month {
     pub fn new(today: Day, chosen: Day) -> Rc<Self> {
         let title = widgets::label("", &["t-sender", "tnum"]);
         title.set_hexpand(true);
-        let before = widgets::icon_button("chevron-right", "Luna dinainte");
+        let before = widgets::icon_button("chevron-right", tr!("Luna dinainte"));
         let flip = widgets::icon("chevron-right", 16);
         flip.add_css_class("flip");
         before.set_child(Some(&flip));
-        let after = widgets::icon_button("chevron-right", "Luna următoare");
+        let after = widgets::icon_button("chevron-right", tr!("Luna următoare"));
         let head = widgets::row(4);
         head.set_margin_start(10);
         head.append(&title);
@@ -94,15 +90,18 @@ impl Month {
             self.grid.remove(&child);
         }
         let (year, month) = self.shown.get();
-        self.title.set_text(&format!("{} {year}", NAMES[(month - 1).clamp(0, 11) as usize]));
+        let name = item(tr!("Ianuarie|Februarie|Martie|Aprilie|Mai|Iunie|Iulie|August|Septembrie|Octombrie|Noiembrie|Decembrie"), month);
+        self.title.set_text(&trf!("{month} {year}", month = name, year = year));
         // Un mesaj nu se poate întoarce în trecut.
         self.before.set_sensitive((year, month) > (self.today.0, self.today.1));
-        for (column, name) in (0..).zip(DAYS) {
+        for (column, name) in (0..).zip(tr!("L|Ma|Mi|J|V|S|D").split('|')) {
             let name = widgets::label(name, &["t-meta", "ink-3"]);
             name.set_xalign(0.5);
             self.grid.attach(&name, column, 0, 1, 1);
         }
         let first = first_column(year, month);
+        // traducere: lunile, cum se spun după zi („14 ianuarie”)
+        let after_day = item(tr!("ianuarie|februarie|martie|aprilie|mai|iunie|iulie|august|septembrie|octombrie|noiembrie|decembrie"), month);
         let mut group: Option<gtk::ToggleButton> = None;
         for day in 1..=length(year, month) {
             let date = (year, month, day);
@@ -114,7 +113,7 @@ impl Month {
                 button.add_css_class("today");
             }
             button.set_active(date == self.chosen.get());
-            button.update_property(&[gtk::accessible::Property::Label(&format!("{day} {}", NAMES[(month - 1) as usize].to_lowercase()))]);
+            button.update_property(&[gtk::accessible::Property::Label(&trf!("{day} {month}", day = day, month = after_day))]);
             button.connect_toggled(glib::clone!(#[weak(rename_to = this)] self, move |button| {
                 if button.is_active() && this.chosen.replace(date) != date
                     && let Some(changed) = &*this.changed.borrow()
