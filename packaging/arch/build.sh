@@ -33,7 +33,7 @@ EOF
     box=$(docker create --env SOURCE_DATE_EPOCH --env RIMIMAIL_UPDATES \
         --env RIMIMAIL_MICROSOFT_ID --env RIMIMAIL_GOOGLE_ID --env RIMIMAIL_GOOGLE_SECRET --workdir /home/build/work rimimail-arch-build sh -ec '
         chown -R build .
-        runuser -u build -- sh -ec "makepkg --noconfirm; makepkg --printsrcinfo > .SRCINFO; namcap PKGBUILD ./*.pkg.tar.zst"')
+        runuser -u build -- sh -ec "makepkg --noconfirm; namcap PKGBUILD ./*.pkg.tar.zst"')
     trap 'docker rm --force "$box" >/dev/null; rm -rf "$work"' EXIT
     docker cp "$work/." "$box:/home/build/work"
     docker start --attach "$box" >&2
@@ -42,6 +42,5 @@ fi
 
 mkdir -p dist/arch
 cp "$work"/PKGBUILD "$work/$file.tar.gz" "$work"/*.pkg.tar.zst dist/arch/
-[ ! -f "$work/.SRCINFO" ] || cp "$work/.SRCINFO" dist/arch/
 ls dist/arch/*.pkg.tar.zst
 echo "Dacă foloseai o copie compilată de tine, închide-o (Ctrl+Q), apoi rulează o dată: rimimail --install"
