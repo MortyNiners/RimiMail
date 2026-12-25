@@ -63,6 +63,9 @@ pub enum ComposeError {
     InvalidAddress(String),
 }
 
+/// Partea dinainte de @ trece uneori de cele 64 de semne din standard: la invitațiile din iCloud, de exemplu.
+const MAX_ADDRESS: usize = 254;
+
 /// Verifică o adresă și o întoarce fără spațiile de la capete. Acceptă doar ce
 /// se poate pune fără risc într-o comandă SMTP: ASCII, fără spații, ghilimele,
 /// paranteze sau caractere de control.
@@ -70,7 +73,7 @@ pub fn valid_address(email: &str) -> Option<&str> {
     let email = email.trim();
     let (local, domain) = email.rsplit_once('@')?;
     let local_ok = !local.is_empty()
-        && local.len() <= 64
+        && email.len() <= MAX_ADDRESS
         && local
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-/=?^_`{|}~.".contains(&b));

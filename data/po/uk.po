@@ -1843,6 +1843,11 @@ msgstr ""
 msgid "Unele date diferă."
 msgstr ""
 
+#. en: The file also has other events.
+#: src/ui/invite.rs
+msgid "Fișierul are și alte evenimente."
+msgstr ""
+
 #. en: Organizer: {name}
 #: src/ui/invite.rs
 #, python-brace-format
@@ -1852,6 +1857,12 @@ msgstr ""
 #. en: Untitled event
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
+msgstr ""
+
+#. en: This message comes from {sender}, not from {address}
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Mesajul vine de la {sender}, nu de la {address}"
 msgstr ""
 
 #. en: Event canceled
@@ -1872,6 +1883,11 @@ msgstr ""
 #. en: This event is over
 #: src/ui/invite.rs
 msgid "A trecut"
+msgstr ""
+
+#. en: You can’t reply to this invitation from here
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
 msgstr ""
 
 #. en: Your reply goes to {address}
@@ -1905,7 +1921,7 @@ msgstr ""
 #. en: {name} might go
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă"
+msgid "Poate că {name} participă"
 msgstr ""
 
 #. en: {name} is not going
@@ -1915,7 +1931,7 @@ msgid "{name} nu participă"
 msgstr ""
 
 #. en: {when} ({zone})
-#. ora și fusul orar, când fusul nu e cunoscut
+#. ora și fusul orar
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
@@ -2011,18 +2027,13 @@ msgstr ""
 #. en: {name} might go to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă la „{title}”, {when}."
+msgid "Poate că {name} participă la „{title}”, {when}."
 msgstr ""
 
 #. en: {name} is not going to “{title}”, {when}.
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
-msgstr ""
-
-#. en: You can’t reply to this invitation from here
-#: src/ui/invite.rs
-msgid "La invitația aceasta nu se poate răspunde de aici"
 msgstr ""
 
 #. en: Your reply couldn’t be saved: {error}
@@ -3822,6 +3833,16 @@ msgstr ""
 #. en: Too late: the move has already reached the server
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
+msgstr ""
+
+#. en: The new rule was deleted
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă"
+msgstr ""
+
+#. en: The new rule was deleted, but the messages stay where they were moved
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
 msgstr ""
 
 #. en: Message archived | {n} messages archived
