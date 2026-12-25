@@ -198,6 +198,8 @@ image.turning.open { transform: rotate(90deg); }
 
 /* „Inbox” și felul listei: titlul e buton, iar panoul lui e desenat în list_choice.rs. */
 button.head-name { margin: 0 -8px; padding: 0 8px; border-radius: 10px; color: var(--ink); }
+/* Un titlu lung ajunge ceva mai aproape de butoane. */
+.head-titles { margin-right: -6px; }
 button.head-name:hover { background: var(--lg-hover); }
 .looks { padding: 14px; }
 .looks .ink-3 { color: var(--ink); }

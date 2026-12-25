@@ -4310,7 +4310,7 @@ msgstr "Ordem"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Buscar no remetente, assunto e conteúdo"
+msgstr "Buscar remetente, assunto ou texto"
 
 #. en: Close search
 #: src/ui/window.rs

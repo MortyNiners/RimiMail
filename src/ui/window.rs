@@ -2079,7 +2079,9 @@ impl Window {
         let (drawer, alone) = (self.shell.is_drawer(), self.inner.is_collapsed());
         let width = self.list.probe.width();
         // Marginile și cele patru butoane; apoi butonul dosarelor și cel de închidere, când se văd.
-        let room = width - 184 - 40 * i32::from(drawer) - 36 * i32::from(alone);
+        let room = width - 184 - 40 * i32::from(drawer) - 44 * i32::from(alone);
+        let filtered = self.list.clear.get_visible();
+        let room = if filtered { room - 6 - self.list.clear.measure(gtk::Orientation::Horizontal, -1).1 } else { room };
         let free = self.is_plain_inbox();
         self.list.name.set_can_target(free);
         self.list.name.set_focusable(free);
@@ -2096,12 +2098,22 @@ impl Window {
             ways.extend((counts.unread > 0).then(|| format!("{name} · {}", text::number(counts.unread))));
             ways.extend([long.to_owned(), name.to_owned()]);
             ways
+        } else if filtered {
+            // Lângă „Șterge filtrele” poate rămâne doar numărul sau nimic.
+            let number = Some(self.loaded.get()).filter(|n| *n > 0).map(text::number);
+            std::iter::once(whole).chain(number).chain([String::new()]).collect()
         } else {
             vec![whole, short]
         };
         let label = &self.list.subtitle;
-        let fits = |text: &&String| width == 0 || label.create_pango_layout(Some(text)).pixel_size().0 <= room;
+        let fits = |text: &&String| {
+            let layout = label.create_pango_layout(Some(text));
+            // Cifrele de aceeași lățime vin din CSS, prin atribute.
+            layout.set_attributes(label.layout().attributes().as_ref());
+            width == 0 || layout.pixel_size().0 <= room
+        };
         label.set_text(ways.iter().find(fits).or(ways.last()).map_or("", String::as_str));
+        label.set_visible(!filtered || !label.text().is_empty());
         label.set_tooltip_text(Some(ways[0].as_str()).filter(|t| !t.is_empty()));
     }
 
@@ -2130,8 +2142,8 @@ impl Window {
             widgets::say(&self.window, &messages);
         }
         self.counts.replace(Counts { messages, unread: if told { unread } else { 0 } });
-        self.fit_head();
         self.list.clear.set_visible(filtered);
+        self.fit_head();
     }
 
     /// Aceleași mesaje în aceeași ordine, unele cu alt conținut.
@@ -2622,6 +2634,7 @@ impl ListPane {
         let titles = widgets::column(0);
         titles.set_valign(gtk::Align::Center);
         titles.set_hexpand(true);
+        titles.add_css_class("head-titles");
         let arrow = widgets::icon("chevron-down", 12);
         arrow.set_visible(false);
         let words = widgets::row(4);

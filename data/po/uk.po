@@ -1138,7 +1138,7 @@ msgstr "Збережено о {time}"
 #. en: Couldn’t save the draft
 #: src/ui/composer.rs
 msgid "Ciorna nu s-a putut salva"
-msgstr "Не вдалося зберегти чернетку"
+msgstr "Чернетку не збережено"
 
 #. en: The address “{bad}” is incomplete. Correct it to send the message.
 #: src/ui/composer.rs
@@ -3553,7 +3553,7 @@ msgstr "Пошук виконано й на сервері"
 #: src/ui/sending.rs
 #, python-brace-format
 msgid "Răspunsul pleacă în {seconds} s"
-msgstr "Відповідь буде надіслано через {seconds} с"
+msgstr "Відповідь піде через {seconds} с"
 
 #. en: Sending in {seconds} s
 #: src/ui/sending.rs
@@ -4358,7 +4358,7 @@ msgstr "Сортування"
 #. en: Search sender, subject and content
 #: src/ui/window.rs
 msgid "Caută în expeditor, subiect și conținut"
-msgstr "Пошук за відправником, темою та текстом"
+msgstr "Шукати відправника, тему, текст"
 
 #. en: Close search
 #: src/ui/window.rs
