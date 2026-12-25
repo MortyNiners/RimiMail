@@ -1458,17 +1458,7 @@ impl Store {
     pub fn request_move(&mut self, ids: &[i64], to: Place, undo_until: i64) -> Result<usize> {
         self.for_each(
             ids,
-            "UPDATE messages SET target = ?2, target_folder = ?4, move_after = ?3, busy_since = NULL
-             WHERE id = ?1 AND target IS NULL AND EXISTS (
-                 SELECT 1 FROM folders f WHERE f.id = messages.folder_id AND CASE ?2
-                     WHEN 'delete' THEN f.role IN ('trash', 'junk')
-                     WHEN 'inbox' THEN f.role <> 'inbox' AND (f.role <> 'archive' OR NOT EXISTS (
-                         SELECT 1 FROM messages o JOIN folders g ON g.id = o.folder_id
-                         WHERE g.account_id = f.account_id AND g.role = 'inbox' AND o.target IS NULL
-                           AND o.message_id = messages.message_id AND o.message_id <> ''
-                           AND o.from_addr = messages.from_addr AND o.subject = messages.subject))
-                     WHEN 'folder' THEN f.id <> ?4 AND f.account_id = (SELECT account_id FROM folders WHERE id = ?4)
-                     ELSE f.role <> ?2 END)",
+            REQUEST_MOVE,
             &[&to.id(), &undo_until, &to.folder()],
         )
     }
@@ -1983,7 +1973,6 @@ impl Store {
     // --- reguli ---
 
     /// Regulile, cele mai vechi primele.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn rules(&self) -> Result<Vec<Rule>> {
         let sql = format!("{RULE_SELECT} ORDER BY id");
         let found: Result<Vec<_>> = self.db.prepare(&sql)?.query_map([], rule_from_row)?.collect();
@@ -1992,7 +1981,6 @@ impl Store {
 
     /// Salvează regula și îi întoarce id-ul. Pentru aceeași condiție, la același cont, o mutare o
     /// înlocuiește pe cea de dinainte, întoarsă și ea; salvată din nou, aceea își ia înapoi locul.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn add_rule(&mut self, rule: &Rule) -> Result<(i64, Option<Rule>)> {
         let folder = if let Action::Folder(name) = &rule.action { name.as_str() } else { "" };
         let moves = |action: &str| matches!(action, "folder" | "archive");
@@ -2017,14 +2005,91 @@ impl Store {
         Ok((id, before))
     }
 
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn remove_rule(&self, id: i64) -> Result<()> {
         self.db.execute("DELETE FROM rules WHERE id = ?1", [id])?;
         Ok(())
     }
 
+    /// Mesajele care se văd acum în Inbox și pe care le-ar muta regula: fără cele vechi, găsite doar
+    /// prin căutare, și fără cele din conturile care nu au arhivă, când regula arhivează.
+    pub fn covered(&self, rule: &Rule) -> Result<Vec<i64>> {
+        let sql = format!(
+            "SELECT m.id, m.from_name, m.from_addr, m.subject FROM messages m JOIN folders f ON f.id = m.folder_id
+             WHERE f.role = 'inbox' AND m.target IS NULL AND NOT m.asleep{IN_WINDOW} AND (?1 IS NULL OR f.account_id = ?1)
+               AND (NOT ?2 OR EXISTS (SELECT 1 FROM folders a WHERE a.account_id = f.account_id AND a.role = 'archive' AND a.listed))"
+        );
+        let mut stmt = self.db.prepare(&sql)?;
+        let mut rows = stmt.query(params![rule.account, rule.action == Action::Archive])?;
+        let mut found = Vec::new();
+        while let Some(r) = rows.next()? {
+            if rule.matches(r.get_ref(1)?.as_str()?, r.get_ref(2)?.as_str()?, r.get_ref(3)?.as_str()?) {
+                found.push(r.get(0)?);
+            }
+        }
+        Ok(found)
+    }
+
+    /// Aplică regulile mesajelor abia salvate în Inbox. `archive`: contul are arhivă. Toate semnele
+    /// se adună, dar dintre mutări câștigă regula cea mai veche. O regulă al cărei dosar lipsește nu
+    /// face nimic. Întoarce câte mesaje s-au schimbat.
+    pub fn apply_rules(&mut self, folder_id: i64, uids: &[u32], archive: bool, now: i64) -> Result<usize> {
+        let rules = self.rules()?;
+        if rules.is_empty() || uids.is_empty() {
+            return Ok(0);
+        }
+        let Some(FolderState { account_id, .. }) = self.folder_state(folder_id)? else { return Ok(0) };
+        let tx = self.write()?;
+        let mut able = Vec::new();
+        for rule in rules.iter().filter(|r| r.account.is_none_or(|a| a == account_id)) {
+            let place = match &rule.action {
+                Action::Seen | Action::Star => None,
+                Action::Archive if archive => Some(Place::Archive),
+                Action::Archive => continue,
+                Action::Folder(name) => {
+                    let sql = "SELECT id FROM folders WHERE account_id = ?1 AND name = ?2 AND listed AND role = 'other'";
+                    let Some(id) = tx.query_row(sql, params![account_id, name], |r| r.get(0)).optional()? else { continue };
+                    Some(Place::Folder(id))
+                }
+            };
+            able.push((rule, place));
+        }
+        let mut changed = 0;
+        for uid in uids {
+            let mail = tx
+                .prepare_cached(
+                    "SELECT id, from_name, from_addr, subject, date, message_id
+                     FROM messages WHERE folder_id = ?1 AND uid = ?2 AND target IS NULL",
+                )?
+                .query_row(params![folder_id, uid], |r| {
+                    let text = |n| r.get::<_, String>(n);
+                    Ok((r.get::<_, i64>(0)?, text(1)?, text(2)?, text(3)?, r.get::<_, i64>(4)?, text(5)?))
+                })
+                .optional()?;
+            let Some((id, name, address, subject, date, message_id)) = mail else { continue };
+            let fits = |rule: &Rule| rule.reaches(date, now) && rule.matches(&name, &address, &subject);
+            let due: Vec<_> = able.iter().filter(|(rule, _)| fits(rule)).collect();
+            let key = if message_id.is_empty() { format!("{date}|{address}|{subject}") } else { message_id };
+            if due.is_empty() || !first_time_ruled(&tx, account_id, &key, now)? {
+                continue;
+            }
+            for (rule, _) in &due {
+                let mark = match rule.action {
+                    Action::Seen => Mark::Seen,
+                    Action::Star => Mark::Flagged,
+                    Action::Folder(_) | Action::Archive => continue,
+                };
+                tx.execute(&format!("UPDATE messages SET want_{} = 1 WHERE id = ?1", column(mark)), [id])?;
+            }
+            if let Some(place) = due.iter().find_map(|(_, place)| *place) {
+                tx.execute(REQUEST_MOVE, params![id, place.id(), now, place.folder()])?;
+            }
+            changed += 1;
+        }
+        tx.commit()?;
+        Ok(changed)
+    }
+
     /// Uită mesajele de care s-au ocupat regulile înainte de `before`.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn forget_ruled(&self, before: i64) -> Result<usize> {
         self.db.execute("DELETE FROM ruled WHERE at < ?1", [before])
     }
@@ -2408,6 +2473,20 @@ fn account_from_row(r: &Row) -> Result<Account> {
     })
 }
 
+/// Cererea de mutare a mesajului ?1; vezi `Store::request_move`.
+const REQUEST_MOVE: &str =
+    "UPDATE messages SET target = ?2, target_folder = ?4, move_after = ?3, busy_since = NULL
+     WHERE id = ?1 AND target IS NULL AND EXISTS (
+         SELECT 1 FROM folders f WHERE f.id = messages.folder_id AND CASE ?2
+             WHEN 'delete' THEN f.role IN ('trash', 'junk')
+             WHEN 'inbox' THEN f.role <> 'inbox' AND (f.role <> 'archive' OR NOT EXISTS (
+                 SELECT 1 FROM messages o JOIN folders g ON g.id = o.folder_id
+                 WHERE g.account_id = f.account_id AND g.role = 'inbox' AND o.target IS NULL
+                   AND o.message_id = messages.message_id AND o.message_id <> ''
+                   AND o.from_addr = messages.from_addr AND o.subject = messages.subject))
+             WHEN 'folder' THEN f.id <> ?4 AND f.account_id = (SELECT account_id FROM folders WHERE id = ?4)
+             ELSE f.role <> ?2 END)";
+
 const RULE_SELECT: &str = "SELECT id, field, value, action, folder, account_id, created FROM rules";
 
 /// None: o regulă pe care această versiune nu o cunoaște, deci nu o aplică.
@@ -2419,7 +2498,6 @@ fn rule_from_row(r: &Row) -> Result<Option<Rule>> {
 }
 
 /// Notează, odată cu acțiunea ei, că o regulă s-a ocupat de mesaj. False: se mai întâmplase.
-#[cfg_attr(not(test), expect(dead_code))]
 fn first_time_ruled(tx: &Transaction, account_id: i64, mail: &str, now: i64) -> Result<bool> {
     let sql = "INSERT INTO ruled (account_id, mail, at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING";
     Ok(tx.prepare_cached(sql)?.execute(params![account_id, mail, now])? > 0)
@@ -3414,6 +3492,101 @@ mod tests {
         assert_eq!(s.rules().unwrap(), [all]); // cea pentru toate conturile rămâne
         assert_eq!(s.forget_ruled(i64::MAX).unwrap(), 0);
         assert_sound(&s.db);
+    }
+
+    const NOW: i64 = 100 * 86_400;
+
+    /// Un cont cu dosarele „Facturi” și „Casa”, și regulile date, făcute acum o zi.
+    fn with_rules(rules: &[(&str, Action)]) -> (Store, i64, Vec<i64>) {
+        let mut s = Store::in_memory();
+        let list = [("Arhiva", Role::Archive), ("Facturi", Role::Other), ("Casa", Role::Other)];
+        let (a, ids) = with_folders(&mut s, "a@example.com", &list);
+        for (value, action) in rules {
+            let account = matches!(action, Action::Folder(_)).then_some(a);
+            let rule = Rule { id: 0, field: Field::From, value: (*value).into(), action: action.clone(), account, created: NOW - 86_400 };
+            s.add_rule(&rule).unwrap();
+        }
+        (s, a, ids)
+    }
+
+    /// Sosește un mesaj de la ana@x.ro; întoarce câte au schimbat regulile.
+    fn arrives(s: &mut Store, inbox: i64, uid: u32, id: &str, date: i64) -> usize {
+        let h = Header { from_addr: "ana@x.ro".into(), date, ..with_id(uid, "Factura", id) };
+        s.insert_headers(inbox, &[h]).unwrap();
+        s.apply_rules(inbox, &[uid], true, NOW).unwrap()
+    }
+
+    #[test]
+    fn the_oldest_move_wins_and_marks_add_up() {
+        let folder = |name: &str| Action::Folder(name.into());
+        let (mut s, _, ids) = with_rules(&[
+            ("@x.ro", Action::Star), ("ana@x.ro", folder("Casa")), ("ana", folder("Facturi")), ("@x.ro", Action::Archive), ("ana", Action::Seen),
+        ]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW), 1);
+        assert_eq!(s.move_targets(ids[0]).unwrap(), [Place::Folder(ids[3])]);
+        assert_eq!((s.wanted(ids[0], Mark::Seen, true).unwrap(), s.wanted(ids[0], Mark::Flagged, true).unwrap()), (vec![1], vec![1]));
+        assert!(s.by_uid(ids[0], &[1]).unwrap().is_empty()); // nu se anunță
+        assert_eq!(s.claim_moves(ids[0], Place::Folder(ids[3]), NOW).unwrap(), [(1, Copying::No)]); // pleacă imediat
+        assert_sound(&s.db);
+    }
+
+    #[test]
+    fn rules_leave_old_mail_and_handle_each_once() {
+        let (mut s, a, ids) = with_rules(&[("ana@x.ro", Action::Archive)]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW - 2 * 86_400), 0); // dinainte de regulă
+        s.db.execute("UPDATE rules SET created = 0", []).unwrap();
+        assert_eq!(arrives(&mut s, ids[0], 2, "m2", NOW - 31 * 86_400), 0);
+        for (uid, id) in [(3, "m3"), (4, "")] {
+            assert_eq!(arrives(&mut s, ids[0], uid, id, NOW), 1);
+            s.confirm_move(ids[0], &[uid]).unwrap();
+            // Readus de utilizator, cu alt uid.
+            assert_eq!(arrives(&mut s, ids[0], uid + 10, id, NOW), 0);
+        }
+        assert_eq!(s.move_targets(ids[0]).unwrap(), []);
+        // Regula altui cont nu privește mesajul.
+        let other = s.add_account(&account("b@example.com")).unwrap();
+        s.db.execute("UPDATE rules SET account_id = ?1", [other]).unwrap();
+        assert_eq!(arrives(&mut s, ids[0], 20, "m20", NOW), 0);
+        s.remove_account(a).unwrap();
+        assert_eq!(s.forget_ruled(i64::MAX).unwrap(), 0);
+        assert_sound(&s.db);
+    }
+
+    #[test]
+    fn a_rule_without_its_folder_waits() {
+        let (mut s, a, ids) = with_rules(&[("ana@x.ro", Action::Folder("Facturi".into()))]);
+        let only = |role| [listed("Arhiva", Role::Archive), listed("Facturi", role)];
+        s.set_folders(a, &only(Role::Other)[..1]).unwrap();
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW), 0);
+        s.set_folders(a, &only(Role::Trash)).unwrap(); // un dosar devenit Coș nu primește nimic
+        assert_eq!(s.apply_rules(ids[0], &[1], true, NOW).unwrap(), 0);
+        s.set_folders(a, &only(Role::Other)).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[1], true, NOW).unwrap(), 1); // nu fusese socotit rezolvat
+        // Fără arhivă, regula care arhivează tace.
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", Action::Archive)]);
+        s.insert_headers(ids[0], &[Header { from_addr: "ana@x.ro".into(), date: NOW, ..with_id(1, "x", "m1") }]).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[1], false, NOW).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_new_rule_knows_what_is_already_there() {
+        let (mut s, a, ids) = with_rules(&[]);
+        let b = s.add_account(&account("b@example.com")).unwrap();
+        let inbox = s.folder(b, "INBOX").unwrap().id;
+        for (n, folder) in [ids[0], ids[0], ids[1], inbox].into_iter().enumerate() {
+            let from = if n == 1 { "dan@x.ro" } else { "ana@x.ro" };
+            s.insert_headers(folder, &[Header { from_addr: from.into(), ..header(n as u32 + 1, "x", "s") }]).unwrap();
+        }
+        let rule = |action, account| Rule { id: 0, field: Field::From, value: "ANA@x.ro".into(), action, account, created: NOW };
+        assert_eq!(s.covered(&rule(Action::Folder("Casa".into()), Some(a))).unwrap(), [1]);
+        assert_eq!(s.covered(&rule(Action::Archive, None)).unwrap(), [1]); // al doilea cont nu are arhivă
+        assert_eq!(s.covered(&rule(Action::Star, None)).unwrap(), [1, 4]);
+        // Un mesaj vechi, găsit doar prin căutare, nu se vede în Inbox și rămâne la locul lui.
+        s.db.execute("UPDATE folders SET uid_validity = 7 WHERE id = ?1", [ids[0]]).unwrap();
+        assert!(s.insert_found(ids[0], 7, &[Header { from_addr: "ana@x.ro".into(), ..header(9, "x", "s") }], NOW).unwrap());
+        assert_eq!(s.covered(&rule(Action::Star, None)).unwrap(), [1, 4]);
+        s.request_move(&[1], Place::Archive, 9).unwrap();
+        assert_eq!(s.covered(&rule(Action::Archive, None)).unwrap(), [0; 0]);
     }
 
     fn letter(uid: u32, from: &str, subject: &str, signals: Signals) -> Header {

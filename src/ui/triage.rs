@@ -11,11 +11,12 @@ use super::window::{Window, or_default};
 use crate::engine::{self, Command};
 use crate::imap::MailError;
 use crate::model::{Kind, Mark, Message, Place, Role};
+use crate::rules::Rule;
 use crate::text;
 
 /// Cât se poate anula o mutare. Mai mult decât stă mesajul de pe ecran, ca un clic
 /// în ultima clipă să mai prindă.
-const UNDO_SECONDS: i64 = 7;
+pub(super) const UNDO_SECONDS: i64 = 7;
 
 /// O schimbare care se mai poate anula.
 pub(super) struct Undo {
@@ -34,6 +35,8 @@ pub(super) enum Undone {
     Snooze(Vec<(i64, Option<i64>)>),
     /// Grupul ales pentru o adresă, cu cel de dinainte.
     Kind(String, Option<Kind>),
+    /// O regulă nouă, cea pe care a înlocuit-o și mesajele mutate odată cu ea, ca la `Move`.
+    Rule { id: i64, before: Option<Rule>, moved: (Vec<i64>, usize, Option<i64>) },
 }
 
 impl Window {
@@ -288,6 +291,10 @@ impl Window {
             Undone::Mark(ids, mark, on) => return self.mark(&ids, mark, !on),
             Undone::Snooze(before) => return self.undo_snooze(&before),
             Undone::Kind(address, before) => return self.undo_kind(&address, before),
+            Undone::Rule { id, before, moved } => {
+                self.undo_rule(id, before.as_ref());
+                moved
+            }
         };
         let undone = or_default(self.store.borrow_mut().undo_move(&ids));
         if undone < moved {

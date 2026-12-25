@@ -40,6 +40,7 @@ use crate::invite::Answer;
 use crate::login::Login;
 use crate::model::{Account, Filter, Folder, Kind, Mark, Message, Role, Scope, Sort};
 use crate::provider::Provider;
+use crate::rules::Rule;
 use crate::settings::{ListLook, Settings, Theme};
 use crate::store::Store;
 use crate::tray::Tray;
@@ -2522,6 +2523,24 @@ impl preferences::Host for Bridge {
     fn remove(&self, account: i64, parent: &gtk::Widget) {
         if let Some(window) = self.0.upgrade() {
             window.confirm_removal(account, parent);
+        }
+    }
+
+    fn folders(&self) -> Vec<Folder> {
+        self.0.upgrade().map(|w| w.folders.borrow().clone()).unwrap_or_default()
+    }
+
+    fn rules(&self) -> Vec<Rule> {
+        self.0.upgrade().map(|w| or_default(w.store.borrow().rules())).unwrap_or_default()
+    }
+
+    fn add_rule(&self, rule: &Rule) -> bool {
+        self.0.upgrade().is_some_and(|w| or_default(w.store.borrow_mut().add_rule(rule).map(|_| true)))
+    }
+
+    fn remove_rule(&self, id: i64) {
+        if let Some(window) = self.0.upgrade() {
+            or_default(window.store.borrow().remove_rule(id));
         }
     }
 

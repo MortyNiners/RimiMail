@@ -34,6 +34,7 @@ mod previews;
 mod reader;
 mod rich_view;
 mod row;
+mod rules;
 mod sections;
 mod seeking;
 mod segments;

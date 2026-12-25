@@ -23,6 +23,8 @@ is available in several languages and follows the system language.
   citite.
 - **Triere rapidă**: arhivare, mutare, amânare, spam, mai multe mesaje deodată, tragere pe un dosar, toate cu
   „Anulează”.
+- **Reguli simple** pentru mesajele noi: după expeditor sau subiect, le mută, le arhivează, le marchează citite sau le
+  pune o stea. Lucrează cât RimiMail e pornit și nu șterg nimic.
 - **Căutare și filtre**, într-un dosar sau în toate, inclusiv în mesajele vechi rămase doar pe server.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.

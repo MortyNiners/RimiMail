@@ -24,6 +24,11 @@ pub fn folded(text: &str) -> String {
     text.chars().filter(|c| !('\u{300}'..='\u{36F}').contains(c)).map(fold).collect()
 }
 
+/// `part` apare oriunde în text, indiferent de majuscule și de semne.
+pub fn contains(text: &str, part: &str) -> bool {
+    folded(text).contains(&folded(part))
+}
+
 /// Un semn chinezesc sau japonez: acolo cuvintele se scriu fără spații între ele.
 pub fn unspaced(c: char) -> bool {
     matches!(c, '\u{3005}'..='\u{3007}' | '\u{3040}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}'

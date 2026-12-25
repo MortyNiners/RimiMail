@@ -85,6 +85,10 @@ impl Window {
             let (spot, message) = (spot.clone(), message.clone());
             about.push(entry("layers", tr!("Grupul expeditorului…"), "", move |w| w.show_kinds(&message, w.reader(&spot).more.upcast_ref(), None)));
         }
+        if self.rule_sender(message).is_some() {
+            let (spot, message) = (spot.clone(), message.clone());
+            about.push(entry("folder-input", tr!("Mută mereu de la expeditor…"), "", move |w| w.show_rule_places(&message, w.reader(&spot).more.upcast_ref(), None)));
+        }
         let mut show = Vec::new();
         if matches!(spot, Spot::Main) {
             show.push(entry("app-window", tr!("Deschide în fereastra lui"), "Enter", move |w| w.open_window(id)));
@@ -197,6 +201,10 @@ impl Window {
         if let [message] = messages && self.smart() && smart::has_kind(message) {
             let message = message.clone();
             moves.push(entry("layers", tr!("Grupul expeditorului…"), "", move |w| w.show_kinds(&message, w.list.widget.upcast_ref(), Some(at))));
+        }
+        if let [message] = messages && self.rule_sender(message).is_some() {
+            let message = message.clone();
+            moves.push(entry("folder-input", tr!("Mută mereu de la expeditor…"), "", move |w| w.show_rule_places(&message, w.list.widget.upcast_ref(), Some(at))));
         }
         moves.push(entry(trash.icon, trash.title, "Delete", triage(places::trash)));
         let picks = if many {
