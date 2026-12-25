@@ -408,9 +408,7 @@ impl MessageRow {
         highlight(&w.sender, &person, query);
         highlight(&w.subject, &subject_or_placeholder(&h.subject), query);
         highlight(&w.snippet, &message.preview, query);
-        // În „Amânate” se vede când se întoarce; în rest, ora după care stă în listă.
-        let time = date::now().map(|now| if context.waiting { date::ahead(message.when(), &now) } else { date::short(message.when(), &now) });
-        w.time.set_text(&time.unwrap_or_default());
+        w.time.set_text(&when(message, context.waiting));
 
         motion::show_unread(&w.unread, message.id, !h.flags.seen);
         w.answered.set_visible(h.flags.answered);
@@ -466,6 +464,32 @@ pub fn key(widget: &gtk::Widget) -> Option<u64> {
 
 /// Colțul din stânga sus al rândului, unde clicul bifează.
 const TICK_ZONE: (f64, f64) = (30.0, 40.0);
+
+/// În „Amânate” se vede când se întoarce; în rest, ora după care stă în listă.
+fn when(message: &Message, waiting: bool) -> String {
+    let time = date::now().map(|now| if waiting { date::ahead(message.when(), &now) } else { date::short(message.when(), &now) });
+    time.unwrap_or_default()
+}
+
+/// Ce aude cine folosește un cititor de ecran: tot ce se vede pe rând, în afară de fragment.
+fn spoken(message: &Message, context: &Context, time: &str) -> String {
+    let flags = &message.header.flags;
+    let mut words = vec![person(message), subject_or_placeholder(&message.header.subject), time.to_owned()];
+    let signs = [
+        (flags.flagged, tr!("Cu stea")),
+        (message.header.has_attachments, tr!("Are atașament")),
+        (flags.answered, tr!("Ai răspuns")),
+        (message.snoozed.is_some() && !context.waiting, tr!("Amânat")),
+    ];
+    words.extend(signs.iter().filter(|(on, _)| *on).map(|(_, sign)| (*sign).to_owned()));
+    // traducere: pe rândul unui mesaj, pentru cititorul de ecran: dosarul în care stă
+    words.extend(context.folder.as_ref().map(|folder| trf!("în {folder}", folder = folder)));
+    // traducere: pe rândul unui mesaj, pentru cititorul de ecran
+    words.extend(context.account.as_ref().map(|account| trf!("contul {account}", account = account.settings.name)));
+    words.retain(|word| !word.is_empty());
+    let words = words.join(", ");
+    if flags.seen { words } else { format!("{} {words}", tr!("Necitit.")) }
+}
 
 fn ticked_words(ticked: Option<bool>) -> &'static str {
     if ticked == Some(true) { tr!("Bifat") } else { "" }
@@ -549,9 +573,7 @@ pub fn factory(
             row.bind(message, &context);
             set_class(row.upcast_ref::<gtk::Widget>(), "tail", data.tail);
             item.set_accessible_description(ticked_words(context.ticked));
-            let words = format!("{}, {}", person(message), subject_or_placeholder(&message.header.subject));
-            let words = if message.header.flags.seen { words } else { format!("{} {words}", tr!("Necitit.")) };
-            item.set_accessible_label(&words);
+            item.set_accessible_label(&spoken(message, &context, &when(message, context.waiting)));
         }
     });
     let filler = glib::clone!(#[strong] fill, move |item: &gtk::ListItem| -> Option<Box<dyn Fn()>> {
@@ -572,9 +594,12 @@ pub fn factory(
         let click = gtk::GestureClick::new();
         click.connect_released(glib::clone!(#[weak] row, #[strong] clicked, move |gesture, _, x, y| {
             let held = gesture.current_event_state();
+            // Bifa se vede doar cu mouse-ul deasupra; cu degetul, apăsarea lungă începe selecția.
+            let finger = gesture.current_sequence().is_some();
+            let on_tick = row.on_tick(x, y) && (!finger || row.imp().picking.get());
             let what = match () {
                 () if held.contains(gdk::ModifierType::SHIFT_MASK) => Click::Range,
-                () if held.contains(gdk::ModifierType::CONTROL_MASK) || row.on_tick(x, y) => Click::Tick,
+                () if held.contains(gdk::ModifierType::CONTROL_MASK) || on_tick => Click::Tick,
                 () => Click::Row,
             };
             // Altfel lista ar alege rândul, deci s-ar deschide mesajul.
@@ -721,4 +746,42 @@ pub fn person(message: &Message) -> String {
 pub fn subject_or_placeholder(subject: &str) -> String {
     let subject = text::header_line(subject, 500);
     if subject.is_empty() { tr!("(fără subiect)").to_owned() } else { subject }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Header;
+
+    fn message(seen: bool, subject: &str) -> Message {
+        let mut header = Header { from_name: "Ana Pop".into(), from_addr: "ana@example.com".into(), subject: subject.into(), ..Default::default() };
+        header.flags.seen = seen;
+        Message { id: 7, account_id: 1, folder_id: 1, role: Role::Inbox, header, preview: String::new(), snoozed: None, kind: Default::default() }
+    }
+
+    #[test]
+    fn a_row_is_spoken_as_it_is_seen() {
+        let plain = Context::default();
+        assert_eq!(spoken(&message(true, "Raport"), &plain, "14:32"), "Ana Pop, Raport, 14:32");
+        assert_eq!(spoken(&message(false, "Raport"), &plain, "14:32"), "Necitit. Ana Pop, Raport, 14:32");
+        assert_eq!(spoken(&message(true, ""), &plain, "ieri"), "Ana Pop, (fără subiect), ieri");
+    }
+
+    #[test]
+    fn all_the_signs_are_spoken() {
+        let mut m = message(false, "Raport");
+        (m.header.flags.flagged, m.header.flags.answered, m.header.has_attachments, m.snoozed) = (true, true, true, Some(1));
+        let place = Context { folder: Some("Arhivă".into()), ..Default::default() };
+        assert_eq!(spoken(&m, &place, "14:32"), "Necitit. Ana Pop, Raport, 14:32, Cu stea, Are atașament, Ai răspuns, Amânat, în Arhivă");
+        // În „Amânate” toate sunt amânate.
+        let waiting = Context { waiting: true, ..Default::default() };
+        assert_eq!(spoken(&m, &waiting, "mâine, 08:00"), "Necitit. Ana Pop, Raport, mâine, 08:00, Cu stea, Are atașament, Ai răspuns");
+    }
+
+    #[test]
+    fn a_draft_is_spoken_by_its_recipient() {
+        let mut m = message(true, "Raport");
+        (m.role, m.header.recipients) = (Role::Drafts, "bob@example.com".into());
+        assert_eq!(spoken(&m, &Context::default(), "14:32"), "Către: bob@example.com, Raport, 14:32");
+    }
 }

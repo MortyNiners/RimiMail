@@ -1689,6 +1689,10 @@ msgid "Dosarele din bara laterală"
 msgstr "Sidebar folders"
 
 #: src/ui/keys.rs
+msgid "Dosare, listă, mesaj"
+msgstr "Folders, list, message"
+
+#: src/ui/keys.rs
 msgid "Alt fel de listă în Inbox"
 msgstr "Change the inbox layout"
 
@@ -2360,16 +2364,16 @@ msgid "Deschide setările"
 msgstr "Open settings"
 
 #: src/ui/preferences.rs
-msgid "Nu am găsit Setările sistemului"
-msgstr "Couldn’t find the system Settings"
-
-#: src/ui/preferences.rs
 msgid "Oprite în Setările sistemului"
 msgstr "Turned off in the system Settings"
 
 #: src/ui/preferences.rs
 msgid "GNOME nu arată nicio notificare de la RimiMail."
 msgstr "GNOME doesn’t show any notifications from RimiMail."
+
+#: src/ui/preferences.rs
+msgid "Nu am găsit Setările sistemului"
+msgstr "Couldn’t find the system Settings"
 
 #: src/ui/preferences.rs
 msgid "Pornește din nou"
@@ -2673,13 +2677,25 @@ msgstr "Replied"
 msgid "Are atașament"
 msgstr "Has attachment"
 
+#. pe rândul unui mesaj, pentru cititorul de ecran: dosarul în care stă
 #: src/ui/row.rs
-msgid "Bifat"
-msgstr "Selected"
+#, python-brace-format
+msgid "în {folder}"
+msgstr "in {folder}"
+
+#. pe rândul unui mesaj, pentru cititorul de ecran
+#: src/ui/row.rs
+#, python-brace-format
+msgid "contul {account}"
+msgstr "{account} account"
 
 #: src/ui/row.rs
 msgid "Necitit."
 msgstr "Unread."
+
+#: src/ui/row.rs
+msgid "Bifat"
+msgstr "Selected"
 
 #: src/ui/row.rs
 msgid "Expeditor necunoscut"
@@ -3136,8 +3152,9 @@ msgstr[0] "Star removed from the message"
 msgstr[1] "Star removed from {n} messages"
 
 #: src/ui/web_view.rs
-msgid "Copiază adresa linkului"
-msgstr "Copy link address"
+#, python-brace-format
+msgid "Copiază {link}"
+msgstr "Copy {link}"
 
 #: src/ui/web_view.rs
 msgid "Copiază imaginea"

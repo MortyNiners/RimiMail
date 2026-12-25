@@ -249,6 +249,8 @@ pub struct Sidebar {
     folders: RefCell<Vec<Folder>>,
     own: Cell<Own>,
     states: RefCell<HashMap<i64, State>>,
+    /// Titlurile conturilor, pe care se poate ajunge cu Tab.
+    heads: RefCell<Vec<(i64, gtk::Button)>>,
     /// Starea fiecărui cont, lângă numele lui.
     notes: RefCell<HashMap<i64, gtk::Box>>,
     collapsed: RefCell<BTreeSet<i64>>,
@@ -341,6 +343,7 @@ impl Sidebar {
             folders: RefCell::default(),
             own: Cell::default(),
             states: RefCell::default(),
+            heads: RefCell::default(),
             notes: RefCell::default(),
             collapsed: RefCell::default(),
             expanded: RefCell::default(),
@@ -370,6 +373,12 @@ impl Sidebar {
             button.set_active(true);
             self.switched.set(false);
         }
+    }
+
+    /// Duce focusul pe dosarul ales.
+    pub fn focus(&self) -> bool {
+        let chosen = self.items.borrow().iter().find(|i| i.view == self.selected.get()).map(|i| i.button.clone());
+        chosen.is_some_and(|button| button.is_mapped() && button.grab_focus()) || self.widget.child_focus(gtk::DirectionType::TabForward)
     }
 
     /// Al câtelea element care se vede, pentru Ctrl+1…9. Întoarce false dacă nu există.
@@ -425,6 +434,7 @@ impl Sidebar {
         widgets::remove_children(&self.sections);
         self.items.borrow_mut().clear();
         self.others.borrow_mut().clear();
+        self.heads.borrow_mut().clear();
         self.notes.borrow_mut().clear();
         for section in sections {
             self.sections.append(&self.section(section, sections.len() == 1));
@@ -482,6 +492,7 @@ impl Sidebar {
             }));
             spring_open(&title, &items);
             head.append(&title);
+            self.heads.borrow_mut().push((id, title));
             folded = Some(items);
         }
         let note = widgets::row(0);
@@ -588,6 +599,13 @@ impl Sidebar {
             this.open_menu(spot, gesture.widget().as_ref(), (x, y));
         }));
         widget.add_controller(click);
+        // Cu degetul, o apăsare lungă.
+        let long = gtk::GestureLongPress::builder().touch_only(true).build();
+        long.connect_pressed(glib::clone!(#[weak(rename_to = this)] self, move |gesture, x, y| {
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+            this.open_menu(spot, gesture.widget().as_ref(), (x, y));
+        }));
+        widget.add_controller(long);
     }
 
     /// Rândurile se refac când se schimbă dosarele, deci meniul se leagă de bară.
@@ -598,11 +616,12 @@ impl Sidebar {
         }
     }
 
-    /// Tasta Menu pe un dosar. Întoarce false când focusul e în altă parte.
+    /// Tasta Menu pe un dosar sau pe numele unui cont. Întoarce false când focusul e în altă parte.
     pub fn show_menu_at_focus(&self) -> bool {
-        let focused = self.items.borrow().iter().find(|i| i.button.has_focus()).map(|i| (i.view, i.button.clone()));
-        let Some((view, button)) = focused else { return false };
-        self.open_menu(Spot::View(view), Some(button.upcast_ref()), (32.0, f64::from(button.height()) / 2.0));
+        let item = self.items.borrow().iter().find(|i| i.button.has_focus()).map(|i| (Spot::View(i.view), i.button.clone().upcast()));
+        let head = || self.heads.borrow().iter().find(|(_, title)| title.has_focus()).map(|(id, title)| (Spot::Account(*id), title.clone().upcast()));
+        let Some((spot, button)): Option<(Spot, gtk::Widget)> = item.or_else(head) else { return false };
+        self.open_menu(spot, Some(&button), (32.0, f64::from(button.height()) / 2.0));
         true
     }
 
@@ -611,6 +630,7 @@ impl Sidebar {
         for item in self.items.borrow().iter() {
             let (n, unread, tooltip) = count(item.view, &folders, self.own.get());
             item.count.set(n);
+            item.button.update_property(&[gtk::accessible::Property::Label(&spoken(&item.title, n, unread))]);
             if unread {
                 item.button.add_css_class("unread");
             } else {
@@ -681,6 +701,14 @@ impl Sidebar {
     }
 }
 
+/// Numele unui dosar pentru cititorul de ecran: un ToggleButton nu și-l ia din ce e în el.
+fn spoken(title: &str, n: u32, unread: bool) -> String {
+    match n as usize {
+        0 => title.to_owned(),
+        n => format!("{title}, {}", if unread { text::unread(n) } else { text::messages(n) }),
+    }
+}
+
 /// Iconiță, nume și loc pentru număr.
 fn line(icon: &Icon, title: &str) -> (gtk::Box, Counter) {
     let label = widgets::label(title, &["t-ui"]);
@@ -696,6 +724,8 @@ fn line(icon: &Icon, title: &str) -> (gtk::Box, Counter) {
 }
 
 fn set_open(title: &gtk::Button, list: &gtk::Revealer, open: bool) {
+    // GtkRevealer nu ține cont singur de „Reduce mișcarea”.
+    list.set_transition_duration(if motion::enabled() { motion::FOLD } else { 0 });
     list.set_reveal_child(open);
     if open {
         title.add_css_class("open");
@@ -815,6 +845,14 @@ mod tests {
         assert_eq!(count(of(Role::Drafts), &folders, Own { drafts: 9, snoozed: 4 }), (1500, false, "2 necitite din 1.500".into()));
         assert_eq!(count(of(Role::Trash), &folders, Own { drafts: 9, snoozed: 4 }).0, 0);
         assert_eq!(count(View::Inbox(accounts[1].id), &folders, Own { drafts: 9, snoozed: 4 }), (0, false, "10 mesaje".into()));
+    }
+
+    #[test]
+    fn a_folder_is_spoken_with_its_number() {
+        assert_eq!(spoken("Inbox", 0, false), "Inbox");
+        assert_eq!(spoken("Inbox", 1, true), "Inbox, 1 necitit");
+        assert_eq!(spoken("Inbox", 25, true), "Inbox, 25 necitite");
+        assert_eq!(spoken("Ciorne", 3, false), "Ciorne, 3 mesaje");
     }
 
     #[test]

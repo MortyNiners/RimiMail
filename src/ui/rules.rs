@@ -191,7 +191,7 @@ impl Page {
             deed: RefCell::default(),
         });
         let form = widgets::column(12);
-        form.append(&widgets::label(tr!("Regulă nouă"), &["t-section", "ink-3"]));
+        form.append(&widgets::heading(tr!("Regulă nouă"), &["t-section", "ink-3"]));
         let first = widgets::row(8);
         first.append(&this.field);
         first.append(&this.value);
@@ -291,10 +291,12 @@ impl Page {
     }
 
     fn check(&self) {
-        self.value.set_placeholder_text(Some(match self.chosen_field() {
+        let wanted = match self.chosen_field() {
             Field::From => tr!("Adresă, @domeniu sau nume"),
             Field::Subject => tr!("Unul sau mai multe cuvinte"),
-        }));
+        };
+        self.value.set_placeholder_text(Some(wanted));
+        self.value.update_property(&[gtk::accessible::Property::Label(wanted)]);
         let deed = self.deed.borrow().as_ref().map(|d| d.title.clone());
         let title = deed.as_deref().unwrap_or_else(|| tr!("Alege ce face"));
         if let Some(label) = self.act_label() {

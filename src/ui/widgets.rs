@@ -236,11 +236,53 @@ pub fn menu_item(content: &impl IsA<gtk::Widget>) -> gtk::Button {
 }
 
 pub fn field(placeholder: &str) -> gtk::Entry {
-    gtk::Entry::builder()
+    let entry = gtk::Entry::builder()
         .placeholder_text(placeholder)
         .css_classes(["field", "t-ui"])
         .hexpand(true)
-        .build()
+        .build();
+    // Eticheta legată de câmp, când are una, trece înaintea acestui nume.
+    if !placeholder.is_empty() {
+        entry.update_property(&[gtk::accessible::Property::Label(placeholder)]);
+    }
+    entry
+}
+
+/// Marchează un câmp de corectat, și pentru cititorul de ecran.
+pub fn set_bad(entry: &impl IsA<gtk::Widget>, bad: bool) {
+    let entry = entry.upcast_ref::<gtk::Widget>();
+    if bad {
+        entry.add_css_class("bad");
+    } else {
+        entry.remove_css_class("bad");
+    }
+    let state = if bad { gtk::AccessibleInvalidState::True } else { gtk::AccessibleInvalidState::False };
+    entry.update_state(&[gtk::accessible::State::Invalid(state)]);
+}
+
+/// Spune un text prin cititorul de ecran. Fereastra îl anunță: ea nu se reface cât se schimbă ce e în ea.
+pub fn say(widget: &impl IsA<gtk::Widget>, text: &str) {
+    if let Some(window) = widget.root().filter(can_announce) {
+        window.announce(text, gtk::AccessibleAnnouncementPriority::Medium);
+    }
+}
+
+/// Fără magistrala de accesibilitate, GTK 4.22 pune un context de probă care nu știe să anunțe și s-ar opri cu tot
+/// cu program.
+fn can_announce(window: &gtk::Root) -> bool {
+    use glib::translate::{ToGlibPtr, from_glib_full};
+    let window = window.upcast_ref::<gtk::Accessible>();
+    // SAFETY: funcția întoarce o referință nouă sau NULL, cum cere `from_glib_full` pentru `Option`. Varianta din
+    // gtk4-rs nu acceptă NULL, pe care GTK îl dă când accesibilitatea e oprită.
+    let context: Option<gtk::ATContext> = unsafe { from_glib_full(gtk::ffi::gtk_accessible_get_at_context(window.to_glib_none().0)) };
+    context.is_some_and(|context| context.type_().name() != "GtkTestATContext")
+}
+
+/// Un titlu e și un loc la care sare cititorul de ecran.
+pub fn heading(text: &str, classes: &[&str]) -> gtk::Label {
+    let label = label(text, classes);
+    label.set_accessible_role(gtk::AccessibleRole::Heading);
+    label
 }
 
 pub fn search_field(placeholder: &str) -> gtk::Entry {
@@ -279,7 +321,7 @@ pub fn band(icon_name: &str, tone: &str, title: &str, text: &str, buttons: &[&gt
     }
     band.append(&actions);
     let arriving = row(0);
-    arriving.append(&motion::arrive(&band, &format!("{title}\n{text}")));
+    arriving.append(&motion::arrive(&band, &format!("{title}\n{text}"), !tone.is_empty()));
     arriving
 }
 
@@ -296,6 +338,15 @@ pub fn menu_action(icon_name: &str, text: &str, shortcut: &str) -> gtk::Button {
     let item = menu_item(&line);
     motion::lively(&item, &icon);
     item
+}
+
+/// Schimbă explicația unei benzi și o spune.
+pub fn set_band_text(band: &gtk::Box, text: &str) {
+    let words = band.first_child().and_then(|rise| rise.first_child()).and_then(|band| band.first_child()).and_then(|icon| icon.next_sibling());
+    if let Some(label) = words.and_then(|words| words.last_child()).and_downcast::<gtk::Label>() {
+        label.set_text(text);
+        say(band, text);
+    }
 }
 
 /// Element de meniu dintre care unul e ales, cu bifă.

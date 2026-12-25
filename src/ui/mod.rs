@@ -315,3 +315,16 @@ fn load_fonts() -> Result<(), glib::Error> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    /// GTK nu mărește px după „Text mare” din Setările sistemului, doar pt.
+    #[test]
+    fn text_sizes_follow_the_system() {
+        let style = include_str!("../../data/style.css");
+        for (at, _) in style.match_indices("font-size:").chain(style.match_indices("line-height:")) {
+            let value = style[at..].split([';', '}']).next().unwrap();
+            assert!(value.ends_with("pt"), "{value}");
+        }
+    }
+}

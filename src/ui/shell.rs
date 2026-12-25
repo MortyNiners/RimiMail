@@ -3,7 +3,7 @@
 //! Pe lat, panoul stă lângă listă, peste o fâșie colorată discret. Mai îngust, e ascuns
 //! și se deschide peste listă, pe care o răsfrânge.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -33,6 +33,9 @@ pub struct Shell {
     panel: Glass,
     strip: Aurora,
     scrim: gtk::Box,
+    content: gtk::Widget,
+    /// Unde era focusul înainte să se deschidă bara laterală peste conținut.
+    before: RefCell<Option<glib::WeakRef<gtk::Widget>>>,
     mode: Cell<Mode>,
     open: Cell<bool>,
     /// Cât a intrat bara laterală peste conținut: de la 0 la 1.
@@ -74,7 +77,7 @@ impl Shell {
             scrim.set_opacity(value.clamp(0.0, 1.0));
         }));
         let this = Rc::new(Self {
-            widget, panel, strip, scrim, mode: Cell::new(Mode::Wide), open: Cell::new(false), slide,
+            widget, panel, strip, scrim, content: content.clone().upcast(), before: RefCell::default(), mode: Cell::new(Mode::Wide), open: Cell::new(false), slide,
         });
         this.slide.done(glib::clone!(#[weak] this, move || {
             if this.mode.get() != Mode::Wide && !this.open.get() {
@@ -112,6 +115,8 @@ impl Shell {
     pub fn set_mode(&self, mode: Mode) {
         self.mode.set(mode);
         self.open.set(false);
+        self.content.set_can_focus(true);
+        self.before.take();
         self.slide.jump(1.0);
         let wide = mode == Mode::Wide;
         self.strip.set_visible(wide);
@@ -119,6 +124,15 @@ impl Shell {
         self.scrim.set_visible(false);
         self.panel.set_visible(wide);
         self.panel.set_halign(if mode == Mode::One { gtk::Align::Fill } else { gtk::Align::Start });
+    }
+
+    /// La închidere focusul se întoarce unde era, dacă nu l-a luat între timp altcineva.
+    fn give_back_focus(&self) {
+        let before = self.before.take().and_then(|w| w.upgrade()).filter(|w| w.is_mapped());
+        let Some(root) = self.widget.root() else { return };
+        if root.focus().is_none_or(|now| now.is_ancestor(&self.panel)) && !before.is_some_and(|w| w.grab_focus()) {
+            root.set_focus(None::<&gtk::Widget>);
+        }
     }
 
     /// Deschide sau închide bara laterală, când nu încape permanent.
@@ -132,7 +146,13 @@ impl Shell {
             }
             self.scrim.set_visible(true);
             self.panel.set_visible(true);
+            self.before.replace(self.widget.root().and_then(|root| root.focus()).map(|w| w.downgrade()));
+            // Tab nu trece în lista de sub panou.
+            self.content.set_can_focus(false);
             self.panel.child_focus(gtk::DirectionType::TabForward);
+        } else {
+            self.content.set_can_focus(true);
+            self.give_back_focus();
         }
         self.slide.to(if open { 1.0 } else { 0.0 }, if open { Feel::SOFT } else { Feel::CALM });
     }

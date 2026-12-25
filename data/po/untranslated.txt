@@ -48,8 +48,9 @@ src/oauth.rs	400 Bad Request
 src/oauth.rs	404 Not Found
 src/oauth.rs	<!doctype html><html lang="{}">{head}<p>{words}</p></html>
 src/oauth.rs	<meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>RimiMail</title>
+src/oauth.rs	Accept
+src/oauth.rs	Content-Type
 src/oauth.rs	HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'\r\nConnection: close\r\n\r\n{page}
-src/oauth.rs	POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{form}
 src/oauth.rs	offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send
 src/provider.rs	Gmail
 src/provider.rs	Outlook
@@ -162,6 +163,7 @@ src/ui/web_view.rs	const ID={};{SCRIPT}
 src/ui/web_view.rs	mesajul cere prea multă memorie
 src/ui/web_view.rs	mesajul ține procesorul ocupat
 src/ui/web_view.rs	nu se încarcă
+src/ui/widgets.rs	GtkTestATContext
 src/ui/window.rs	RimiMail
 src/ui/window.rs	listview.messages {{ padding-top: {height}px; }}
 src/ui/window.rs	{} (Ctrl+A)

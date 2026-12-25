@@ -60,20 +60,20 @@ pub(super) fn section(title: &str) -> (gtk::Box, gtk::Box) {
     let card = widgets::column(0);
     card.add_css_class("panel");
     let section = widgets::column(8);
-    section.append(&widgets::label(title, &["t-section", "ink-3"]));
+    section.append(&widgets::heading(title, &["t-section", "ink-3"]));
     section.append(&card);
     (section, card)
 }
 
-/// Un rând de setare: titlu, explicație, control.
-fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) {
+/// Un rând de setare: titlu, explicație, control. Întoarce explicația, care poate spune mai târziu ce n-a mers.
+fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) -> gtk::Label {
     let words = widgets::column(0);
     words.set_hexpand(true);
     words.set_valign(gtk::Align::Center);
     words.append(title);
-    if !note.is_empty() {
-        words.append(&widgets::paragraph(note, &["t-snippet", "ink-3"]));
-    }
+    let told = widgets::paragraph(note, &["t-snippet", "ink-3"]);
+    told.set_visible(!note.is_empty());
+    words.append(&told);
     control.set_valign(gtk::Align::Center);
     let row = widgets::row(12);
     row.add_css_class("pref");
@@ -83,6 +83,7 @@ fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &im
     row.append(&words);
     row.append(control);
     card.append(&row);
+    told
 }
 
 /// `name`: ce aude cine folosește un cititor de ecran.
@@ -143,6 +144,7 @@ impl Preferences {
                 label.set_ellipsize(gtk::pango::EllipsizeMode::None);
                 line.append(&label);
                 let button = gtk::ToggleButton::builder().child(&line).css_classes(["rm", "side-item"]).build();
+                button.update_property(&[gtk::accessible::Property::Label(title)]);
                 button.set_group(group.as_ref());
                 button.set_active(group.is_none());
                 button.connect_toggled(glib::clone!(#[weak] stack, #[weak] glider, move |b| {
@@ -456,13 +458,13 @@ impl Preferences {
             let (section, card) = section(tr!("Notificări la mesaj nou"));
             if !demo && system::notifications_blocked() {
                 let open = widgets::button(tr!("Deschide setările"), None, "");
-                open.connect_clicked(|button| {
+                let band = widgets::band("triangle-alert", "warning", tr!("Oprite în Setările sistemului"), tr!("GNOME nu arată nicio notificare de la RimiMail."), &[&open]);
+                open.connect_clicked(glib::clone!(#[weak] band, move |button| {
                     if let Err(e) = system::open_notification_settings(&super::web_view::launch_context(&button.display())) {
                         eprintln!("setările sistemului: {e}");
-                        button.set_tooltip_text(Some(tr!("Nu am găsit Setările sistemului")));
+                        widgets::set_band_text(&band, tr!("Nu am găsit Setările sistemului"));
                     }
-                });
-                let band = widgets::band("triangle-alert", "warning", tr!("Oprite în Setările sistemului"), tr!("GNOME nu arată nicio notificare de la RimiMail."), &[&open]);
+                }));
                 section.insert_child_after(&band, section.first_child().as_ref());
             }
             if self.host.quiet().is_some() && let Some(time) = date::now() {
@@ -517,15 +519,16 @@ impl Preferences {
         let control = widgets::button(tr!("Folosește RimiMail"), None, "");
         let done = system::is_default();
         control.set_sensitive(!done && !demo);
-        control.connect_clicked(|button| match system::make_default() {
+        let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
+        let told = pref(&card, &label(tr!("Aplicația implicită de email")), note, &control);
+        control.connect_clicked(move |button| match system::make_default() {
             Ok(()) => button.set_sensitive(false),
             Err(e) => {
                 eprintln!("aplicația implicită: {e}");
-                button.set_tooltip_text(Some(&e));
+                told.set_text(&e);
+                widgets::say(&told, &e);
             }
         });
-        let note = if done { tr!("RimiMail deschide adresele de email din alte aplicații.") } else { tr!("Un clic pe o adresă de email, în browser sau altundeva, deschide un mesaj nou aici.") };
-        pref(&card, &label(tr!("Aplicația implicită de email")), note, &control);
         if update::possible() {
             let control = switch(tr!("Anunță versiunile noi"), now.updates, glib::clone!(#[weak(rename_to = this)] self, move |on| this.change(|s| s.updates = on)));
             pref(&card, &label(tr!("Anunță versiunile noi")), tr!("Întreabă GitHub o dată pe zi. Nu trimite nimic despre tine."), &control);

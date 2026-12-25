@@ -14,6 +14,7 @@ use gtk::{cairo, gdk, glib, graphene, gsk};
 use super::bubble::{self, Body, Bubble, Bubbly, Skin, Touch};
 use super::frames::{self, What};
 use super::glass::{self, Glass, Material, Optics, Under};
+use super::widgets;
 
 /// Are voie interfața să se miște? Pe lângă setarea GTK, ține cont și de „Reduce mișcarea”.
 pub fn enabled() -> bool {
@@ -1051,8 +1052,9 @@ thread_local! {
     static BANDS: RefCell<Vec<(String, Instant)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Învelește o bandă, ca să coboare la loc când apare prima dată. `text` o deosebește de altele.
-pub fn arrive(band: &gtk::Box, text: &str) -> Rise {
+/// Învelește o bandă, ca să coboare la loc când apare prima dată. `text` o deosebește de altele; `aloud`: îl și spune
+/// cititorul de ecran.
+pub fn arrive(band: &gtk::Box, text: &str, aloud: bool) -> Rise {
     let rise: Rise = glib::Object::new();
     rise.set_child(Some(band));
     rise.imp().from.set(-8.0);
@@ -1065,17 +1067,23 @@ pub fn arrive(band: &gtk::Box, text: &str) -> Rise {
         });
         if !again {
             rise.play(180);
+            if aloud {
+                widgets::say(rise, &key);
+            }
         }
     }));
     rise.connect_unmap(move |_| BANDS.with_borrow_mut(|bands| bands.push((key.clone(), Instant::now()))));
     rise
 }
 
+/// În câte milisecunde se desface un grup.
+pub const FOLD: u32 = 200;
+
 /// Un grup care se strânge și se desface pe înălțime.
 pub fn fold(child: &impl IsA<gtk::Widget>, open: bool) -> gtk::Revealer {
     gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideDown)
-        .transition_duration(200)
+        .transition_duration(FOLD)
         .reveal_child(open)
         .child(child)
         .build()

@@ -66,7 +66,7 @@
     <control>touch</control>
   </supports>
   <requires>
-    <display_length compare="ge">360</display_length>
+    <display_length compare="ge">620</display_length>
     <internet>first-run</internet>
   </requires>
   <content_rating type="oars-1.1">
