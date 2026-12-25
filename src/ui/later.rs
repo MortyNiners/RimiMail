@@ -13,7 +13,7 @@ use super::{date, widgets};
 use crate::engine::{self, Command};
 use crate::imap::MailError;
 use crate::model::{Message, Role};
-use crate::text;
+use crate::i18n;
 
 const MORNING: i32 = 8;
 
@@ -26,15 +26,15 @@ fn choices(now: &DateTime) -> Vec<(&'static str, DateTime)> {
     let morning = |days: i32| now.add_days(days).ok().and_then(|day| at(&day, MORNING, 0));
     let today = if now.hour() < MORNING - 2 {
         // Noaptea, „mai târziu azi” înseamnă la trezire.
-        morning(0).map(|t| ("Azi dimineață", t))
+        morning(0).map(|t| (tr!("Azi dimineață"), t))
     } else {
         // Peste vreo trei ore, la oră fixă, dar nu noaptea.
         let hour = now.hour() + 3 + i32::from(now.minute() > 0);
-        (hour <= 21).then(|| at(now, hour, 0)).flatten().map(|t| ("Mai târziu azi", t))
+        (hour <= 21).then(|| at(now, hour, 0)).flatten().map(|t| (tr!("Mai târziu azi"), t))
     };
     let until_monday = 8 - now.day_of_week();
     let monday = (until_monday > 1).then(|| morning(until_monday)).flatten();
-    [today, morning(1).map(|t| ("Mâine dimineață", t)), monday.map(|t| ("Luni dimineață", t))].into_iter().flatten().collect()
+    [today, morning(1).map(|t| (tr!("Mâine dimineață"), t)), monday.map(|t| (tr!("Luni dimineață"), t))].into_iter().flatten().collect()
 }
 
 /// Mesajele care se pot amâna: cele din Spam și Coș rămân pe loc.
@@ -64,7 +64,7 @@ impl Window {
         }
         let messages: Vec<Message> = ids.iter().filter_map(|id| self.stored(*id)).collect();
         if !messages.iter().any(can_wait) {
-            return self.toast("Mesajele din Spam și Coș nu se pot amâna");
+            return self.toast(tr!("Mesajele din Spam și Coș nu se pot amâna"));
         }
         let Some(now) = date::now() else { return };
         let mut times = Vec::new();
@@ -72,12 +72,12 @@ impl Window {
             let (ids, until) = (ids.clone(), when.to_unix());
             times.push(entry("clock", title, date::ahead(until, &now), move |w| w.snooze_until(&ids, until)));
         }
-        let mut other = vec![entry("calendar", "Alege data…", "", {
+        let mut other = vec![entry("calendar", tr!("Alege data…"), "", {
             let ids = ids.clone();
             move |w| w.choose_return(ids.clone())
         })];
         if messages.iter().any(is_waiting) {
-            other.push(entry("inbox", "Readu acum în listă", "", move |w| w.bring_back(&ids)));
+            other.push(entry("inbox", tr!("Readu acum în listă"), "", move |w| w.bring_back(&ids)));
         }
         self.popup_menu(parent, place, vec![times, other]);
     }
@@ -86,17 +86,15 @@ impl Window {
         let next = self.next_after(ids);
         let result = self.store.borrow_mut().snooze(ids, until);
         let before = match result {
-            Ok(before) if before.is_empty() => return self.toast("Mesajele din Spam și Coș nu se pot amâna"),
+            Ok(before) if before.is_empty() => return self.toast(tr!("Mesajele din Spam și Coș nu se pot amâna")),
             Ok(before) => before,
             Err(e) => return self.toast(&MailError::from(e).to_string()),
         };
         self.send(Command::Push); // motorul află ora
         self.unpick(ids);
         let when = date::now().map(|now| date::ahead(until, &now)).unwrap_or_default();
-        let title = match before.len() {
-            1 => format!("Mesaj amânat până {}", spoken(&when)),
-            n => format!("{} amânate până {}", text::messages(n), spoken(&when)),
-        };
+        // traducere: {when} e „14:00”, „mâine, 08:00” sau „4 ian., 08:00”
+        let title = trn!(before.len(), "Mesaj amânat până {when}", "{n} mesaje amânate până {when}", "{n} de mesaje amânate până {when}", when = spoken(&when));
         // În „Amânate” mesajul rămâne în listă, doar cu altă oră.
         let next = next.filter(|_| !before.iter().all(|(id, _)| self.stays_listed(*id)));
         self.offer_undo(title, Undone::Snooze(before));
@@ -125,7 +123,7 @@ impl Window {
         self.send(Command::Push);
         self.unpick(ids);
         if done > 0 {
-            self.toast(&if done == 1 { "Mesajul e din nou în listă".to_owned() } else { format!("{} sunt din nou în listă", text::messages(done)) });
+            self.toast(&trn!(done, "Mesajul e din nou în listă", "{n} mesaje sunt din nou în listă", "{n} de mesaje sunt din nou în listă"));
         }
         self.select_or_reload(next);
     }
@@ -140,7 +138,7 @@ impl Window {
         hour.set_width_chars(6);
         hour.set_max_width_chars(6);
         hour.add_css_class("tnum");
-        let label = widgets::label("La ora", &["t-ui"]);
+        let label = widgets::label(tr!("La ora"), &["t-ui"]);
         label.set_mnemonic_widget(Some(&hour));
         label.set_hexpand(true);
         let line = widgets::row(8);
@@ -151,9 +149,9 @@ impl Window {
         content.append(&month.widget);
         content.append(&line);
         content.append(&note);
-        let alert = adw::AlertDialog::new(Some("Când se întoarce?"), None);
+        let alert = adw::AlertDialog::new(Some(tr!("Când se întoarce?")), None);
         alert.set_extra_child(Some(&content));
-        alert.add_responses(&[("cancel", "Renunță"), ("later", "Amână")]);
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("later", tr!("Amână"))]);
         alert.set_response_appearance("later", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("later"));
         alert.set_close_response("cancel");
@@ -171,8 +169,8 @@ impl Window {
             alert.set_response_enabled("later", future.is_some());
             if when.is_none() { hour.add_css_class("bad") } else { hour.remove_css_class("bad") }
             note.set_text(&match (&when, future) {
-                (None, _) => "Scrie ora ca 08:30.".to_owned(),
-                (_, None) => "Momentul ales a trecut deja.".to_owned(),
+                (None, _) => tr!("Scrie ora ca 08:30.").to_owned(),
+                (_, None) => tr!("Momentul ales a trecut deja.").to_owned(),
                 (_, Some(t)) => capital(&date::long(t.to_unix())),
             });
         });
@@ -194,8 +192,11 @@ impl Window {
     }
 }
 
-/// După „până”: „la 14:00”, „mâine, 08:00”, „pe 4 ian., 08:00”.
+/// După „până”: „la 14:00”, „mâine, 08:00”, „pe 4 ian., 08:00”. În alte limbi, prepoziția e în fraza tradusă.
 pub(super) fn spoken(when: &str) -> String {
+    if i18n::language().code != "ro" {
+        return when.to_owned();
+    }
     match when.starts_with(|c: char| c.is_ascii_digit()) {
         true if when.contains(',') => format!("pe {when}"),
         true => format!("la {when}"),
@@ -237,6 +238,7 @@ mod tests {
     #[test]
     fn the_time_reads_well() {
         assert_eq!((spoken("14:00"), spoken("mâine, 08:00"), spoken("4 ian., 08:00")), ("la 14:00".into(), "mâine, 08:00".into(), "pe 4 ian., 08:00".into()));
+        assert_eq!(crate::i18n::testing::with("de", || spoken("14:00")), "14:00");
         assert_eq!(capital("sâmbătă, 26 dec. 2026, 08:00"), "Sâmbătă, 26 dec. 2026, 08:00");
     }
 }

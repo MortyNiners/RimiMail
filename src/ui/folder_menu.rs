@@ -26,34 +26,44 @@ pub enum Spot {
 /// „Golești coșul?”, cu ce se întâmplă și ce scrie pe buton. `whose`: ale cui sunt, când nu e
 /// limpede din listă. `left`: câte mai sunt doar pe server.
 fn question(role: Role, count: usize, whose: &str, left: usize) -> (&'static str, String, String) {
-    let title = if role == Role::Trash { "Golești coșul?" } else { "Golești spamul?" };
-    let mut words = match count {
-        1 => "Un mesaj dispare definitiv, și de pe server. Nu se mai poate recupera.".to_owned(),
-        n => format!("{} dispar definitiv, și de pe server. Nu se mai pot recupera.", text::messages(n)),
-    };
+    let title = if role == Role::Trash { tr!("Golești coșul?") } else { tr!("Golești spamul?") };
+    let mut words = trn!(
+        count,
+        "Un mesaj dispare definitiv, și de pe server. Nu se mai poate recupera.",
+        "{n} mesaje dispar definitiv, și de pe server. Nu se mai pot recupera.",
+        "{n} de mesaje dispar definitiv, și de pe server. Nu se mai pot recupera.",
+    );
     if !whose.is_empty() {
         words += &format!("\n\n{whose}");
     }
     if left > 0 {
-        let more = if left == 1 { "1 mesaj mai vechi, nedescărcat, rămâne".to_owned() } else { format!("{} mai vechi, nedescărcate, rămân", text::messages(left)) };
-        words += &format!("\n\n{more} deocamdată și apar aici după următoarea sincronizare.");
+        words += "\n\n";
+        words += &trn!(
+            left,
+            "1 mesaj mai vechi, nedescărcat, rămâne deocamdată și apar aici după următoarea sincronizare.",
+            "{n} mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare.",
+            "{n} de mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare.",
+        );
     }
-    (title, words, format!("Șterge {}", text::messages(count)))
+    (title, words, trn!(count, "Șterge 1 mesaj", "Șterge {n} mesaje", "Șterge {n} de mesaje"))
 }
 
 /// Din ce conturi se șterge și dacă pleacă și mesaje care nu se văd acum. `all`: lista tuturor
 /// conturilor, nu a unuia. `only`: conturile alese în filtru.
 fn reach(all: bool, only: &[String], hidden: bool) -> String {
-    let mut words = match only {
-        _ if !all => String::new(),
-        [] => "Din toate conturile".to_owned(),
-        [one] => format!("Doar din contul „{one}”"),
-        many => format!("Doar din conturile {}", many.iter().map(|n| format!("„{n}”")).collect::<Vec<_>>().join(", ")),
-    };
-    if hidden {
-        words += if words.is_empty() { "Inclusiv cele pe care filtrele sau căutarea nu le arată" } else { ", inclusiv cele pe care filtrele sau căutarea nu le arată" };
+    let quoted = || only.iter().map(|name| trf!("„{name}”", name = name)).collect::<Vec<_>>().join(", ");
+    match (only, hidden) {
+        _ if !all && !hidden => String::new(),
+        _ if !all => tr!("Inclusiv cele pe care filtrele sau căutarea nu le arată.").to_owned(),
+        ([], false) => tr!("Din toate conturile.").to_owned(),
+        ([], true) => tr!("Din toate conturile, inclusiv cele pe care filtrele sau căutarea nu le arată.").to_owned(),
+        ([one], false) => trf!("Doar din contul „{name}”.", name = one),
+        ([one], true) => trf!("Doar din contul „{name}”, inclusiv cele pe care filtrele sau căutarea nu le arată.", name = one),
+        // traducere: numele din {names} sunt deja între ghilimele
+        (_, false) => trf!("Doar din conturile {names}.", names = quoted()),
+        // traducere: numele din {names} sunt deja între ghilimele
+        (_, true) => trf!("Doar din conturile {names}, inclusiv cele pe care filtrele sau căutarea nu le arată.", names = quoted()),
     }
-    if words.is_empty() { words } else { words + "." }
 }
 
 /// Numele unui dosar nou: o bucată sau „Părinte / Nume”.
@@ -75,17 +85,17 @@ impl Window {
     fn folder_entries(self: &Rc<Self>, view: View) -> Vec<Entry> {
         let mut items = Vec::new();
         if view != View::Drafts {
-            items.push(entry("mail-open", "Marchează toate ca citite", if view == self.sidebar.selected() { "Ctrl+Shift+U" } else { "" }, move |w| w.mark_view_read(view)));
+            items.push(entry("mail-open", tr!("Marchează toate ca citite"), if view == self.sidebar.selected() { "Ctrl+Shift+U" } else { "" }, move |w| w.mark_view_read(view)));
         }
         if let Some(role @ (Role::Junk | Role::Trash)) = self.roles_of(view).first().map(|f| f.role) {
-            let title = if role == Role::Trash { "Golește coșul…" } else { "Golește spamul…" };
+            let title = if role == Role::Trash { tr!("Golește coșul…") } else { tr!("Golește spamul…") };
             items.push(entry("trash-2", title, "", move |w| w.confirm_empty(view)));
         }
         items
     }
 
     fn new_folder_entry(&self, account: Option<i64>) -> Option<Entry> {
-        account.map(|id| entry("folder-plus", "Dosar nou…", "", move |w| w.ask_new_folder(id)))
+        account.map(|id| entry("folder-plus", tr!("Dosar nou…"), "", move |w| w.ask_new_folder(id)))
     }
 
     /// Clic dreapta (sau tasta Menu) în bara laterală.
@@ -109,8 +119,8 @@ impl Window {
         // În căutarea din toate dosarele nu e clar ce ar însemna „toate”.
         let folder = if self.is_wide() { Vec::new() } else { self.folder_entries(view) };
         let mut rest: Vec<Entry> = self.new_folder_entry(self.account_of(view).or(only)).into_iter().collect();
-        rest.push(entry("refresh-cw", "Verifică mesajele noi", "F5", |w| w.refresh()));
-        rest.push(entry("keyboard", "Scurtături", "?", |w| keys::show_shortcuts(&w.window)));
+        rest.push(entry("refresh-cw", tr!("Verifică mesajele noi"), "F5", |w| w.refresh()));
+        rest.push(entry("keyboard", tr!("Scurtături"), "?", |w| keys::show_shortcuts(&w.window)));
         self.popup_menu(self.list.more.upcast_ref(), None, vec![folder, rest]);
     }
 
@@ -143,13 +153,16 @@ impl Window {
             Err(e) => return self.toast(&MailError::from(e).to_string()),
         };
         let left = unread.saturating_sub(ids.len());
+        let marked = || trn!(ids.len(), "Un mesaj marcat citit", "{n} mesaje marcate citite", "{n} de mesaje marcate citite");
         let title = match (ids.len(), left) {
-            (0, 0) => return self.toast("Totul e deja citit"),
-            (0, _) => return self.toast("Mesajele necitite nu sunt descărcate încă"),
-            (1, 0) => "Un mesaj marcat citit".to_owned(),
-            (n, 0) => format!("{} marcate citite", text::messages(n)),
-            (1, left) => format!("Un mesaj marcat citit, {} nedescărcate au rămas", text::number(left)),
-            (n, left) => format!("{} marcate citite, {} nedescărcate au rămas", text::messages(n), text::number(left)),
+            (0, 0) => return self.toast(tr!("Totul e deja citit")),
+            (0, _) => return self.toast(tr!("Mesajele necitite nu sunt descărcate încă")),
+            (_, 0) => marked(),
+            (_, left) => trf!(
+                "{first}, {second}",
+                first = marked(),
+                second = trn!(left, "1 nedescărcate au rămas", "{n} nedescărcate au rămas", "{n} nedescărcate au rămas"),
+            ),
         };
         // Cu filtrul „Necitite” pornit, cel deschis rămâne pe loc, ca atunci când se citește.
         self.keep.borrow_mut().extend(self.opened.get().filter(|id| ids.contains(id)));
@@ -167,17 +180,20 @@ impl Window {
         let (here, filter) = (view == self.sidebar.selected(), self.filters.filter());
         let accounts = self.shown_accounts(view);
         folders.retain(|f| accounts.is_empty() || accounts.contains(&f.account_id));
-        let place = if role == Role::Trash { "Coșul" } else { "Spamul" };
         // Se șterg exact mesajele numărate acum, nu și ce sosește cât e deschisă întrebarea.
         let counted: Vec<(i64, Vec<i64>)> = folders.iter().map(|f| (f.id, or_default(self.store.borrow().emptiable(f.id)))).collect();
         let count: usize = counted.iter().map(|(_, ids)| ids.len()).sum();
         let total: usize = folders.iter().map(|f| f.total as usize).sum();
         if count == 0 {
             if total == 0 {
-                return self.toast(&format!("{place} e deja gol"));
+                return self.toast(if role == Role::Trash { tr!("Coșul e deja gol") } else { tr!("Spamul e deja gol") });
             }
             folders.iter().for_each(|f| self.request_folder(f.id, false));
-            return self.toast(&format!("{place} nu e descărcat încă. Încearcă după ce apar mesajele."));
+            return self.toast(if role == Role::Trash {
+                tr!("Coșul nu e descărcat încă. Încearcă după ce apar mesajele.")
+            } else {
+                tr!("Spamul nu e descărcat încă. Încearcă după ce apar mesajele.")
+            });
         }
         let hidden = here && !self.is_wide() && {
             let listed: HashSet<i64> = self.order().into_iter().collect();
@@ -191,7 +207,7 @@ impl Window {
         let whose = reach(matches!(view, View::Common(_)), &only, hidden);
         let (title, words, action) = question(role, count, &whose, total.saturating_sub(count));
         let alert = adw::AlertDialog::new(Some(title), Some(&words));
-        alert.add_responses(&[("cancel", "Renunță"), ("empty", &action)]);
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("empty", &action)]);
         alert.set_response_appearance("empty", adw::ResponseAppearance::Destructive);
         alert.set_default_response(Some("cancel"));
         alert.set_close_response("cancel");
@@ -214,7 +230,7 @@ impl Window {
         self.unpick(&all);
         self.close_own(&all);
         if gone > 0 {
-            self.toast(&if gone == 1 { "Mesaj șters definitiv".to_owned() } else { format!("{} șterse definitiv", text::messages(gone)) });
+            self.toast(&trn!(gone, "Mesaj șters definitiv", "{n} mesaje șterse definitiv", "{n} de mesaje șterse definitiv"));
         }
         self.select_or_reload(next);
     }
@@ -224,15 +240,15 @@ impl Window {
     fn ask_new_folder(self: &Rc<Self>, account: i64) {
         let accounts = self.accounts.borrow();
         let Some(Account { settings, .. }) = accounts.iter().find(|a| a.id == account) else { return };
-        let title = if accounts.len() > 1 { format!("Dosar nou în {}", settings.name) } else { "Dosar nou".to_owned() };
+        let title = if accounts.len() > 1 { trf!("Dosar nou în {account}", account = settings.name) } else { tr!("Dosar nou").to_owned() };
         drop(accounts);
-        let name = widgets::field("Numele dosarului");
+        let name = widgets::field(tr!("Numele dosarului"));
         let content = widgets::column(8);
         content.append(&name);
-        content.append(&widgets::paragraph("Pentru un dosar aflat în altul: Părinte / Nume.", &["t-snippet", "ink-3"]));
+        content.append(&widgets::paragraph(tr!("Pentru un dosar aflat în altul: Părinte / Nume."), &["t-snippet", "ink-3"]));
         let alert = adw::AlertDialog::new(Some(&title), None);
         alert.set_extra_child(Some(&content));
-        alert.add_responses(&[("cancel", "Renunță"), ("create", "Creează")]);
+        alert.add_responses(&[("cancel", tr!("Renunță")), ("create", tr!("Creează"))]);
         alert.set_response_appearance("create", adw::ResponseAppearance::Suggested);
         alert.set_default_response(Some("create"));
         alert.set_close_response("cancel");
@@ -252,7 +268,7 @@ impl Window {
     pub(super) fn create_folder(self: &Rc<Self>, account: i64, name: &str) {
         let name = name.trim().to_owned();
         if !self.send(Command::CreateFolder { account, name: name.clone() }) {
-            return self.toast("Indisponibil în modul demo");
+            return self.toast(tr!("Indisponibil în modul demo"));
         }
         self.new_folder.replace(Some((account, name)));
     }
@@ -264,7 +280,7 @@ impl Window {
             self.folders.borrow().iter().any(|f| f.account_id == *account && plain(&f.title) == plain(name))
         });
         if came && let Some((_, name)) = self.new_folder.take() {
-            self.toast(&format!("Dosar creat: {}", text::header_line(&name, 60)));
+            self.toast(&trf!("Dosar creat: {name}", name = text::header_line(&name, 60)));
         }
     }
 }
@@ -282,6 +298,22 @@ mod tests {
         assert_eq!((title, action.as_str()), ("Golești spamul?", "Șterge 1 mesaj"));
         assert!(words.starts_with("Un mesaj dispare definitiv") && words.contains("20 de mesaje mai vechi, nedescărcate, rămân"));
         assert!(question(Role::Junk, 5, "", 1).1.contains("1 mesaj mai vechi, nedescărcat, rămâne"));
+    }
+
+    #[test]
+    fn every_number_has_its_form() {
+        for (n, title, start) in [
+            (1, "Șterge 1 mesaj", "Un mesaj dispare definitiv, și de pe server. Nu se mai poate"),
+            (2, "Șterge 2 mesaje", "2 mesaje dispar definitiv, și de pe server. Nu se mai pot"),
+            (19, "Șterge 19 mesaje", "19 mesaje dispar"),
+            (20, "Șterge 20 de mesaje", "20 de mesaje dispar"),
+            (101, "Șterge 101 mesaje", "101 mesaje dispar"),
+            (1200, "Șterge 1.200 de mesaje", "1.200 de mesaje dispar"),
+        ] {
+            let (_, words, action) = question(Role::Trash, n, "", n);
+            assert!(action == title && words.starts_with(start), "{n}: {action}, {words}");
+        }
+        assert!(question(Role::Trash, 1, "", 101).1.ends_with("\n\n101 mesaje mai vechi, nedescărcate, rămân deocamdată și apar aici după următoarea sincronizare."));
     }
 
     #[test]

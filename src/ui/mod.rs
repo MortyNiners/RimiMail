@@ -91,11 +91,11 @@ pub fn run(demo: bool) -> glib::ExitCode {
         b'b'.into(),
         glib::OptionFlags::NONE,
         glib::OptionArg::None,
-        "Pornește fără fereastră",
+        tr!("Pornește fără fereastră"),
         None,
     );
-    app.add_main_option("demo", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, "Mesaje inventate, fără internet", None);
-    app.add_main_option("tray", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, "Cu --demo: și iconița din bara de sus", None);
+    app.add_main_option("demo", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, tr!("Mesaje inventate, fără internet"), None);
+    app.add_main_option("tray", 0.into(), glib::OptionFlags::NONE, glib::OptionArg::None, tr!("Cu --demo: și iconița din bara de sus"), None);
     let hidden = Rc::new(Cell::new(false));
     app.connect_handle_local_options(glib::clone!(#[strong] hidden, move |app, options| {
         hidden.set(options.contains("background"));
@@ -182,7 +182,7 @@ fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String
         demo::clean_stale();
     }
     let path = if demo { demo::path() } else { data_path()? };
-    let mut store = Store::open(&path).map_err(|e| format!("Nu pot deschide {}.\n{e}", path.display()))?;
+    let mut store = Store::open(&path).map_err(|e| trf!("Nu pot deschide {path}.\n{e}", path = path.display(), e = e))?;
     if demo {
         demo::fill(&mut store).map_err(|e| e.to_string())?;
     }
@@ -213,9 +213,9 @@ fn open(app: &adw::Application, demo: bool) -> Result<Rc<window::Window>, String
 fn show_failure(app: &adw::Application, message: &str) {
     eprintln!("{message}");
     let window = adw::ApplicationWindow::builder().application(app).default_width(420).default_height(220).title("RimiMail").build();
-    let quit = widgets::button("Închide", None, "");
+    let quit = widgets::button(tr!("Închide"), None, "");
     quit.set_action_name(Some("app.quit"));
-    window.set_content(Some(&widgets::empty("triangle-alert", "RimiMail nu poate porni", message, Some(&quit))));
+    window.set_content(Some(&widgets::empty("triangle-alert", tr!("RimiMail nu poate porni"), message, Some(&quit))));
     window.present();
 }
 
@@ -286,7 +286,7 @@ fn data_path() -> Result<PathBuf, String> {
         .recursive(true)
         .mode(0o700)
         .create(&dir)
-        .map_err(|e| format!("Nu pot crea {}.\n{e}", dir.display()))?;
+        .map_err(|e| trf!("Nu pot crea {path}.\n{e}", path = dir.display(), e = e))?;
     Ok(path)
 }
 

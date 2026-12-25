@@ -11,6 +11,7 @@ use gtk::{gdk, glib, graphene, gsk};
 use super::glass::{Glass, GlassHost, Optics};
 use super::motion::Fade;
 use super::widgets;
+use crate::i18n;
 use crate::settings::ListLook;
 
 pub struct Choice {
@@ -22,11 +23,11 @@ pub struct Choice {
     pub long: &'static str,
 }
 
-/// Felurile listei, în ordinea din `ListLook`.
+/// Felurile listei, în ordinea din `ListLook`. Textele se citesc cu `i18n::of`.
 pub const LOOKS: [Choice; 3] = [
-    Choice { look: ListLook::Simple, name: "Simplă", about: "Pe zile", long: "Listă simplă" },
-    Choice { look: ListLook::Smart, name: "Inteligentă", about: "Pe grupuri", long: "Listă inteligentă" },
-    Choice { look: ListLook::Cards, name: "Carduri", about: "Pe categorii", long: "Carduri" },
+    Choice { look: ListLook::Simple, name: mark!("Simplă"), about: mark!("Pe zile"), long: mark!("Listă simplă") },
+    Choice { look: ListLook::Smart, name: mark!("Inteligentă"), about: mark!("Pe grupuri"), long: mark!("Listă inteligentă") },
+    Choice { look: ListLook::Cards, name: mark!("Carduri"), about: mark!("Pe categorii"), long: mark!("Carduri") },
 ];
 
 const SIZE: (f32, f32) = (96.0, 118.0);
@@ -171,14 +172,14 @@ impl ListChoice {
         let line = widgets::row(12);
         line.add_css_class("looks");
         line.set_accessible_role(gtk::AccessibleRole::RadioGroup);
-        line.update_property(&[gtk::accessible::Property::Label("Felul listei")]);
+        line.update_property(&[gtk::accessible::Property::Label(tr!("Felul listei"))]);
         let mut cards: Vec<(gtk::ToggleButton, Sketch)> = Vec::new();
         for choice in &LOOKS {
             let sketch: Sketch = glib::Object::new();
             sketch.imp().look.set(choice.look);
             sketch.set_halign(gtk::Align::Center);
             let words = widgets::column(0);
-            for (text, classes) in [(choice.name, &["t-sender"][..]), (choice.about, &["t-meta", "ink-3"][..])] {
+            for (text, classes) in [(i18n::of(choice.name), &["t-sender"][..]), (i18n::of(choice.about), &["t-meta", "ink-3"][..])] {
                 let label = widgets::label(text, classes);
                 label.set_xalign(0.5);
                 words.append(&label);

@@ -40,7 +40,7 @@ use crate::provider::Provider;
 use crate::settings::{ListLook, Settings, Theme};
 use crate::store::Store;
 use crate::tray::Tray;
-use crate::{system, text};
+use crate::{i18n, system, text};
 
 /// Cât așteaptă oprirea o copie pentru Trimise când nu e conexiune. Cu una vie, o copie mare
 /// poate încă să urce, deci așteptarea se repetă.
@@ -53,13 +53,37 @@ const FEW: usize = 10;
 /// La fel, în lista inteligentă, unde sute de mesaje pot sta în câteva rânduri.
 const FEW_ROWS: usize = 40;
 
+/// Se citesc cu `i18n::of`.
 pub(super) const SORTS: [(Sort, &str); 5] = [
-    (Sort::Newest, "Cele mai noi"),
-    (Sort::Oldest, "Cele mai vechi"),
-    (Sort::Unread, "Necitite întâi"),
-    (Sort::Sender, "Expeditor"),
-    (Sort::Subject, "Subiect"),
+    (Sort::Newest, mark!("Cele mai noi")),
+    (Sort::Oldest, mark!("Cele mai vechi")),
+    (Sort::Unread, mark!("Necitite întâi")),
+    (Sort::Sender, mark!("Expeditor")),
+    (Sort::Subject, mark!("Subiect")),
 ];
+
+/// Câte mesaje are lista, sub titlu.
+#[derive(Debug, Default)]
+struct Counts {
+    messages: String,
+    /// Zero și când nu e loc sau rost să se spună.
+    unread: usize,
+}
+
+impl Counts {
+    /// „1.610 mesaje, 2 necitite”
+    fn whole(&self) -> String {
+        match self.unread {
+            0 => self.messages.clone(),
+            n => trf!("{first}, {second}", first = self.messages, second = text::unread(n)),
+        }
+    }
+
+    /// „2 necitite”
+    fn short(&self) -> String {
+        if self.unread > 0 { text::unread(self.unread) } else { self.messages.clone() }
+    }
+}
 
 /// Ce scrie pe linia de sub filtre; se reface doar când se schimbă.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -174,7 +198,7 @@ pub struct Window {
     /// Motorul a schimbat mesajele de la ultima reîncărcare.
     news: Cell<bool>,
     /// Rândul de sub titlul listei, întreg.
-    counts: RefCell<String>,
+    counts: RefCell<Counts>,
     pub(super) choice: Rc<ListChoice>,
     /// Notificările care se văd acum.
     pub(super) notices: RefCell<Notices>,
@@ -339,8 +363,8 @@ impl Window {
             pages.add_named(&reader.widget, Some("reader"));
             pages.add_named(&summary.widget, Some("picked"));
             let inner = adw::NavigationSplitView::builder()
-                .sidebar(&adw::NavigationPage::new(&list.widget, "Mesaje"))
-                .content(&adw::NavigationPage::new(&pages, "Mesaj"))
+                .sidebar(&adw::NavigationPage::new(&list.widget, tr!("Mesaje")))
+                .content(&adw::NavigationPage::new(&pages, tr!("Mesaj")))
                 .build();
             let split = Split::new(&inner, &list.widget, &pages, settings.list_width, on_width);
             let shell = Shell::new(&sidebar.widget, &split.widget);
@@ -474,7 +498,7 @@ impl Window {
             self.reload_messages();
         }
         if !self.send(Command::Refresh) {
-            self.toast("Indisponibil în modul demo");
+            self.toast(tr!("Indisponibil în modul demo"));
         }
     }
 
@@ -578,32 +602,32 @@ impl Window {
         self.follow_bar_height();
         self.list.stack.add_named(&self.list.scroller, Some("list"));
 
-        let clear = widgets::button("Șterge filtrele", None, "");
+        let clear = widgets::button(tr!("Șterge filtrele"), None, "");
         clear.set_action_name(Some("win.clear-filters"));
-        let add = widgets::button("Adaugă un cont", Some("plus"), "primary");
+        let add = widgets::button(tr!("Adaugă un cont"), Some("plus"), "primary");
         add.set_action_name(Some("win.add-account"));
         for (name, page) in [
             ("none", widgets::empty(
                 "list-filter",
-                "Niciun mesaj nu se potrivește filtrelor",
-                "Scoate un filtru sau caută alt cuvânt.",
+                tr!("Niciun mesaj nu se potrivește filtrelor"),
+                tr!("Scoate un filtru sau caută alt cuvânt."),
                 Some(&clear),
             )),
-            ("zero", widgets::empty("check", "Ești la zi", "Mesajele noi apar aici singure.", None)),
-            ("empty", widgets::empty("folder", "Dosar gol", "", None)),
+            ("zero", widgets::empty("check", tr!("Ești la zi"), tr!("Mesajele noi apar aici singure."), None)),
+            ("empty", widgets::empty("folder", tr!("Dosar gol"), "", None)),
             ("absent", widgets::empty(
                 "cloud-off",
-                "Dosarul nu e descărcat încă",
-                "Mesajele apar aici după ce se sincronizează.",
+                tr!("Dosarul nu e descărcat încă"),
+                tr!("Mesajele apar aici după ce se sincronizează."),
                 None,
             )),
-            ("stars", widgets::empty("star", "Niciun mesaj cu stea", "", None)),
-            ("snoozed", widgets::empty("clock", "Niciun mesaj amânat", "Cu tasta B, un mesaj dispare și se întoarce când alegi tu.", None)),
-            ("drafts", widgets::empty("file-text", "Nicio ciornă", "Mesajele neterminate se păstrează aici.", None)),
+            ("stars", widgets::empty("star", tr!("Niciun mesaj cu stea"), "", None)),
+            ("snoozed", widgets::empty("clock", tr!("Niciun mesaj amânat"), tr!("Cu tasta B, un mesaj dispare și se întoarce când alegi tu."), None)),
+            ("drafts", widgets::empty("file-text", tr!("Nicio ciornă"), tr!("Mesajele neterminate se păstrează aici."), None)),
             ("welcome", widgets::empty(
                 "mail",
-                "Adaugă primul tău cont",
-                "Merge cu Gmail, iCloud, Yahoo sau orice server IMAP.",
+                tr!("Adaugă primul tău cont"),
+                tr!("Merge cu Gmail, iCloud, Yahoo sau orice server IMAP."),
                 Some(&add),
             )),
             ("skeleton", skeleton()),
@@ -915,7 +939,7 @@ impl Window {
                 let account = self.accounts.borrow().iter().find(|a| a.id == id).cloned();
                 match (self.waiting_setup(), account) {
                     (Some(setup), Some(account)) => setup.show_done(&account),
-                    (None, Some(account)) => self.toast(&format!("Contul {} e gata", account.settings.name)),
+                    (None, Some(account)) => self.toast(&trf!("Contul {name} e gata", name = account.settings.name)),
                     _ => {}
                 }
             }
@@ -923,7 +947,7 @@ impl Window {
                 if let Some(setup) = self.waiting_setup() {
                     setup.close();
                 }
-                self.toast("Parola a fost actualizată");
+                self.toast(tr!("Parola a fost actualizată"));
             }
             Event::AccountAdded(Err(e)) | Event::PasswordUpdated(Err(e)) => {
                 match self.waiting_setup() {
@@ -943,7 +967,7 @@ impl Window {
             }
             Event::ActionFailed(e) => {
                 self.new_folder.take();
-                self.toast(&format!("Acțiunea nu a reușit. {e}"));
+                self.toast(&trf!("Acțiunea nu a reușit. {e}", e = e));
                 self.schedule_reload();
             }
             Event::Sent { draft, result } => {
@@ -953,7 +977,7 @@ impl Window {
                         if let Some(composer) = composer {
                             composer.sent();
                         }
-                        self.toast("Mesaj trimis");
+                        self.toast(tr!("Mesaj trimis"));
                     }
                     (Err(failure), Some(composer)) => {
                         composer.failed(&failure);
@@ -963,14 +987,16 @@ impl Window {
                 }
                 self.schedule_reload();
             }
-            Event::Unreadable(n) => self.toast(&format!(
-                "Serverul nu poate citi {}. Caută pe site-ul contului.",
-                if n == 1 { "un mesaj".to_owned() } else { text::messages(n) }
+            Event::Unreadable(n) => self.toast(&trn!(
+                n,
+                "Serverul nu poate citi un mesaj. Caută pe site-ul contului.",
+                "Serverul nu poate citi {n} mesaje. Caută pe site-ul contului.",
+                "Serverul nu poate citi {n} de mesaje. Caută pe site-ul contului.",
             )),
             Event::SentCopyStarted => self.copies.set(self.copies.get() + 1),
             Event::SentCopySaved => self.copy_done(),
             Event::SentCopyFailed => {
-                self.toast("Mesajul a plecat, dar nu apare în Trimise");
+                self.toast(tr!("Mesajul a plecat, dar nu apare în Trimise"));
                 self.copy_done();
             }
             Event::State(account, state) => {
@@ -1179,10 +1205,10 @@ impl Window {
         let folders = self.folders.borrow();
         let title = match view {
             View::Common(role) => sidebar::role_name(role).to_owned(),
-            View::Starred => "Cu stea".to_owned(),
-            View::Snoozed => "Amânate".to_owned(),
-            View::Drafts => "Ciorne".to_owned(),
-            View::Inbox(_) => "Inbox".to_owned(),
+            View::Starred => tr!("Cu stea").to_owned(),
+            View::Snoozed => tr!("Amânate").to_owned(),
+            View::Drafts => tr!("Ciorne").to_owned(),
+            View::Inbox(_) => tr!("Inbox").to_owned(),
             View::Folder(id) => folders.iter().find(|f| f.id == id).map_or(String::new(), |f| sidebar::folder_name(f, &accounts)),
         };
         let owner = self.view_account().filter(|_| accounts.len() > 1);
@@ -1297,32 +1323,38 @@ impl Window {
             line.append(&link);
         };
         match (extra.wide, extra.local) {
-            (true, true) => note("Din toate dosarele, doar mesajele descărcate"),
-            (true, false) => note("Rezultate din toate dosarele"),
-            (false, true) => note("Doar în mesajele descărcate"),
+            (true, true) => note(tr!("Din toate dosarele, doar mesajele descărcate")),
+            (true, false) => note(tr!("Rezultate din toate dosarele")),
+            (false, true) => note(tr!("Doar în mesajele descărcate")),
             (false, false) => {}
         }
         if extra.wide {
-            link("Doar din acest dosar", "", |w| w.search_everywhere(false));
+            link(tr!("Doar din acest dosar"), "", |w| w.search_everywhere(false));
         }
         if extra.everywhere {
-            link("Caută în toate dosarele", "Fără Spam și Coș", |w| w.search_everywhere(true));
+            link(tr!("Caută în toate dosarele"), tr!("Fără Spam și Coș"), |w| w.search_everywhere(true));
         }
         if let Some((here, there)) = extra.partly {
-            let text = format!("Sunt selectate cele {} descărcate din {}", text::messages(here), text::number(there));
+            let text = trn!(
+                here,
+                "Sunt selectate cele 1 mesaj descărcate din {there}",
+                "Sunt selectate cele {n} mesaje descărcate din {there}",
+                "Sunt selectate cele {n} de mesaje descărcate din {there}",
+                there = text::number(there),
+            );
             line.append(&widgets::paragraph(&text, &["t-meta", "ink-2", "tnum"]));
             if !extra.filling && !extra.loading {
-                link("Descarcă și restul", "Mesajele mai vechi se selectează pe măsură ce vin", |w| w.pick_rest());
+                link(tr!("Descarcă și restul"), tr!("Mesajele mai vechi se selectează pe măsură ce vin"), |w| w.pick_rest());
             }
         }
         if extra.loading {
-            note("Se încarcă mesaje mai vechi…");
+            note(tr!("Se încarcă mesaje mai vechi…"));
         }
         if extra.filling {
-            link("Oprește", "", |w| w.stop_filling());
+            link(tr!("Oprește"), "", |w| w.stop_filling());
         }
         if extra.older {
-            link("Încarcă mesaje mai vechi", "", |w| w.load_older());
+            link(tr!("Încarcă mesaje mai vechi"), "", |w| w.load_older());
         }
         line.set_visible(line.first_child().is_some());
     }
@@ -1385,22 +1417,22 @@ impl Window {
             && failed.len() == accounts.len()
             && failed.iter().all(|(_, e)| **e == MailError::Network);
         if offline {
-            self.list.bands.append(&widgets::band("cloud-off", "warning", "Ești offline. Vezi mesajele descărcate.", "", &[]));
+            self.list.bands.append(&widgets::band("cloud-off", "warning", tr!("Ești offline. Vezi mesajele descărcate."), "", &[]));
         } else {
             for (account, error) in &failed {
                 let name = &account.settings.name;
                 let id = account.id;
                 if **error == MailError::Auth {
-                    let fix = widgets::button("Actualizează", None, "");
+                    let fix = widgets::button(tr!("Actualizează"), None, "");
                     fix.connect_clicked(glib::clone!(
                         #[weak(rename_to = this)]
                         self,
                         move |_| this.ask_password(id)
                     ));
-                    let text = format!("{name} nu mai acceptă parola");
+                    let text = trf!("{name} nu mai acceptă parola", name = name);
                     self.list.bands.append(&widgets::band("triangle-alert", "danger", &text, "", &[&fix]));
                 } else {
-                    let retry = widgets::button("Reîncearcă", None, "");
+                    let retry = widgets::button(tr!("Reîncearcă"), None, "");
                     retry.set_action_name(Some("win.refresh"));
                     let text = format!("{name}: {error}");
                     self.list.bands.append(&widgets::band("cloud-off", "warning", &text, "", &[&retry]));
@@ -1417,7 +1449,7 @@ impl Window {
                 Some(State::Syncing) if error.is_temporary() => continue,
                 _ => {}
             }
-            let retry = widgets::button("Reîncearcă", None, "");
+            let retry = widgets::button(tr!("Reîncearcă"), None, "");
             let id = folder.id;
             retry.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| {
                 this.request_folder(id, older);
@@ -1428,7 +1460,7 @@ impl Window {
             if let Some(account) = accounts.iter().find(|a| a.id == folder.account_id).filter(|_| accounts.len() > 1) {
                 name += &format!(", {}", account.settings.name);
             }
-            let title = if older { format!("{name}: mesajele mai vechi nu s-au încărcat") } else { format!("{name}: nu s-a actualizat") };
+            let title = if older { trf!("{name}: mesajele mai vechi nu s-au încărcat", name = name) } else { trf!("{name}: nu s-a actualizat", name = name) };
             self.list.bands.append(&widgets::band("triangle-alert", "warning", &title, &error.to_string(), &[&retry]));
         }
 
@@ -1437,7 +1469,7 @@ impl Window {
             let (done, total) = progress.values().fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
             let bar = gtk::ProgressBar::builder().css_classes(["thin"]).build();
             bar.set_fraction(done as f64 / total.max(1) as f64);
-            let text = format!("Se descarcă mesajele… {} din {}", text::number(done), text::number(total));
+            let text = trf!("Se descarcă mesajele… {done} din {total}", done = text::number(done), total = text::number(total));
             let block = widgets::column(8);
             block.set_margin_start(4);
             block.set_margin_end(4);
@@ -1449,13 +1481,13 @@ impl Window {
 
         let syncing = states.values().any(|s| *s == State::Syncing);
         let (icon, warning, text) = if offline {
-            ("cloud-off", true, "Offline".to_owned())
+            ("cloud-off", true, tr!("Offline").to_owned())
         } else if !failed.is_empty() {
-            ("triangle-alert", true, if failed.len() == 1 { "Un cont cere atenție".to_owned() } else { format!("{} conturi cer atenție", text::number(failed.len())) })
+            ("triangle-alert", true, trn!(failed.len(), "Un cont cere atenție", "{n} conturi cer atenție", "{n} conturi cer atenție"))
         } else if syncing {
-            ("refresh-cw", false, "Se sincronizează".to_owned())
+            ("refresh-cw", false, tr!("Se sincronizează").to_owned())
         } else if let Some(time) = &*self.last_sync.borrow() {
-            ("check", false, format!("Sincronizat la {}", date::time(time)))
+            ("check", false, trf!("Sincronizat la {time}", time = date::time(time)))
         } else {
             ("check", false, String::new())
         };
@@ -1544,24 +1576,26 @@ impl Window {
         if writing {
             // Ștergerea contului i-ar lua mesajului locul în care se salvează.
             let alert = adw::AlertDialog::new(
-                Some("Ai un mesaj deschis din acest cont"),
-                Some("Trimite-l sau închide-l, apoi șterge contul."),
+                Some(tr!("Ai un mesaj deschis din acest cont")),
+                Some(tr!("Trimite-l sau închide-l, apoi șterge contul.")),
             );
-            alert.add_response("ok", "Am înțeles");
+            alert.add_response("ok", tr!("Am înțeles"));
             return alert.present(Some(parent));
         }
         let accounts = self.accounts.borrow();
         let Some(account) = accounts.iter().find(|a| a.id == id) else { return };
         let drafts = or_default(self.store.borrow().draft_count(Some(id)));
-        let mut text = format!(
-            "Mesajele descărcate dispar de pe acest calculator. În {} rămân toate.",
-            account.settings.provider.place()
+        // traducere: {place} e „Gmail” sau „contul de pe server”
+        let mut text = trf!(
+            "Mesajele descărcate dispar de pe acest calculator. În {place} rămân toate.",
+            place = account.settings.provider.place(),
         );
         if drafts > 0 {
-            text += &format!("\n\nSe șterg și ciornele acestui cont: {drafts}.");
+            text += "\n\n";
+            text += &trf!("Se șterg și ciornele acestui cont: {drafts}.", drafts = drafts);
         }
-        let alert = adw::AlertDialog::new(Some(&format!("Ștergi contul {}?", account.settings.name)), Some(&text));
-        alert.add_responses(&[("cancel", "Păstrează contul"), ("remove", "Șterge contul")]);
+        let alert = adw::AlertDialog::new(Some(&trf!("Ștergi contul {name}?", name = account.settings.name)), Some(&text));
+        alert.add_responses(&[("cancel", tr!("Păstrează contul")), ("remove", tr!("Șterge contul"))]);
         alert.set_response_appearance("remove", adw::ResponseAppearance::Destructive);
         alert.set_default_response(Some("cancel"));
         alert.set_close_response("cancel");
@@ -1572,7 +1606,7 @@ impl Window {
                 self,
                 move |_, _| {
                     if !this.send(Command::RemoveAccount(id)) {
-                        this.toast("Indisponibil în modul demo");
+                        this.toast(tr!("Indisponibil în modul demo"));
                     }
                 }
             ),
@@ -1938,11 +1972,12 @@ impl Window {
         self.list.sort.set(sort);
         let button = &self.list.sort_button;
         button.set_sensitive(!smart);
-        let name = SORTS.iter().find(|(s, _)| *s == sort).map_or("", |(_, name)| name);
+        let name = SORTS.iter().find(|(s, _)| *s == sort).map_or("", |(_, name)| i18n::of(name));
         let title = match self.settings.borrow().look {
-            ListLook::Cards if smart => "Cardurile au ordinea lor".to_owned(),
-            _ if smart => "Lista inteligentă are ordinea ei".to_owned(),
-            _ => format!("Ordine: {}", name.to_lowercase()),
+            ListLook::Cards if smart => tr!("Cardurile au ordinea lor").to_owned(),
+            _ if smart => tr!("Lista inteligentă are ordinea ei").to_owned(),
+            // În română ordinea se scrie aici cu literă mică; alte limbi au regulile lor.
+            _ => trf!("Ordine: {name}", name = if i18n::language().code == "ro" { name.to_lowercase() } else { name.to_owned() }),
         };
         button.set_tooltip_text(Some(&title));
         button.update_property(&[gtk::accessible::Property::Label(&title)]);
@@ -1986,18 +2021,18 @@ impl Window {
         self.list.arrow.set_visible(free);
 
         let counts = self.counts.borrow();
-        let unread = counts.rsplit_once(", ").map(|(_, unread)| unread);
-        let short = unread.unwrap_or(&counts);
+        let (whole, short) = (counts.whole(), counts.short());
         let look = &list_choice::LOOKS[self.settings.borrow().look as usize];
+        let (long, name) = (i18n::of(look.long), i18n::of(look.name));
         // De la cel mai lămurit la cel mai scurt; ce nu se vede e în explicația de sub mouse.
-        let ways = if free && !counts.is_empty() {
-            let mut ways = vec![format!("{} · {counts}", look.long), format!("{} · {counts}", look.name), format!("{} · {short}", look.name)];
+        let ways = if free && !whole.is_empty() {
+            let mut ways = vec![format!("{long} · {whole}"), format!("{name} · {whole}"), format!("{name} · {short}")];
             // Doar numărul celor necitite.
-            ways.extend(unread.and_then(|unread| unread.split_once(' ')).map(|(number, _)| format!("{} · {number}", look.name)));
-            ways.extend([look.long.to_owned(), look.name.to_owned()]);
+            ways.extend((counts.unread > 0).then(|| format!("{name} · {}", text::number(counts.unread))));
+            ways.extend([long.to_owned(), name.to_owned()]);
             ways
         } else {
-            vec![counts.clone(), short.to_owned()]
+            vec![whole, short]
         };
         let label = &self.list.subtitle;
         let fits = |text: &&String| width == 0 || label.create_pango_layout(Some(text)).pixel_size().0 <= room;
@@ -2015,19 +2050,16 @@ impl Window {
         } else {
             (messages.len(), messages.iter().filter(|m| !m.header.flags.seen).count())
         };
-        let count = text::messages(total);
-        let whole = match total {
-            _ if self.accounts.borrow().is_empty() => "Niciun cont".to_owned(),
+        let messages = match total {
+            _ if self.accounts.borrow().is_empty() => tr!("Niciun cont").to_owned(),
             0 if unknown => String::new(),
-            0 => "Niciun mesaj".to_owned(),
-            1 if filtered => "Un mesaj găsit".to_owned(),
+            0 => tr!("Niciun mesaj").to_owned(),
             // Lângă „Șterge filtrele” nu încape și „de mesaje”.
-            _ if filtered => format!("{} găsite", text::number(total)),
-            _ if unread == 0 => count,
-            _ if unread == 1 => format!("{count}, 1 necitit"),
-            _ => format!("{count}, {} necitite", text::number(unread)),
+            _ if filtered => trn!(total, "Un mesaj găsit", "{n} găsite", "{n} găsite"),
+            _ => text::messages(total),
         };
-        self.counts.replace(whole);
+        let told = total > 0 && !filtered && !self.accounts.borrow().is_empty();
+        self.counts.replace(Counts { messages, unread: if told { unread } else { 0 } });
         self.fit_head();
         self.list.clear.set_visible(filtered);
     }
@@ -2488,11 +2520,11 @@ fn skeleton() -> gtk::Box {
 impl ListPane {
     fn new(filters: &adw::WrapBox) -> Self {
         // Titlu, număr de mesaje, căutare
-        let menu = widgets::icon_button("panel-left", "Arată dosarele");
+        let menu = widgets::icon_button("panel-left", tr!("Arată dosarele"));
         menu.set_visible(false);
-        let title = widgets::label("Inbox", &["t-title"]);
+        let title = widgets::label(tr!("Inbox"), &["t-title"]);
         let subtitle = widgets::label("", &["t-meta", "ink-3", "tnum"]);
-        let clear = widgets::link("Șterge filtrele", "t-meta");
+        let clear = widgets::link(tr!("Șterge filtrele"), "t-meta");
         clear.set_action_name(Some("win.clear-filters"));
         clear.set_visible(false);
         let line = widgets::row(6);
@@ -2509,10 +2541,10 @@ impl ListPane {
         let name = gtk::Button::builder().child(&words).css_classes(["rm", "head-name"]).halign(gtk::Align::Start).focus_on_click(false).build();
         titles.append(&name);
         titles.append(&line);
-        let search_button = widgets::icon_button("search", "Caută (Ctrl+F)");
-        let pick_button = widgets::icon_button("list-checks", "Selectează mai multe");
-        let sort_button = widgets::icon_button("arrow-up-down", "Ordine");
-        let more = widgets::icon_button("ellipsis-vertical", "Mai multe");
+        let search_button = widgets::icon_button("search", &format!("{} (Ctrl+F)", tr!("Caută")));
+        let pick_button = widgets::icon_button("list-checks", tr!("Selectează mai multe"));
+        let sort_button = widgets::icon_button("arrow-up-down", tr!("Ordine"));
+        let more = widgets::icon_button("ellipsis-vertical", tr!("Mai multe"));
         // Butoanele plutesc peste listă; aici e doar locul lor.
         let tools_glass = Glass::new(Optics::CAPSULE, &widgets::capsule(&[search_button.clone(), sort_button.clone(), pick_button.clone(), more.clone()]));
         let tools = widgets::row(0);
@@ -2525,14 +2557,14 @@ impl ListPane {
         plain.append(&tools);
         plain.append(&close);
 
-        let search = widgets::search_field("Caută în expeditor, subiect și conținut");
+        let search = widgets::search_field(tr!("Caută în expeditor, subiect și conținut"));
         search.set_valign(gtk::Align::Center);
-        let search_close = widgets::icon_button("x", "Închide căutarea");
+        let search_close = widgets::icon_button("x", tr!("Închide căutarea"));
         let searching = widgets::row(8);
         searching.append(&search);
         searching.append(&search_close);
 
-        let pick_close = widgets::icon_button("x", "Renunță la selecție");
+        let pick_close = widgets::icon_button("x", tr!("Renunță la selecție"));
         let pick_title = widgets::label("", &["t-title", "tnum"]);
         pick_title.set_hexpand(true);
         let pick_tick = widgets::column(0);
@@ -2542,12 +2574,12 @@ impl ListPane {
         mark.set_vexpand(true);
         pick_tick.append(&mark);
         let every = widgets::row(8);
-        every.append(&widgets::label("toate", &["t-ui"]));
+        every.append(&widgets::label(tr!("toate"), &["t-ui"]));
         every.append(&pick_tick);
         let pick_every = gtk::Button::builder()
             .child(&every)
             .css_classes(["rm", "pick-every"])
-            .tooltip_text("Selectează toate (Ctrl+A)")
+            .tooltip_text(format!("{} (Ctrl+A)", tr!("Selectează toate")))
             .valign(gtk::Align::Center)
             .build();
         let picking = widgets::row(8);
@@ -2560,7 +2592,7 @@ impl ListPane {
         actions.set_halign(gtk::Align::Start);
         actions.set_valign(gtk::Align::Start);
         actions.set_margin_start(16);
-        let pick_hint = widgets::label("Shift+clic până aici · Ctrl+A toate · Esc gata", &["t-meta", "ink-3"]);
+        let pick_hint = widgets::label(tr!("Shift+clic până aici · Ctrl+A toate · Esc gata"), &["t-meta", "ink-3"]);
         pick_hint.set_visible(false);
         pick_hint.set_margin_start(20);
         pick_hint.set_margin_end(16);
@@ -2637,5 +2669,24 @@ impl ListPane {
             search_close, pick_button, pick_title, pick_close, pick_every, pick_tick, pick_actions, pick_hint, second, bands, extra, bar, probe, stack, stage, scroller, model,
             selection, sort: Rc::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::testing::with;
+
+    #[test]
+    fn the_title_says_how_many_are_unread() {
+        let of = |total, unread| {
+            let counts = Counts { messages: text::messages(total), unread };
+            (counts.whole(), counts.short())
+        };
+        assert_eq!(of(1610, 2), ("1.610 mesaje, 2 necitite".into(), "2 necitite".into()));
+        assert_eq!(of(20, 20), ("20 de mesaje, 20 necitite".into(), "20 necitite".into()));
+        assert_eq!(of(1, 1), ("1 mesaj, 1 necitit".into(), "1 necitit".into()));
+        assert_eq!(of(5, 0), ("5 mesaje".into(), "5 mesaje".into()));
+        assert_eq!(with("en", || of(1610, 1).1), "1 unread");
     }
 }

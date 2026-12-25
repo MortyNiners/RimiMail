@@ -70,7 +70,7 @@ impl Split {
             .build();
         grip.set_cursor_from_name(Some("col-resize"));
         grip.update_property(&[
-            Property::Label("Lățimea listei"),
+            Property::Label(tr!("Lățimea listei")),
             Property::Orientation(gtk::Orientation::Vertical),
             Property::ValueMin(f64::from(MIN)),
             Property::ValueMax(f64::from(MAX)),

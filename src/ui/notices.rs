@@ -124,7 +124,7 @@ fn joined<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
 
 /// `account`: numele contului, când sunt mai multe.
 fn words(message: &Message, account: Option<&str>, reveal: Reveal, back: bool) -> Words {
-    let mark = if back { "Întors din amânare" } else { "" };
+    let mark = if back { tr!("Întors din amânare") } else { "" };
     let title = joined([row::someone(message, 80).as_str(), account.unwrap_or_default()]);
     let body = match reveal {
         Reveal::All => {
@@ -132,17 +132,16 @@ fn words(message: &Message, account: Option<&str>, reveal: Reveal, back: bool) -
             joined([mark, subject.as_str(), text::header_line(&message.preview, TEXT).as_str()])
         }
         _ if back => mark.to_owned(),
-        _ => "Mesaj nou".to_owned(),
+        _ => tr!("Mesaj nou").to_owned(),
     };
     Words { title, body }
 }
 
 fn summary(messages: &[Message], count: usize, account: Option<&str>, reveal: Reveal, back: bool) -> Words {
-    let title = match (count, back) {
-        (1, false) => "Un mesaj nou".to_owned(),
-        (1, true) => "Un mesaj întors din amânare".to_owned(),
-        (_, false) => format!("{} noi", text::messages(count)),
-        (_, true) => format!("{} întoarse din amânare", text::messages(count)),
+    let title = if back {
+        trn!(count, "Un mesaj întors din amânare", "{n} mesaje întoarse din amânare", "{n} de mesaje întoarse din amânare")
+    } else {
+        trn!(count, "Un mesaj nou", "{n} mesaje noi", "{n} de mesaje noi")
     };
     let mut lines: Vec<String> = Vec::new();
     for message in messages {
@@ -160,7 +159,7 @@ fn summary(messages: &[Message], count: usize, account: Option<&str>, reveal: Re
     lines.truncate(MOST);
     let mut body = lines.join(if reveal == Reveal::All { "; " } else { ", " });
     if more {
-        body += " și altele";
+        body = trf!("{list} și altele", list = body);
     }
     Words { title: joined([title.as_str(), account.unwrap_or_default()]), body }
 }
@@ -211,8 +210,8 @@ impl Window {
         if self.window.is_visible() && self.window.is_active() {
             if back && let Some(first) = messages.first() {
                 self.toast(&match messages.len() {
-                    1 => format!("S-a întors: {}", text::header_line(&row::subject_or_placeholder(&first.header.subject), 60)),
-                    n => format!("S-au întors {} amânate", text::messages(n)),
+                    1 => trf!("S-a întors: {subject}", subject = text::header_line(&row::subject_or_placeholder(&first.header.subject), 60)),
+                    n => trn!(n, "S-a întors 1 mesaj amânat", "S-au întors {n} mesaje amânate", "S-au întors {n} de mesaje amânate"),
                 });
             }
             return;
@@ -255,10 +254,10 @@ impl Window {
                 let target = id.to_variant();
                 notification.set_default_action_and_target_value("app.open-message", Some(&target));
                 if !message.header.flags.seen {
-                    notification.add_button_with_target_value("Marchează citit", "app.mark-read", Some(&target));
+                    notification.add_button_with_target_value(tr!("Marchează citit"), "app.mark-read", Some(&target));
                 }
                 if message.role != Role::Archive {
-                    notification.add_button_with_target_value("Arhivează", "app.archive", Some(&target));
+                    notification.add_button_with_target_value(tr!("Arhivează"), "app.archive", Some(&target));
                 }
                 self.app.send_notification(Some(&single_id(id)), &notification);
             }
@@ -305,8 +304,8 @@ impl Window {
             account_id: 0,
             folder_id: 0,
             role: Role::Inbox,
-            header: crate::model::Header { from_name: "RimiMail".into(), subject: "Notificare de probă".into(), ..Default::default() },
-            preview: "Așa te anunță aplicația când vine un mesaj.".into(),
+            header: crate::model::Header { from_name: "RimiMail".into(), subject: tr!("Notificare de probă").into(), ..Default::default() },
+            preview: tr!("Așa te anunță aplicația când vine un mesaj.").into(),
             snoozed: None, kind: Default::default(),
         };
         let reveal = self.settings.borrow().reveal;
@@ -332,7 +331,8 @@ impl Window {
     /// „oprite până la 14:00”
     pub(super) fn quiet_words(&self) -> Option<String> {
         let when = date::ahead(self.quiet_until()?, &date::now()?);
-        Some(format!("oprite până {}", later::spoken(&when)))
+        // traducere: despre notificări, în „Notificările sunt …” și în „Pornește notificările (…)”; {when} e „14:00” sau „mâine, 08:00”
+        Some(trf!("oprite până {when}", when = later::spoken(&when)))
     }
 
     /// `what`: „hour”, „tomorrow” sau altceva pentru a le porni din nou.
@@ -479,6 +479,12 @@ mod tests {
         assert_eq!(of(Reveal::Sender).1, "Ana Pop, Ion, Radu și altele");
         assert_eq!(of(Reveal::Nothing), ("23 de mesaje noi · Serviciu".into(), String::new()));
         assert_eq!(summary(&many[..1], 1, None, Reveal::Nothing, false).title, "Un mesaj nou");
+        let returned = |n| summary(&[], n, None, Reveal::Nothing, true).title;
+        assert_eq!([1, 2, 20].map(returned), ["Un mesaj întors din amânare", "2 mesaje întoarse din amânare", "20 de mesaje întoarse din amânare"]);
+        for language in &crate::i18n::LANGUAGES {
+            let words = crate::i18n::testing::with(language.code, || summary(&many, 23, Some("Serviciu"), Reveal::Sender, false));
+            assert!(words.title.contains("23") && words.title.ends_with(" · Serviciu") && words.body.contains("Ana Pop, Ion, Radu"), "{}: {words:?}", language.code);
+        }
     }
 
     #[test]

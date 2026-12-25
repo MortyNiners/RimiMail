@@ -51,13 +51,13 @@ const SPRING: std::time::Duration = std::time::Duration::from_millis(600);
 /// Numele unui dosar pentru oameni, oricum s-ar numi pe server.
 pub fn role_name(role: Role) -> &'static str {
     match role {
-        Role::Inbox => "Inbox",
-        Role::Archive => "Arhivă",
-        Role::Sent => "Trimise",
-        Role::Drafts => "Ciorne pe server",
-        Role::Junk => "Spam",
-        Role::Trash => "Coș",
-        Role::Other => "Alt dosar",
+        Role::Inbox => tr!("Inbox"),
+        Role::Archive => tr!("Arhivă"),
+        Role::Sent => tr!("Trimise"),
+        Role::Drafts => tr!("Ciorne pe server"),
+        Role::Junk => tr!("Spam"),
+        Role::Trash => tr!("Coș"),
+        Role::Other => tr!("Alt dosar"),
     }
 }
 
@@ -79,7 +79,7 @@ pub fn folder_name(folder: &Folder, accounts: &[Account]) -> String {
     match folder.role {
         Role::Other => text::header_line(&folder.title, 200),
         // La Gmail aici stă și ce e în Inbox.
-        Role::Archive if gmail => "Toate mesajele".to_owned(),
+        Role::Archive if gmail => tr!("Toate mesajele").to_owned(),
         role => role_name(role).to_owned(),
     }
 }
@@ -105,27 +105,27 @@ struct Section {
 /// `snoozed`: e ceva amânat, sau tocmai se privește lista lor.
 fn layout(accounts: &[Account], folders: &[Folder], selected: View, snoozed: bool) -> Vec<Section> {
     let common = |view, icon, title: &str| Item { view, icon, title: title.to_owned() };
-    let starred = common(View::Starred, "star", "Cu stea");
-    let drafts = common(View::Drafts, "file-text", "Ciorne");
+    let starred = common(View::Starred, "star", tr!("Cu stea"));
+    let drafts = common(View::Drafts, "file-text", tr!("Ciorne"));
     let mut mine = vec![starred, drafts];
     if snoozed || selected == View::Snoozed {
-        mine.insert(1, common(View::Snoozed, "clock", "Amânate"));
+        mine.insert(1, common(View::Snoozed, "clock", tr!("Amânate")));
     }
     let mut sections = Vec::new();
     if accounts.len() != 1 {
-        let mut items = vec![common(View::Common(Role::Inbox), "inbox", "Inbox")];
+        let mut items = vec![common(View::Common(Role::Inbox), "inbox", tr!("Inbox"))];
         items.extend(mine.iter().cloned());
         for role in [Role::Sent, Role::Archive, Role::Junk, Role::Trash] {
             if folders.iter().any(|f| f.role == role) {
                 items.push(common(View::Common(role), role_icon(role), role_name(role)));
             }
         }
-        sections.push(Section { account: None, title: "Toate conturile".into(), items, others: Vec::new() });
+        sections.push(Section { account: None, title: tr!("Toate conturile").into(), items, others: Vec::new() });
     }
     for account in accounts {
         let own = |role: Role| folders.iter().filter(move |f| f.account_id == account.id && f.role == role);
         let item = |f: &Folder| Item { view: View::Folder(f.id), icon: role_icon(f.role), title: folder_name(f, accounts) };
-        let mut items = vec![common(View::Inbox(account.id), "inbox", "Inbox")];
+        let mut items = vec![common(View::Inbox(account.id), "inbox", tr!("Inbox"))];
         if accounts.len() == 1 {
             items.extend(mine.iter().cloned());
         }
@@ -202,8 +202,11 @@ fn count(view: View, folders: &[Folder], own: Own) -> (u32, bool, String) {
     let tooltip = match unread {
         _ if total == 0 && !synced => String::new(),
         0 => text::messages(total as usize),
-        1 => format!("1 necitit din {}", text::number(total as usize)),
-        _ => format!("{} necitite din {}", text::number(unread as usize), text::number(total as usize)),
+        _ => trn!(
+            unread as usize,
+            "1 necitit din {total}", "{n} necitite din {total}", "{n} necitite din {total}",
+            total = text::number(total as usize),
+        ),
     };
     match role {
         Some(Role::Inbox | Role::Junk | Role::Other) => (unread, unread > 0, tooltip),
@@ -268,16 +271,16 @@ impl Sidebar {
         on_drop: impl Fn(View, Drop) -> bool + 'static,
         on_menu: impl Fn(Spot, &gtk::Widget, (f64, f64)) + 'static,
     ) -> Rc<Self> {
-        let hide = widgets::icon_button("panel-left", "Ascunde bara laterală");
+        let hide = widgets::icon_button("panel-left", tr!("Ascunde bara laterală"));
         hide.set_visible(false);
         let bar = widgets::row(8);
         bar.append(&Logo::new(24));
         bar.append(&widgets::spacer());
         bar.append(&hide);
 
-        let compose = widgets::button("Mesaj nou", Some("square-pen"), "tint");
+        let compose = widgets::button(tr!("Mesaj nou"), Some("square-pen"), "tint");
         compose.add_css_class("tall");
-        compose.set_tooltip_text(Some("Mesaj nou (Ctrl+N)"));
+        compose.set_tooltip_text(Some(&format!("{} (Ctrl+N)", tr!("Mesaj nou"))));
         compose.set_action_name(Some("win.compose"));
         compose.set_margin_start(12);
         compose.set_margin_end(12);
@@ -298,7 +301,7 @@ impl Sidebar {
         let status_icon = widgets::icon("check", 14);
         let status = widgets::label("", &["t-meta"]);
         status.set_hexpand(true);
-        let settings = widgets::icon_button("settings", "Setări");
+        let settings = widgets::icon_button("settings", tr!("Setări"));
         let foot = widgets::row(6);
         foot.set_margin_start(16);
         foot.set_margin_end(8);
@@ -491,7 +494,7 @@ impl Sidebar {
             list.append(&self.item(item));
         }
         let list = motion::fold(&list, false);
-        let (line, count) = line(&Icon::new("chevron-right", 16), "Alte dosare");
+        let (line, count) = line(&Icon::new("chevron-right", 16), tr!("Alte dosare"));
         let title = gtk::Button::builder().child(&line).css_classes(["rm", "side-item", "side-more"]).build();
         let selected = self.selected.get();
         let views: Vec<View> = others.iter().map(|item| item.view).collect();
@@ -638,7 +641,7 @@ impl Sidebar {
             widgets::remove_children(note);
             match states.get(id) {
                 Some(State::Failed(MailError::Auth)) => {
-                    let fix = widgets::button("Rezolvă", Some("triangle-alert"), "ghost");
+                    let fix = widgets::button(tr!("Rezolvă"), Some("triangle-alert"), "ghost");
                     let id = *id;
                     fix.connect_clicked(glib::clone!(
                         #[weak(rename_to = this)]
@@ -784,6 +787,11 @@ mod tests {
             (f.unread, f.total) = if f.account_id == id { (2, 1500) } else { (0, 10) };
         }
         assert_eq!(count(HOME, &folders, Own { drafts: 9, snoozed: 4 }), (2, true, "2 necitite din 1.520".into()));
+        folders[0].unread = 1;
+        assert_eq!(count(View::Folder(folders[0].id), &folders, Own::default()).2, "1 necitit din 1.500");
+        folders[0].unread = 20;
+        assert_eq!(count(View::Folder(folders[0].id), &folders, Own::default()).2, "20 necitite din 1.500");
+        folders[0].unread = 2;
         assert_eq!(count(View::Drafts, &folders, Own { drafts: 9, snoozed: 4 }), (9, false, String::new()));
         let of = |role| View::Folder(folders.iter().find(|f| f.account_id == id && f.role == role).unwrap().id);
         assert_eq!(count(of(Role::Drafts), &folders, Own { drafts: 9, snoozed: 4 }), (1500, false, "2 necitite din 1.500".into()));

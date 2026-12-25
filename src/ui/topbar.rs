@@ -40,15 +40,14 @@ fn needs_user(error: &MailError) -> bool {
 
 fn face(now: &Now) -> Face {
     let unread = match now.unread {
-        0 => "Totul e citit".to_owned(),
-        1 => "Un mesaj necitit".to_owned(),
-        n => format!("{} necitite", text::messages(n as usize)),
+        0 => tr!("Totul e citit").to_owned(),
+        n => trn!(n as usize, "Un mesaj necitit", "{n} mesaje necitite", "{n} de mesaje necitite"),
     };
     let state = match &now.needs {
-        _ if now.accounts == 0 => "Niciun cont adăugat".to_owned(),
-        Some(name) => format!("{} cere atenție", text::header_line(name, 40)),
-        None if now.offline && now.unread > 0 => format!("Fără conexiune · {unread}"),
-        None if now.offline => "Fără conexiune".to_owned(),
+        _ if now.accounts == 0 => tr!("Niciun cont adăugat").to_owned(),
+        Some(name) => trf!("{name} cere atenție", name = text::header_line(name, 40)),
+        None if now.offline && now.unread > 0 => format!("{} · {unread}", tr!("Fără conexiune")),
+        None if now.offline => tr!("Fără conexiune").to_owned(),
         None => unread,
     };
     let plain = |id: i32, label: &str, name: &'static str| Item::new(id, label, Some((name, None)));
@@ -72,17 +71,18 @@ fn face(now: &Now) -> Face {
     }
     menu.extend([
         Item::line(2),
-        plain(3, "Deschide RimiMail", "activate"),
-        plain(4, "Mesaj nou", "compose"),
-        plain(5, "Verifică mesajele noi", "refresh"),
+        plain(3, tr!("Deschide RimiMail"), "activate"),
+        plain(4, tr!("Mesaj nou"), "compose"),
+        plain(5, tr!("Verifică mesajele noi"), "refresh"),
         Item::line(6),
         match &now.quiet {
-            Some(words) => pause(10, &format!("Pornește notificările ({words})"), "off"),
-            None => Item::menu(7, "Oprește notificările", vec![pause(8, "Pentru o oră", "hour"), pause(9, "Până mâine dimineață", "tomorrow")]),
+            // traducere: {words} e „oprite până la 14:00”
+            Some(words) => pause(10, &trf!("Pornește notificările ({words})", words = words), "off"),
+            None => Item::menu(7, tr!("Oprește notificările"), vec![pause(8, tr!("Pentru o oră"), "hour"), pause(9, tr!("Până mâine dimineață"), "tomorrow")]),
         },
-        plain(11, "Setări", "preferences"),
+        plain(11, tr!("Setări"), "preferences"),
         Item::line(12),
-        plain(13, "Ieși", "quit"),
+        plain(13, tr!("Ieși"), "quit"),
     ]);
     let look = match now.needs {
         Some(_) => Look::Attention,
@@ -226,7 +226,24 @@ mod tests {
         let asks = face(&Now { needs: Some("Serviciu".into()), offline: true, ..now(&messages) });
         assert_eq!((asks.look, asks.words.as_str()), (Look::Attention, "Serviciu cere atenție"));
         assert_eq!(asks.menu[0], Item::new(1, "Serviciu cere atenție", Some(("activate", None))));
+        for (unread, words) in [(1, "Un mesaj necitit"), (19, "19 mesaje necitite"), (20, "20 de mesaje necitite")] {
+            assert_eq!(face(&Now { unread, ..now(&messages) }).words, words);
+        }
         let quiet = face(&Now { quiet: Some("oprite până la 14:00".into()), ..now(&[]) });
         assert!(quiet.menu.contains(&Item::new(10, "Pornește notificările (oprite până la 14:00)", Some(("pause", Some("off".to_variant()))))));
+    }
+
+    #[test]
+    fn the_menu_is_the_same_in_every_language() {
+        let messages = [message(7), message(3)];
+        let here = face(&now(&messages));
+        for language in &crate::i18n::LANGUAGES {
+            let (there, asks) = crate::i18n::testing::with(language.code, || {
+                (face(&now(&messages)), face(&Now { needs: Some("Serviciu".into()), ..now(&messages) }))
+            });
+            assert_eq!((there.look, there.menu.len(), &there.menu[1..3]), (here.look, here.menu.len(), &here.menu[1..3]), "{}", language.code);
+            assert!(there.words.contains('2') && !there.words.contains('{'), "{}: {}", language.code, there.words);
+            assert!(asks.words.contains("Serviciu"), "{}: {}", language.code, asks.words);
+        }
     }
 }

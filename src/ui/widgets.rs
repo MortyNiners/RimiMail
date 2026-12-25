@@ -138,9 +138,9 @@ pub fn window_controls() -> Glass {
         .and_then(|s| s.gtk_decoration_layout())
         .unwrap_or_default();
     for (key, name, tooltip, action) in [
-        ("minimize", "minus", "Minimizează", "window.minimize"),
-        ("maximize", "square", "Maximizează", "window.toggle-maximized"),
-        ("close", "x", "Închide", "window.close"),
+        ("minimize", "minus", tr!("Minimizează"), "window.minimize"),
+        ("maximize", "square", tr!("Maximizează"), "window.toggle-maximized"),
+        ("close", "x", tr!("Închide"), "window.close"),
     ] {
         if key == "close" || layout.contains(key) {
             controls.append(&window_button(name, tooltip, action));
@@ -153,7 +153,7 @@ pub fn window_controls() -> Glass {
 
 /// Doar închiderea, pe bucata ei de sticlă.
 pub fn close_button() -> Glass {
-    let glass = Glass::new(Optics::CAPSULE, &capsule(&[window_button("x", "Închide", "window.close")]));
+    let glass = Glass::new(Optics::CAPSULE, &capsule(&[window_button("x", tr!("Închide"), "window.close")]));
     glass.set_valign(gtk::Align::Center);
     glass
 }
@@ -307,7 +307,7 @@ pub fn menu_choice(text: &str, chosen: bool) -> gtk::Button {
     line.append(&label(text, &["t-ui"]));
     let item = menu_item(&line);
     if chosen {
-        item.update_property(&[gtk::accessible::Property::Description("Ales acum")]);
+        item.update_property(&[gtk::accessible::Property::Description(tr!("Ales acum"))]);
     }
     item
 }

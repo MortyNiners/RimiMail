@@ -5,7 +5,7 @@ use std::ops::Range;
 use super::date;
 use super::smart::{Group, More};
 use crate::model::{Kind, Message, Sort};
-use crate::text;
+use crate::{i18n, text};
 
 /// Un rând din listă, cu numărul grupului în care stă.
 #[derive(Debug, PartialEq)]
@@ -105,19 +105,19 @@ impl Sections {
 /// Gol: grupul nu are titlu.
 pub fn title(sort: Sort, section: u32) -> String {
     match section {
-        NEW => return "Noi".to_owned(),
+        NEW => return tr!("mesaje" => "Noi").to_owned(),
         GATHERED | CARDS.. => return String::new(),
-        SEEN => return "Văzute".to_owned(),
+        SEEN => return tr!("Văzute").to_owned(),
         _ => {}
     }
     if let Some(at) = section.checked_sub(RETURNS) {
-        return date::RETURNS[(at as usize).min(date::RETURNS.len() - 1)].to_owned();
+        return i18n::of(date::RETURNS[(at as usize).min(date::RETURNS.len() - 1)]).to_owned();
     }
     match sort {
-        Sort::Newest => date::SECTIONS[section.min(LAST_DAY) as usize].to_owned(),
-        Sort::Oldest => date::SECTIONS[LAST_DAY.saturating_sub(section) as usize].to_owned(),
-        Sort::Unread if section == 0 => "Necitite".to_owned(),
-        Sort::Unread => "Citite".to_owned(),
+        Sort::Newest => i18n::of(date::SECTIONS[section.min(LAST_DAY) as usize]).to_owned(),
+        Sort::Oldest => i18n::of(date::SECTIONS[LAST_DAY.saturating_sub(section) as usize]).to_owned(),
+        Sort::Unread if section == 0 => tr!("Necitite").to_owned(),
+        Sort::Unread => tr!("Citite").to_owned(),
         Sort::Sender | Sort::Subject => {
             text::group(&char::from_u32(section).filter(|c| *c != '\0').map(String::from).unwrap_or_default())
         }
@@ -246,6 +246,8 @@ mod tests {
         assert_eq!(of(Sort::Unread, store_message("", true), true), "Necitite");
         assert_eq!(of(Sort::Newest, store_message("", true), false), "Mai vechi");
         assert_eq!(of(Sort::Oldest, store_message("", true), false), "Mai vechi");
+        assert_eq!((title(Sort::Newest, NEW), title(Sort::Newest, RETURNS + 1)), ("Noi".into(), "Mâine".into()));
+        assert_eq!(crate::i18n::testing::with("en", || [title(Sort::Newest, 0), title(Sort::Oldest, 0), title(Sort::Newest, RETURNS + 1)]), ["Today", "Older", "Tomorrow"]);
     }
 
     #[test]
