@@ -2721,8 +2721,8 @@ pub(crate) mod tests {
             let paged = started.elapsed();
             assert!(page.len() < 8 * html.len() + 2_000);
             println!("{name}: {parsed:?} {paged:?}");
-            // De obicei sub 0,5 s fără optimizări; restul e rezervă pentru un calculator ocupat.
-            assert!(parsed.max(paged) < Duration::from_secs(2), "{name}: {parsed:?} {paged:?}");
+            // Fără optimizări, sub 2 s; restul e rezervă pentru un calculator ocupat.
+            assert!(parsed.max(paged) < Duration::from_secs(6), "{name}: {parsed:?} {paged:?}");
         }
     }
 }

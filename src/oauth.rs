@@ -16,8 +16,9 @@ use tokio::time::timeout;
 use tokio_rustls::rustls::crypto::aws_lc_rs;
 
 use crate::engine::now;
-use crate::imap::{self, MailError, Result};
+use crate::imap::{MailError, Result};
 use crate::provider::{self, Provider};
+use crate::web::{self, Request};
 use crate::{i18n, text};
 
 /// Cât așteptăm utilizatorul în browser.
@@ -27,8 +28,6 @@ const VISIT: Duration = Duration::from_secs(5);
 const VISITORS: usize = 16;
 /// Browserul trimite și cookie-urile altor pagini de pe `localhost`, deci antetul poate fi lung.
 const MAX_REQUEST: u64 = 64 * 1024;
-const EXCHANGE: Duration = Duration::from_secs(30);
-const MAX_ANSWER: u64 = 64 * 1024;
 /// Jetonul se înnoiește cu atâtea secunde înainte să expire.
 const EARLY: i64 = 300;
 
@@ -149,16 +148,21 @@ pub enum Web {
 }
 
 impl Web {
-    async fn post(&self, (host, path): (&str, &str), form: &str) -> Result<(u16, Vec<u8>)> {
+    async fn post(&self, to: (&str, &str), form: &str) -> Result<(u16, Vec<u8>)> {
         match self {
             Self::Real => {
-                let stream = imap::open_tls(host, 443).await?;
-                timeout(EXCHANGE, exchange(stream, host, path, form)).await.map_err(|_| MailError::Network)?
+                let answer = web::fetch(&request(to, form)).await?;
+                Ok((answer.status, answer.body))
             }
             #[cfg(test)]
             Self::Fake(script) => testing::answer(script, form).await,
         }
     }
+}
+
+fn request<'a>((host, path): (&'a str, &'a str), form: &'a str) -> Request<'a> {
+    let headers = &[("Content-Type", "application/x-www-form-urlencoded"), ("Accept", "application/json")];
+    Request { method: "POST", host, path, headers, body: form.as_bytes() }
 }
 
 /// Dă lui `show` pagina de deschis și așteaptă răspunsul ei. Întoarce și jetonul de reînnoire.
@@ -323,69 +327,6 @@ async fn receive<S: AsyncRead + AsyncWrite + Unpin>(stream: S, state: String) ->
     query
 }
 
-// --- HTTP, cât trebuie pentru o cerere ---
-
-async fn exchange<S: AsyncRead + AsyncWrite + Unpin>(stream: S, host: &str, path: &str, form: &str) -> Result<(u16, Vec<u8>)> {
-    let mut stream = BufReader::new(stream);
-    let request = format!(
-        "POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n\
-         Connection: close\r\nContent-Length: {}\r\n\r\n{form}",
-        form.len()
-    );
-    stream.write_all(request.as_bytes()).await?;
-    stream.flush().await?;
-
-    // Peste limită, citirea se termină ca la o conexiune căzută.
-    let mut input = stream.take(MAX_ANSWER);
-    let unclear = || MailError::Server(tr!("Răspuns de neînțeles.").to_owned());
-    let first = line(&mut input).await?;
-    let status = first.strip_prefix("HTTP/1.").and_then(|s| s.split(' ').nth(1)?.parse().ok()).ok_or_else(unclear)?;
-    let (mut length, mut chunked) = (None, false);
-    loop {
-        let header = line(&mut input).await?;
-        if header.is_empty() {
-            break;
-        }
-        let Some((name, value)) = header.split_once(':') else { continue };
-        if name.eq_ignore_ascii_case("content-length") {
-            length = Some(value.trim().parse::<u64>().map_err(|_| unclear())?);
-        } else if name.eq_ignore_ascii_case("transfer-encoding") {
-            chunked = value.trim().eq_ignore_ascii_case("chunked");
-        }
-    }
-    let mut body = Vec::new();
-    if chunked {
-        loop {
-            let size = line(&mut input).await?;
-            let size = size.split(';').next().unwrap_or_default().trim();
-            let size = u64::from_str_radix(size, 16).map_err(|_| unclear())?;
-            if size == 0 {
-                break;
-            }
-            read_exactly(&mut input, size, &mut body).await?;
-            line(&mut input).await?;
-        }
-    } else if let Some(length) = length {
-        read_exactly(&mut input, length, &mut body).await?;
-    } else {
-        input.read_to_end(&mut body).await?;
-    }
-    Ok((status, body))
-}
-
-/// Un rând întreg, fără sfârșitul lui.
-async fn line(input: &mut (impl AsyncBufReadExt + Unpin)) -> Result<String> {
-    let mut line = Vec::new();
-    input.read_until(b'\n', &mut line).await?;
-    let line = line.strip_suffix(b"\n").ok_or(MailError::Network)?;
-    Ok(String::from_utf8_lossy(line.strip_suffix(b"\r").unwrap_or(line)).into_owned())
-}
-
-async fn read_exactly(input: &mut (impl AsyncRead + Unpin), size: u64, body: &mut Vec<u8>) -> Result<()> {
-    let read = input.take(size).read_to_end(body).await?;
-    if read as u64 == size { Ok(()) } else { Err(MailError::Network) }
-}
-
 #[cfg(test)]
 pub mod testing {
     use std::cell::RefCell;
@@ -488,55 +429,15 @@ mod tests {
         assert!(!address.contains("secret") && value(&query, "code_verifier").is_none());
     }
 
-    /// Răspunsul dat în bucăți de câte `step` octeți; `close`: apoi conexiunea se închide.
-    async fn posted(answer: &str, step: usize, close: bool) -> Result<(u16, Vec<u8>)> {
-        let (client, mut server) = tokio::io::duplex(256);
-        let serve = async {
-            let mut raw = Vec::new();
-            while !raw.ends_with(b"a=b") {
-                assert!(server.read_buf(&mut raw).await.unwrap() > 0);
-            }
-            let raw = String::from_utf8(raw).unwrap();
-            assert!(raw.starts_with("POST /token HTTP/1.1\r\nHost: x.test\r\n") && raw.contains("\r\nContent-Length: 3\r\n\r\na=b"));
-            for part in answer.as_bytes().chunks(step) {
-                if server.write_all(part).await.is_err() {
-                    return;
-                }
-                tokio::task::yield_now().await;
-            }
-            if !close {
-                std::future::pending::<()>().await;
-            }
-            drop(server);
-        };
-        let post = timeout(Duration::from_secs(5), exchange(client, "x.test", "/token", "a=b"));
-        tokio::select! {
-            biased;
-            answer = post => answer.expect("așteaptă după sfârșitul răspunsului"),
-            () = async { serve.await; std::future::pending().await } => unreachable!(),
-        }
-    }
-
     #[tokio::test]
-    async fn answers_come_whole_or_not_at_all() {
-        let plain = "HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nsalut";
-        let chunks = "HTTP/1.1 400 Bad\r\nTransfer-Encoding: chunked\r\n\r\n3;x=y\r\nsal\r\n2\r\nut\r\n0\r\n\r\n";
-        for step in [1, 7, 1000] {
-            // Conexiunea rămasă deschisă nu ține răspunsul pe loc.
-            for close in [false, true] {
-                assert_eq!(posted(plain, step, close).await, Ok((200, b"salut".to_vec())));
-                assert_eq!(posted(chunks, step, close).await, Ok((400, b"salut".to_vec())));
-            }
-        }
-        assert_eq!(posted("HTTP/1.0 200 OK\r\n\r\nsalut", 3, true).await, Ok((200, b"salut".to_vec())));
-        assert_eq!(posted("HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsalut", 9, true).await, Err(MailError::Network));
-        assert_eq!(posted(&chunks[..chunks.len() - 9], 9, true).await, Err(MailError::Network));
-        assert_eq!(posted("HTTP/1.1 200 OK\r\nX: ", 9, true).await, Err(MailError::Network));
-        let long = format!("HTTP/1.1 200 OK\r\nContent-Length: 70000\r\n\r\n{}", "x".repeat(70_000));
-        assert_eq!(posted(&long, 1000, true).await, Err(MailError::Network));
-        let endless = format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\n{}", "x".repeat(70_000));
-        assert_eq!(posted(&endless, 1000, false).await, Err(MailError::Network));
-        assert!(matches!(posted("SSH-2.0\r\n", 9, true).await, Err(MailError::Server(_))));
+    async fn the_code_travels_in_the_body() {
+        let app = App::of(Provider::Outlook).unwrap();
+        let answer = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 2\r\n\r\n{}";
+        let (answer, sent) = web::testing::answered(&request(app.tokens, "code=x"), &[answer]).await;
+        // Un refuz își aduce explicația.
+        assert_eq!(answer.map(|a| (a.status, a.body)).unwrap(), (400, b"{}".to_vec()));
+        assert!(sent.starts_with("POST /common/oauth2/v2.0/token HTTP/1.1\r\nHost: login.microsoftonline.com\r\n"));
+        assert!(sent.contains("\r\nContent-Type: application/x-www-form-urlencoded\r\n") && sent.ends_with("\r\n\r\ncode=x"));
     }
 
     #[test]

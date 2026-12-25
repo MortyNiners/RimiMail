@@ -9,7 +9,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWri
 use crate::imap::{self, MailError};
 
 /// Pentru tot schimbul, de la conectare.
-const TIMEOUT: Duration = Duration::from_secs(20);
+const TIMEOUT: Duration = Duration::from_secs(30);
 /// Rândurile din jurul conținutului, cu tot cu mărimile bucăților.
 const MAX_HEAD: usize = 32 * 1024;
 const MAX_BODY: usize = 64 * 1024;
@@ -202,6 +202,16 @@ mod tests {
         let head = Request { method: "HEAD", ..GET };
         let answer = answered(&head, &[b"HTTP/1.1 404 Not Found\r\nX-One:  unu \r\nContent-Length: 9\r\n\r\n"]).await.0.unwrap();
         assert_eq!((answer.status, answer.header("x-one"), answer.header("x-two")), (404, Some("unu"), None));
+    }
+
+    #[tokio::test]
+    async fn an_open_connection_does_not_hold_the_answer() {
+        for text in ["Content-Length: 5\r\n\r\nsalut", "Transfer-Encoding: chunked\r\n\r\n5\r\nsalut\r\n0\r\n\r\n"] {
+            let (ours, mut theirs) = tokio::io::duplex(1024);
+            theirs.write_all(format!("HTTP/1.1 200 OK\r\n{text}").as_bytes()).await.unwrap();
+            let answer = tokio::time::timeout(Duration::from_secs(5), exchange(ours, &GET)).await.expect("așteaptă după sfârșitul răspunsului");
+            assert_eq!(answer.unwrap().body, b"salut");
+        }
     }
 
     #[tokio::test]
