@@ -26,8 +26,11 @@ is available in several languages and follows the system language.
 - **Reguli simple** pentru mesajele noi: după expeditor sau subiect, le mută, le arhivează, le marchează citite sau le
   pune o stea. Lucrează cât RimiMail e pornit și nu șterg nimic.
 - **Căutare și filtre**, într-un dosar sau în toate, inclusiv în mesajele vechi rămase doar pe server.
+- **Invitații din calendar**: evenimentul apare deasupra mesajului, cu răspuns dintr-un clic și deschidere în aplicația
+  ta de calendar.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
+- **Accesibil**: merge doar din taste, cu cititor de ecran, cu text mare, cu contrast mare și cu degetul.
 - **Parolele stau în inelul de chei al sistemului**, iar mesajele doar pe calculatorul tău.
 
 ![RimiMail, tema luminoasă: inboxul în carduri](screenshots/luminos.png)
@@ -82,17 +85,6 @@ cargo run --release            # aplicația
 cargo run --release -- --demo  # conturi și mesaje inventate, fără internet
 ```
 
-### Conectarea prin browser
-
-Outlook și „Conectează-te cu Google” apar doar dacă programul e compilat cu identificatorul primit la înscrierea
-aplicației la Microsoft, respectiv la Google:
-
-```bash
-RIMIMAIL_MICROSOFT_ID=… RIMIMAIL_GOOGLE_ID=… cargo build --release
-```
-
-`RIMIMAIL_GOOGLE_SECRET` e nevoie doar dacă Google îl cere. Fără ele, Gmail merge cu o parolă de aplicație.
-
 Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utilizatorul curent. Dacă muți programul, rulează
 `--install` din locul nou. Dacă treci la pachet, închide copia veche cu `Ctrl+Q` și rulează o dată
 `rimimail --install`: intrarea din meniu trece la pachet.
@@ -100,10 +92,22 @@ Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utiliz
 Un pachet înnoit de un magazin sau de o distribuție se compilează cu `RIMIMAIL_UPDATES=off`, ca să nu mai anunțe el
 versiunile noi. În Flatpak nu le anunță niciodată.
 
+### Conectarea prin browser
+
+Conturile Outlook și „Conectează-te cu Google” apar doar dacă programul e compilat cu identificatorul primit la
+înscrierea aplicației la Microsoft, respectiv la Google:
+
+```bash
+RIMIMAIL_MICROSOFT_ID=… RIMIMAIL_GOOGLE_ID=… cargo build --release
+```
+
+`RIMIMAIL_GOOGLE_SECRET` e nevoie doar dacă Google îl cere. Fără ele, Gmail merge cu o parolă de aplicație.
+
 ## Conturi
 
 Gmail, iCloud și Yahoo cer o **parolă de aplicație**, nu parola obișnuită; fereastra de adăugare a contului arată unde
-se creează. Alte servere au nevoie de IMAP prin TLS și de SMTP cu TLS sau STARTTLS. Outlook nu merge încă.
+se creează. Alte servere au nevoie de IMAP prin TLS și de SMTP cu TLS sau STARTTLS. Pachetele gata făcute nu merg încă
+cu Outlook.
 
 ## Taste
 
@@ -119,7 +123,8 @@ Lista completă se deschide cu `?`.
 | `Ctrl+Enter` | trimite | `B` | amână |
 | `X` | bifează | `!` | spam |
 | `G` | alt fel de listă în Inbox | `Ctrl+Z` | anulează |
-| `Ctrl+W` | închide fereastra | `Ctrl+Q` | oprește aplicația |
+| `F6` | dosare, listă, mesaj | `Ctrl+Q` | oprește aplicația |
+| `Ctrl+W` | închide fereastra | | |
 
 ## Unde stau datele
 
@@ -128,7 +133,7 @@ Lista completă se deschide cu `?`.
 | `~/.local/share/rimimail/` | mesajele descărcate și ciornele |
 | `~/.config/rimimail/` | setările |
 | `~/.cache/rimimail/` | fonturile și atașamentele deschise |
-| inelul de chei al sistemului | parolele |
+| inelul de chei al sistemului | parolele și conectările prin browser |
 
 ## Pentru cine vrea să schimbe ceva
 
@@ -140,9 +145,15 @@ sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verif
 | Fișier | Rol |
 |---|---|
 | `src/engine.rs`, `src/imap.rs`, `src/smtp.rs` | sincronizarea și protocoalele |
+| `src/engine/search.rs` | căutarea pe server, pe o conexiune a ei |
+| `src/oauth.rs`, `src/login.rs` | conectarea prin browser și ce se arată serverului: parolă sau jeton |
+| `src/web.rs`, `src/update.rs` | cererile HTTPS și anunțul versiunilor noi |
 | `src/store.rs`, `src/schema*.sql` | baza de date SQLite și căutarea |
 | `src/faithful.rs`, `src/rich.rs` | mesajele HTML, curățate de tot ce rulează sau urmărește |
 | `src/kinds.rs` | de la cine e un mesaj: om, notificare sau newsletter |
+| `src/rules.rs` | regulile pentru mesajele noi |
+| `src/invite.rs` | invitațiile din calendar: citirea și răspunsul |
+| `src/i18n.rs`, `data/po/` | traducerile; textele noi se scriu în română, apoi `UPDATE_PO=1 cargo test i18n` |
 | `src/ui/` | interfața; citește din baza de date și trimite comenzi motorului |
 | `src/ui/glass.rs` | sticla: un singur material pentru panouri, meniuri și butoane |
 | `data/style.css` | culorile și mărimile, pe ambele teme |
