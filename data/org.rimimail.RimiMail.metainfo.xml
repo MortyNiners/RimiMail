@@ -7,21 +7,126 @@
   <name>RimiMail</name>
   <summary>Small and fast email client</summary>
   <summary xml:lang="ro">Client de email mic și rapid</summary>
+  <summary xml:lang="cs">Malý a rychlý e-mailový klient</summary>
+  <summary xml:lang="de">Kleines, schnelles E-Mail-Programm</summary>
+  <summary xml:lang="es">Cliente de correo pequeño y rápido</summary>
+  <summary xml:lang="fr">Client de messagerie léger et rapide</summary>
+  <summary xml:lang="it">Client di posta piccolo e veloce</summary>
+  <summary xml:lang="ja">小さくて速いメールクライアント</summary>
+  <summary xml:lang="ko">작고 빠른 메일 클라이언트</summary>
+  <summary xml:lang="nl">Klein en snel e-mailprogramma</summary>
+  <summary xml:lang="pl">Mały i szybki klient poczty e-mail</summary>
+  <summary xml:lang="pt_BR">Cliente de e-mail pequeno e rápido</summary>
+  <summary xml:lang="ru">Небольшой и быстрый почтовый клиент</summary>
+  <summary xml:lang="sv">Litet och snabbt e-postprogram</summary>
+  <summary xml:lang="tr">Küçük ve hızlı e-posta istemcisi</summary>
+  <summary xml:lang="uk">Невеликий і швидкий поштовий клієнт</summary>
+  <summary xml:lang="zh_CN">小巧快速的邮件客户端</summary>
 
   <description>
     <p>RimiMail keeps all your email addresses in one calm place.</p>
     <p xml:lang="ro">RimiMail ține toate adresele tale de email într-un singur loc liniștit.</p>
+    <p xml:lang="cs">RimiMail drží všechny vaše e-mailové adresy na jednom klidném místě.</p>
+    <p xml:lang="de">RimiMail vereint alle deine E-Mail-Adressen an einem ruhigen Ort.</p>
+    <p xml:lang="es">RimiMail reúne todas tus direcciones de correo en un solo lugar tranquilo.</p>
+    <p xml:lang="fr">RimiMail réunit toutes vos adresses e-mail dans un seul endroit paisible.</p>
+    <p xml:lang="it">RimiMail tiene tutti i tuoi indirizzi email in un unico posto tranquillo.</p>
+    <p xml:lang="ja">RimiMailは、すべてのメールアドレスを落ち着いたひとつの場所にまとめます。</p>
+    <p xml:lang="ko">RimiMail은 모든 메일 주소를 차분한 한곳에 모아 줘요.</p>
+    <p xml:lang="nl">RimiMail houdt al je e-mailadressen bij elkaar op één rustige plek.</p>
+    <p xml:lang="pl">RimiMail trzyma wszystkie Twoje adresy e-mail w jednym spokojnym miejscu.</p>
+    <p xml:lang="pt_BR">O RimiMail reúne todos os seus endereços de e-mail em um só lugar tranquilo.</p>
+    <p xml:lang="ru">RimiMail собирает всю вашу почту в одном спокойном месте.</p>
+    <p xml:lang="sv">RimiMail samlar alla dina e-postadresser på ett enda lugnt ställe.</p>
+    <p xml:lang="tr">RimiMail tüm e-posta adreslerinizi tek ve sakin bir yerde toplar.</p>
+    <p xml:lang="uk">RimiMail збирає всю вашу пошту в одному спокійному місці.</p>
+    <p xml:lang="zh_CN">RimiMail 把你的所有邮箱地址汇集在一个安静的地方。</p>
     <ul>
       <li>Several accounts (Gmail, iCloud, Yahoo or any IMAP server), together or one by one</li>
       <li xml:lang="ro">Mai multe conturi (Gmail, iCloud, Yahoo sau orice server IMAP), împreună sau pe rând</li>
+      <li xml:lang="cs">Více účtů (Gmail, iCloud, Yahoo nebo jakýkoli server IMAP), dohromady nebo každý zvlášť</li>
+      <li xml:lang="de">Mehrere Konten (Gmail, iCloud, Yahoo oder jeder IMAP-Server), gemeinsam oder einzeln</li>
+      <li xml:lang="es">Varias cuentas (Gmail, iCloud, Yahoo o cualquier servidor IMAP), juntas o por separado</li>
+      <li xml:lang="fr">Plusieurs comptes (Gmail, iCloud, Yahoo ou tout serveur IMAP), ensemble ou séparément</li>
+      <li xml:lang="it">Più account (Gmail, iCloud, Yahoo o qualsiasi server IMAP), insieme o uno alla volta</li>
+      <li xml:lang="ja">複数のアカウント（Gmail、iCloud、Yahoo、各種IMAPサーバー）を、まとめて、または個別に表示</li>
+      <li xml:lang="ko">여러 계정(Gmail, iCloud, Yahoo 또는 모든 IMAP 서버)을 한꺼번에 또는 하나씩 보기</li>
+      <li xml:lang="nl">Meerdere accounts (Gmail, iCloud, Yahoo of elke IMAP-server), samen of apart</li>
+      <li xml:lang="pl">Wiele kont (Gmail, iCloud, Yahoo lub dowolny serwer IMAP), razem albo osobno</li>
+      <li xml:lang="pt_BR">Várias contas (Gmail, iCloud, Yahoo ou qualquer servidor IMAP), juntas ou uma por vez</li>
+      <li xml:lang="ru">Несколько аккаунтов (Gmail, iCloud, Yahoo или любой сервер IMAP), вместе или по отдельности</li>
+      <li xml:lang="sv">Flera konton (Gmail, iCloud, Yahoo eller valfri IMAP-server), tillsammans eller var för sig</li>
+      <li xml:lang="tr">Birden çok hesap (Gmail, iCloud, Yahoo veya herhangi bir IMAP sunucusu), birlikte ya da tek tek</li>
+      <li xml:lang="uk">Кілька облікових записів (Gmail, iCloud, Yahoo або будь-який сервер IMAP), разом або окремо</li>
+      <li xml:lang="zh_CN">支持多个账户（Gmail、iCloud、Yahoo 或任何 IMAP 服务器），可以合并查看，也可以逐个查看</li>
       <li>Three inbox layouts: simple, cards, or smart, with people first</li>
       <li xml:lang="ro">Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi</li>
+      <li xml:lang="cs">Tři rozložení doručené pošty: jednoduché, s kartami, nebo chytré, kde jsou lidé na prvním místě</li>
+      <li xml:lang="de">Drei Ansichten für den Posteingang: einfach, als Karten oder intelligent, mit Personen zuerst</li>
+      <li xml:lang="es">Tres tipos de bandeja de entrada: simple, en tarjetas o inteligente, con las personas primero</li>
+      <li xml:lang="fr">Trois présentations de la boîte de réception : simple, en cartes ou intelligente, les personnes en premier</li>
+      <li xml:lang="it">Tre tipi di posta in arrivo: semplice, a schede o intelligente, con le persone al primo posto</li>
+      <li xml:lang="ja">受信トレイの表示は3種類: シンプル、カード、人からのメールを優先するスマート</li>
+      <li xml:lang="ko">세 가지 받은편지함 보기: 기본, 카드, 그리고 사람이 보낸 메일을 먼저 보여 주는 스마트</li>
+      <li xml:lang="nl">Drie weergaven voor je inbox: eenvoudig, met kaarten of slim, met mensen bovenaan</li>
+      <li xml:lang="pl">Trzy układy skrzynki odbiorczej: prosty, z kartami lub inteligentny, z ludźmi na pierwszym miejscu</li>
+      <li xml:lang="pt_BR">Três tipos de caixa de entrada: simples, em cartões ou inteligente, com as pessoas primeiro</li>
+      <li xml:lang="ru">Три вида входящих: простой список, карточки или умный список, где сначала люди</li>
+      <li xml:lang="sv">Tre vyer för inkorgen: enkel, med kort eller smart, med personer först</li>
+      <li xml:lang="tr">Üç gelen kutusu düzeni: basit, kartlı ya da kişileri öne alan akıllı düzen</li>
+      <li xml:lang="uk">Три вигляди вхідних: простий список, картки або розумний список, де спершу люди</li>
+      <li xml:lang="zh_CN">三种收件箱布局：简洁、卡片，以及把个人邮件放在最前面的智能布局</li>
       <li>HTML messages shown as they were sent, without scripts or cookies</li>
       <li xml:lang="ro">Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri</li>
+      <li xml:lang="cs">Zprávy HTML vypadají tak, jak byly odeslány, bez skriptů a cookies</li>
+      <li xml:lang="de">HTML-Nachrichten so, wie sie gesendet wurden, ohne Skripte und ohne Cookies</li>
+      <li xml:lang="es">Mensajes HTML tal como se enviaron, sin scripts ni cookies</li>
+      <li xml:lang="fr">Messages HTML affichés tels qu’ils ont été envoyés, sans scripts ni cookies</li>
+      <li xml:lang="it">Messaggi HTML così come sono stati inviati, senza script e senza cookie</li>
+      <li xml:lang="ja">HTMLメールは送られてきたままの見た目で表示。スクリプトとCookieは使いません</li>
+      <li xml:lang="ko">HTML 메일을 보낸 모습 그대로 표시하며, 스크립트와 쿠키는 사용하지 않음</li>
+      <li xml:lang="nl">HTML-berichten zoals ze zijn verzonden, zonder scripts en zonder cookies</li>
+      <li xml:lang="pl">Wiadomości HTML wyglądają tak, jak je wysłano, bez skryptów i plików cookie</li>
+      <li xml:lang="pt_BR">Mensagens HTML como foram enviadas, sem scripts e sem cookies</li>
+      <li xml:lang="ru">HTML-письма в том виде, в каком их отправили, без скриптов и файлов cookie</li>
+      <li xml:lang="sv">HTML-meddelanden precis som de skickades, utan skript och utan kakor</li>
+      <li xml:lang="tr">HTML iletileri gönderildikleri gibi, kodsuz ve çerezsiz</li>
+      <li xml:lang="uk">HTML-листи такими, якими їх надіслали, без скриптів і файлів cookie</li>
+      <li xml:lang="zh_CN">HTML 邮件按发送时的样子显示，不运行脚本，也不使用 Cookie</li>
       <li>Search, filters, snoozing, several messages at once and undo</li>
       <li xml:lang="ro">Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”</li>
+      <li xml:lang="cs">Hledání, filtry, odkládání, práce s více zprávami najednou a „Vrátit zpět“</li>
+      <li xml:lang="de">Suche, Filter, Zurückstellen, mehrere Nachrichten auf einmal und „Rückgängig“</li>
+      <li xml:lang="es">Búsqueda, filtros, mensajes pospuestos, varios mensajes a la vez y «Deshacer»</li>
+      <li xml:lang="fr">Recherche, filtres, mise en attente, actions sur plusieurs messages et annulation</li>
+      <li xml:lang="it">Ricerca, filtri, messaggi posticipati, più messaggi alla volta e «Annulla»</li>
+      <li xml:lang="ja">検索、フィルター、スヌーズ、複数のメールの一括操作、「元に戻す」</li>
+      <li xml:lang="ko">검색, 필터, 다시 알림, 여러 메일 한꺼번에 처리, 실행 취소</li>
+      <li xml:lang="nl">Zoeken, filteren, uitstellen, meerdere berichten tegelijk en “Ongedaan maken”</li>
+      <li xml:lang="pl">Wyszukiwanie, filtry, odkładanie na później, działania na wielu wiadomościach naraz i „Cofnij”</li>
+      <li xml:lang="pt_BR">Busca, filtros, mensagens adiadas, várias mensagens de uma vez e “Desfazer”</li>
+      <li xml:lang="ru">Поиск, фильтры, откладывание, действия сразу с несколькими письмами и отмена</li>
+      <li xml:lang="sv">Sök, filtrera, skjut upp, hantera flera meddelanden samtidigt och ångra</li>
+      <li xml:lang="tr">Arama, filtreler, erteleme, birden çok iletiyle aynı anda işlem ve geri alma</li>
+      <li xml:lang="uk">Пошук, фільтри, відкладання, дії відразу з кількома листами та скасування</li>
+      <li xml:lang="zh_CN">搜索、筛选、延后、批量处理邮件，还可以撤销</li>
       <li>Passwords stay in the system keyring</li>
       <li xml:lang="ro">Parolele stau în inelul de chei al sistemului</li>
+      <li xml:lang="cs">Hesla jsou uložená v systémové klíčence</li>
+      <li xml:lang="de">Passwörter bleiben im Schlüsselbund des Systems</li>
+      <li xml:lang="es">Las contraseñas se guardan en el depósito de claves del sistema</li>
+      <li xml:lang="fr">Mots de passe conservés dans le trousseau du système</li>
+      <li xml:lang="it">Le password restano nel portachiavi di sistema</li>
+      <li xml:lang="ja">パスワードはシステムのキーリングに保管</li>
+      <li xml:lang="ko">비밀번호는 시스템 키 모음에 보관</li>
+      <li xml:lang="nl">Wachtwoorden blijven in de sleutelbos van het systeem</li>
+      <li xml:lang="pl">Hasła są przechowywane w systemowej bazie kluczy</li>
+      <li xml:lang="pt_BR">As senhas ficam no chaveiro do sistema</li>
+      <li xml:lang="ru">Пароли хранятся в системной связке ключей</li>
+      <li xml:lang="sv">Lösenorden ligger i systemets nyckelring</li>
+      <li xml:lang="tr">Parolalar sistem anahtarlığında saklanır</li>
+      <li xml:lang="uk">Паролі зберігаються в системній в’язці ключів</li>
+      <li xml:lang="zh_CN">密码保存在系统密钥环中</li>
     </ul>
   </description>
 
@@ -37,11 +142,41 @@
     <screenshot type="default" environment="gnome:dark">
       <caption>Choosing the inbox layout</caption>
       <caption xml:lang="ro">Alegerea felului de inbox</caption>
+      <caption xml:lang="cs">Výběr rozložení doručené pošty</caption>
+      <caption xml:lang="de">Ansicht für den Posteingang wählen</caption>
+      <caption xml:lang="es">Elección del tipo de bandeja de entrada</caption>
+      <caption xml:lang="fr">Choix de la présentation de la boîte de réception</caption>
+      <caption xml:lang="it">Scelta del tipo di posta in arrivo</caption>
+      <caption xml:lang="ja">受信トレイの表示形式を選択</caption>
+      <caption xml:lang="ko">받은편지함 보기 선택</caption>
+      <caption xml:lang="nl">De weergave van de inbox kiezen</caption>
+      <caption xml:lang="pl">Wybór układu skrzynki odbiorczej</caption>
+      <caption xml:lang="pt_BR">Escolha do tipo de caixa de entrada</caption>
+      <caption xml:lang="ru">Выбор вида списка</caption>
+      <caption xml:lang="sv">Välja vy för inkorgen</caption>
+      <caption xml:lang="tr">Gelen kutusu düzenini seçme</caption>
+      <caption xml:lang="uk">Вибір вигляду списку</caption>
+      <caption xml:lang="zh_CN">选择收件箱布局</caption>
       <image type="source" width="2560" height="1600">https://raw.githubusercontent.com/MortyNiners/RimiMail/main/screenshots/intunecat.png</image>
     </screenshot>
     <screenshot environment="gnome">
       <caption>The inbox in cards</caption>
       <caption xml:lang="ro">Inboxul în carduri</caption>
+      <caption xml:lang="cs">Doručená pošta v kartách</caption>
+      <caption xml:lang="de">Der Posteingang als Karten</caption>
+      <caption xml:lang="es">La bandeja de entrada en tarjetas</caption>
+      <caption xml:lang="fr">La boîte de réception en cartes</caption>
+      <caption xml:lang="it">La posta in arrivo a schede</caption>
+      <caption xml:lang="ja">カード表示の受信トレイ</caption>
+      <caption xml:lang="ko">카드로 보는 받은편지함</caption>
+      <caption xml:lang="nl">De inbox met kaarten</caption>
+      <caption xml:lang="pl">Skrzynka odbiorcza w układzie kart</caption>
+      <caption xml:lang="pt_BR">A caixa de entrada em cartões</caption>
+      <caption xml:lang="ru">Входящие в виде карточек</caption>
+      <caption xml:lang="sv">Inkorgen med kort</caption>
+      <caption xml:lang="tr">Kartlı gelen kutusu</caption>
+      <caption xml:lang="uk">Вхідні у вигляді карток</caption>
+      <caption xml:lang="zh_CN">卡片式收件箱</caption>
       <image type="source" width="2560" height="1600">https://raw.githubusercontent.com/MortyNiners/RimiMail/main/screenshots/luminos.png</image>
     </screenshot>
   </screenshots>
@@ -59,6 +194,21 @@
   <languages>
     <lang>ro</lang>
     <lang>en</lang>
+    <lang>cs</lang>
+    <lang>de</lang>
+    <lang>es</lang>
+    <lang>fr</lang>
+    <lang>it</lang>
+    <lang>ja</lang>
+    <lang>ko</lang>
+    <lang>nl</lang>
+    <lang>pl</lang>
+    <lang>pt_BR</lang>
+    <lang>ru</lang>
+    <lang>sv</lang>
+    <lang>tr</lang>
+    <lang>uk</lang>
+    <lang>zh_CN</lang>
   </languages>
   <supports>
     <control>pointing</control>
