@@ -123,7 +123,8 @@ pub enum Command {
     RemoveAccount(i64),
     /// Altă parolă sau încă o conectare în browser; contul poate trece și de la una la alta.
     Renew { account: i64, login: Login, password: String },
-    /// Utilizatorul nu mai așteaptă conectarea din browser.
+    /// Utilizatorul nu mai așteaptă `AddAccount` sau `Renew`; dacă nu s-a salvat încă nimic, nu mai
+    /// vine niciun răspuns.
     CancelSignIn,
     Refresh,
     LoadBody(i64),
@@ -650,7 +651,6 @@ impl Engine {
         }
         match command {
             Command::AddAccount { settings, password } => {
-                let browser = settings.login == Login::Browser;
                 let task = tokio::task::spawn_local(async move {
                     let result = this.add_account(settings, &password, imap::connect).await;
                     if let Ok(account) = &result {
@@ -658,9 +658,7 @@ impl Engine {
                     }
                     this.emit(Event::AccountAdded(result.map(|a| a.id)));
                 });
-                if browser {
-                    self.sign_in_task(Some(task.abort_handle()));
-                }
+                self.sign_in_task(Some(task.abort_handle()));
             }
             Command::RemoveAccount(id) => {
                 tokio::task::spawn_local(async move {
@@ -676,9 +674,7 @@ impl Engine {
                     }
                     this.emit(Event::Renewed(result.map(|()| login)));
                 });
-                if login == Login::Browser {
-                    self.sign_in_task(Some(task.abort_handle()));
-                }
+                self.sign_in_task(Some(task.abort_handle()));
             }
             Command::CancelSignIn => self.sign_in_task(None),
             Command::Send(id) => {
@@ -794,7 +790,8 @@ impl Engine {
 
     // --- conturi ---
 
-    /// O singură conectare în browser odată: cea nouă o oprește pe cea veche.
+    /// O singură conectare odată, cu parolă sau în browser: cea nouă o oprește pe cea veche, ca
+    /// răspunsul ei să nu ajungă la altă fereastră.
     fn sign_in_task(&self, new: Option<AbortHandle>) {
         if let Some(old) = self.signing.replace(new) {
             old.abort();
@@ -858,6 +855,7 @@ impl Engine {
         if s.login == Login::Password {
             let password = s.provider.clean_password(password);
             let (_, username) = connect(s, usernames, &Proof::Password(password.clone())).await?;
+            self.signing.take();
             return Ok((username, password, None));
         }
         let app = browser_app(s)?;
@@ -2084,7 +2082,8 @@ impl Engine {
                 }
             };
             self.store.borrow_mut().insert_headers(id, &headers)?;
-            if is_inbox && !first_sync {
+            // O primă descărcare întreruptă nu e gata nici la a doua încercare.
+            if is_inbox && !first_sync && folder.synced {
                 // Ce a readus utilizatorul în Inbox rămâne acolo, iar ce e sub mesajele de aici e vechi:
                 // abia acum a ajuns lista la el.
                 let returned = self.returned.borrow();
@@ -3434,7 +3433,7 @@ mod tests {
                     } => {
                         let now = fake.borrow_mut().inbox().len();
                         io.write_all(format!("* {now} EXISTS\r\n").as_bytes()).await.unwrap();
-                        io.read_line(&mut done).await.unwrap();
+                        if io.read_line(&mut done).await.unwrap_or(0) == 0 { return }
                     }
                 } }
                 assert_eq!(done, "DONE\r\n");
@@ -4696,6 +4695,12 @@ mod tests {
             b.sync().await.unwrap();
             assert_eq!(b.fake.borrow().uids("INBOX"), [10, 12]);
             assert_eq!(b.fake.borrow().count("UID STORE"), 0);
+            // Nici reluarea primei descărcări, întreruptă înainte să se salveze ceva.
+            b.fake.borrow_mut().validity = 9;
+            b.fake.borrow_mut().cut = Some(("UID FETCH", false));
+            assert_eq!(b.sync().await, Err(MailError::Network));
+            b.sync().await.unwrap();
+            assert_eq!((b.fake.borrow().uids("INBOX"), b.fake.borrow().count("UID STORE")), (vec![10, 12], 0));
         })
         .await;
     }
@@ -5720,6 +5725,25 @@ mod tests {
             let (second, ()) = tokio::join!(b.engine.add_account(browser, "", connect), page);
             assert_eq!(second.err(), Some(MailError::Duplicate));
             assert_eq!(b.secret("ana@gmail.com").await.as_deref(), Some("secret"));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_abandoned_password_check_says_nothing() {
+        local(async {
+            let b = Bench::new(two_mails());
+            // Un server care acceptă conexiunea și tace.
+            let silent = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let port = silent.local_addr().unwrap().port();
+            let settings = NewAccount { email: "ana@tacut.example".into(), imap_host: "127.0.0.1".into(), imap_port: port, ..b.account.settings.clone() };
+            b.engine.obey(Command::AddAccount { settings, password: "x".into() });
+            let (mut open, _) = silent.accept().await.unwrap();
+            b.engine.obey(Command::CancelSignIn);
+            // Conexiunea se închide, iar fereastra următoare nu primește un răspuns care nu e al ei.
+            let mut rest = Vec::new();
+            tokio::time::timeout(Duration::from_secs(5), tokio::io::AsyncReadExt::read_to_end(&mut open, &mut rest)).await.unwrap().unwrap();
+            assert_eq!(b.drain(), []);
         })
         .await;
     }

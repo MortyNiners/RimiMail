@@ -31,8 +31,9 @@ CREATE TABLE replies (
 -- Răspunsul la o invitație, trimis odată cu mesajul; gol la celelalte.
 ALTER TABLE outbox ADD COLUMN calendar TEXT NOT NULL DEFAULT '';
 
--- Mesajele cu invitații descărcate de versiuni vechi: la deschidere se cer încă o dată.
-UPDATE messages SET content_version = 0
+-- Mesajele cu invitații descărcate de versiuni vechi: la deschidere se cer încă o dată. Cele deschise
+-- (1) primesc -1, ca textul lor să nu se uite niciodată.
+UPDATE messages SET content_version = CASE content_version WHEN 1 THEN -1 ELSE 0 END
 WHERE partial = 0 AND content_version <> 0 AND id IN (
     SELECT message_id FROM parts WHERE mime IN ('text/calendar', 'application/ics') OR name LIKE '%.ics');
 
@@ -58,7 +59,7 @@ CREATE UNIQUE INDEX rules_once ON rules (
 -- Mesajele de care s-a ocupat deja o regulă: readuse în Inbox, rămân acolo.
 CREATE TABLE ruled (
     account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-    -- Message-ID sau, în lipsa lui, data, expeditorul și subiectul.
+    -- Message-ID sau, în lipsa lui, data, apoi expeditorul și subiectul.
     mail       TEXT NOT NULL CHECK (mail <> ''),
     at         INTEGER NOT NULL,
     PRIMARY KEY (account_id, mail)

@@ -230,7 +230,7 @@ impl Window {
             .timeout(5)
             .priority(adw::ToastPriority::High)
             .build();
-        toast.connect_button_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| this.undo_last()));
+        toast.connect_button_clicked(glib::clone!(#[weak(rename_to = this)] self, move |toast| this.undo_shown(toast)));
         let now = engine::now();
         let older: Vec<adw::Toast> = {
             let mut undo = self.undo.borrow_mut();
@@ -279,13 +279,29 @@ impl Window {
         }
     }
 
+    /// „Anulează” de pe acest mesaj, chiar dacă între timp s-a făcut altceva în altă fereastră.
+    fn undo_shown(self: &Rc<Self>, toast: &adw::Toast) {
+        let at = self.undo.borrow().iter().position(|u| u.toast == *toast);
+        if let Some(at) = at {
+            let undo = self.undo.borrow_mut().remove(at);
+            self.undo(undo);
+        }
+    }
+
     pub(super) fn undo_last(self: &Rc<Self>) {
         // Un mesaj care încă nu a plecat se oprește la fel, dacă el e ultimul lucru făcut.
         if self.take_back_last(self.undo.borrow().last().map(|u| u.made)) {
             return;
         }
-        let Some(Undo { toast, what, .. }) = self.undo.borrow_mut().pop() else { return };
+        let last = self.undo.borrow_mut().pop();
+        if let Some(undo) = last {
+            self.undo(undo);
+        }
+    }
+
+    fn undo(self: &Rc<Self>, Undo { toast, what, .. }: Undo) {
         toast.dismiss();
+        let mut late = tr!("Prea târziu: mutarea e deja pe server");
         let (ids, moved, open) = match what {
             Undone::Move(ids, moved, open) => (ids, moved, open),
             Undone::Mark(ids, mark, on) => return self.mark(&ids, mark, !on),
@@ -293,12 +309,16 @@ impl Window {
             Undone::Kind(address, before) => return self.undo_kind(&address, before),
             Undone::Rule { id, before, moved } => {
                 self.undo_rule(id, before.as_ref());
+                if moved.1 == 0 {
+                    return self.toast(tr!("Regula nouă a fost ștearsă"));
+                }
+                late = tr!("Regula nouă a fost ștearsă, dar mesajele au rămas mutate");
                 moved
             }
         };
         let undone = or_default(self.store.borrow_mut().undo_move(&ids));
         if undone < moved {
-            self.toast(tr!("Prea târziu: mutarea e deja pe server"));
+            self.toast(late);
         }
         if undone > 0 {
             self.send(Command::Push);

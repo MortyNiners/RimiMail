@@ -85,6 +85,7 @@ pub enum Every {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum End {
     Never,
+    /// Când mai poate începe ultima repetare.
     Until(Moment),
     Times(u32),
 }
@@ -93,7 +94,7 @@ pub enum End {
 pub struct Repeat {
     pub every: Every,
     pub interval: u32,
-    /// Zilele săptămânii, 1 = luni.
+    /// Zilele săptămânii, 1 = luni; cele de aici, nu cele din fusul organizatorului.
     pub days: Vec<i32>,
     pub end: End,
 }
@@ -113,6 +114,8 @@ pub struct Invite {
     pub repeat: Option<Repeat>,
     /// Unele repetări lipsesc sau au altă oră.
     pub varies: bool,
+    /// Fișierul are și evenimente cu alt UID.
+    pub more: bool,
     pub organizer: Attendee,
     pub people: Vec<Attendee>,
     pub cancelled: bool,
@@ -127,7 +130,6 @@ impl Invite {
     pub fn is_over(&self, now: i64) -> bool {
         let (last, spare) = match &self.repeat {
             None => (self.end.as_ref().unwrap_or(&self.start), 0),
-            // UNTIL e începutul ultimei repetări.
             Some(Repeat { end: End::Until(last), .. }) if !self.varies => (last, DAY),
             Some(_) => return false,
         };
@@ -288,16 +290,15 @@ pub fn parse(ics: &str) -> Option<Invite> {
     let lines = lines(ics)?;
     let Calendar { method, event, others, zones } = calendar(&lines)?;
     let raw = |name| find(&event, name).map(Line::value).unwrap_or_default();
-    let start = find(&event, "DTSTART")?;
-    let (from, _) = civil(start.value())?;
-    let start = moment(start, &zones)?;
+    let first = find(&event, "DTSTART")?;
+    let (from, _) = civil(first.value())?;
+    let start = moment(first, &zones)?;
     let end = match (find(&event, "DTEND"), find(&event, "DURATION")) {
         (Some(end), _) => moment(end, &zones),
         (None, Some(length)) => duration(length.value()).and_then(|(days, seconds)| match &start {
             Moment::At(_) => {
                 // Zilele se numără după ceas, orele după cât trec.
-                let line = find(&event, "DTSTART")?;
-                match placed(line, from + days, &zones) {
+                match placed(first, from + days, &zones) {
                     Moment::At(time) => Some(Moment::At(time + seconds)),
                     _ => None,
                 }
@@ -317,7 +318,10 @@ pub fn parse(ics: &str) -> Option<Invite> {
     let uid = raw("UID").to_owned();
     let same = |other: &Vec<&Line>| find(other, "UID").is_some_and(|l| l.value() == uid);
     let repeat = match (find(&event, "RRULE"), find(&event, "RDATE")) {
-        (Some(rule), _) => Some(repeat(rule.value())),
+        (Some(rule), _) => Some(match zone_of(first, &zones) {
+            Some(zone) if matches!(start, Moment::At(_)) => brought_here(repeat(rule.value(), &zone), from, &zone),
+            _ => repeat(rule.value(), &TimeZone::local()),
+        }),
         (None, Some(_)) => Some(Repeat { every: Every::Other, interval: 1, days: Vec::new(), end: End::Never }),
         (None, None) => None,
     };
@@ -330,6 +334,7 @@ pub fn parse(ics: &str) -> Option<Invite> {
         start,
         end,
         varies: others.iter().any(same) || find(&event, "EXDATE").is_some(),
+        more: !others.iter().all(same),
         repeat,
         organizer: find(&event, "ORGANIZER").map(person).unwrap_or_default(),
         people: event.iter().filter(|l| l.is("ATTENDEE")).map(|l| person(l)).collect(),
@@ -398,18 +403,29 @@ fn moment(line: &Line, zones: &[&[Line]]) -> Option<Moment> {
     Some(if whole_day { Moment::Day(civil) } else { placed(line, civil, zones) })
 }
 
-/// Ora `civil` în fusul rândului. Un fus necunoscut nu se ghicește.
-fn placed(line: &Line, civil: i64, zones: &[&[Line]]) -> Moment {
+/// Fusul rândului. Unul necunoscut nu se ghicește.
+fn zone_of(line: &Line, zones: &[&[Line]]) -> Option<TimeZone> {
     let name = line.param("TZID").unwrap_or_default();
-    let zone = if line.value().ends_with(['Z', 'z']) {
+    if line.value().ends_with(['Z', 'z']) {
         Some(TimeZone::utc())
     } else if name.is_empty() {
         Some(TimeZone::local())
     } else {
         known_zone(name).or_else(|| described_zone(name, &line.value()[..8], zones))
-    };
-    let time = zone.and_then(|zone| place(civil, &zone));
+    }
+}
+
+/// Ora `civil` în fusul rândului.
+fn placed(line: &Line, civil: i64, zones: &[&[Line]]) -> Moment {
+    let time = zone_of(line, zones).and_then(|zone| place(civil, &zone));
+    let name = line.param("TZID").unwrap_or_default();
     time.map_or_else(|| Moment::Unplaced(civil, text::header_line(name, MAX_TEXT)), Moment::At)
+}
+
+/// Inversul lui `place`: ce arată ceasul din fusul dat.
+fn on_clock(time: i64, zone: &TimeZone) -> Option<i64> {
+    let there = DateTime::from_unix_utc(time).ok()?.to_timezone(zone).ok()?;
+    Some(time + there.utc_offset().as_seconds())
 }
 
 /// „P1DT2H30M” → secundele din zile și cele din ore.
@@ -437,8 +453,30 @@ fn part<'a>(rule: &'a str, wanted: &str) -> Option<&'a str> {
     rule.split(';').filter_map(|p| p.split_once('=')).find(|(name, _)| name.trim().eq_ignore_ascii_case(wanted)).map(|(_, value)| value.trim())
 }
 
-/// Ce nu se poate spune pe scurt fără să mintă devine `Every::Other`.
-fn repeat(rule: &str) -> Repeat {
+/// O repetare din fusul organizatorului, cu zilele de aici: joi seara în California e vineri la
+/// București. `from`: ora de început de pe ceasul lui.
+fn brought_here(mut repeat: Repeat, from: i64, zone: &TimeZone) -> Repeat {
+    let here = place(from, zone).and_then(|time| on_clock(time, &TimeZone::local()));
+    let shift = here.map_or(0, |here| here.div_euclid(DAY) - from.div_euclid(DAY)) as i32;
+    for day in &mut repeat.days {
+        *day = (*day - 1 + shift).rem_euclid(7) + 1;
+    }
+    repeat.days.sort_unstable();
+    // UNTIL e adesea sfârșitul zilei, în UTC: aici poate fi deja ziua de după ultima repetare.
+    let limit = match &repeat.end {
+        End::Until(Moment::At(time)) => on_clock(*time, zone),
+        End::Until(Moment::Day(day)) => Some(day + DAY - 1),
+        _ => None,
+    };
+    let hour = from.rem_euclid(DAY);
+    if let Some(last) = limit.and_then(|limit| place((limit - hour).div_euclid(DAY) * DAY + hour, zone)) {
+        repeat.end = End::Until(Moment::At(last));
+    }
+    repeat
+}
+
+/// Ce nu se poate spune pe scurt fără să mintă devine `Every::Other`. `zone`: al orelor scrise fără fus.
+fn repeat(rule: &str, zone: &TimeZone) -> Repeat {
     let get = |name| part(rule, name);
     let several = |name| get(name).is_some_and(|v| v.contains(','));
     let interval = get("INTERVAL").and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
@@ -456,8 +494,8 @@ fn repeat(rule: &str) -> Repeat {
     };
     let until = get("UNTIL").and_then(|v| {
         let (time, whole_day) = civil(v)?;
-        let zone = if v.ends_with(['Z', 'z']) { TimeZone::utc() } else { TimeZone::local() };
-        if whole_day { Some(Moment::Day(time)) } else { place(time, &zone).map(Moment::At) }
+        let zone = if v.ends_with(['Z', 'z']) { &TimeZone::utc() } else { zone };
+        if whole_day { Some(Moment::Day(time)) } else { place(time, zone).map(Moment::At) }
     });
     let end = match (until, get("COUNT").and_then(|v| v.parse().ok())) {
         (Some(until), _) => End::Until(until),
@@ -802,7 +840,7 @@ pub mod tests {
     #[test]
     fn repetitions() {
         let of = |rule: &str| {
-            let r = repeat(rule);
+            let r = repeat(rule, &TimeZone::utc());
             (r.every, r.interval, r.days, r.end)
         };
         let until = End::Until(Moment::At(unix(2027, 3, 3, 21, 59)));
@@ -826,6 +864,26 @@ pub mod tests {
     }
 
     #[test]
+    fn repetitions_from_another_zone() {
+        // La ora 17:00 din California e deja ziua următoare în cea mai mare parte a lumii.
+        let of = |hour: &str, rule: &str| {
+            let i = parse(&event("REQUEST", &format!("DTSTART;TZID=America/Los_Angeles:20261217T{hour}\r\nRRULE:{rule}"))).unwrap();
+            (at(&i.start), i.repeat.unwrap())
+        };
+        let local = |time: i64| DateTime::from_unix_local(time).unwrap();
+        let (start, r) = of("170000", "FREQ=WEEKLY;BYDAY=TH");
+        assert_eq!(r.days, [local(start).day_of_week()]);
+        let (_, r) = of("170000", "FREQ=WEEKLY;BYDAY=TH,SU");
+        let shift = local(start).day_of_week() - 4;
+        assert_eq!(r.days, if shift == 0 { [4, 7] } else { [1, 5] });
+        // Ultima e joi, 11 martie, oricum ar fi scris UNTIL.
+        for until in ["20270312T075959Z", "20270311T235959Z", "20270311T170000Z", "20270311", "20270311T090000", "20270312T165959Z"] {
+            let (_, r) = of("090000", &format!("FREQ=WEEKLY;BYDAY=TH;UNTIL={until}"));
+            assert_eq!(r.end, End::Until(Moment::At(unix(2027, 3, 11, 17, 0))), "{until}");
+        }
+    }
+
+    #[test]
     fn the_whole_event_comes_before_its_changed_dates() {
         let whole = "UID:e1@x\r\nDTSTART:20261217T140000Z\r\nSUMMARY:Tot\r\nRRULE:FREQ=DAILY";
         let one = "UID:e1@x\r\nRECURRENCE-ID:20261218T140000Z\r\nDTSTART:20261218T160000Z\r\nSUMMARY:Una";
@@ -835,7 +893,8 @@ pub mod tests {
         }
         let i = parse(&format!("BEGIN:VCALENDAR\nBEGIN:VEVENT\n{one}\nEND:VEVENT\nEND:VCALENDAR")).unwrap();
         assert_eq!((i.title.as_str(), i.instance.as_str(), i.varies, i.method), ("Una", "20261218T140000Z", false, Method::Other));
-        assert!(!both(whole, &one.replace("e1@x", "altul@x")).varies);
+        let two = both(whole, &one.replace("e1@x", "altul@x"));
+        assert!(!two.varies && two.more && !both(whole, one).more);
         assert!(parse(&event("REQUEST", "DTSTART:20261217\r\nSTATUS:CANCELLED")).unwrap().cancelled);
         assert!(parse(&event("cancel", "DTSTART:20261217")).unwrap().cancelled);
     }

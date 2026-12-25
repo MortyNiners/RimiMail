@@ -30,7 +30,8 @@ RUN pacman -Syu --noconfirm --needed ca-certificates cargo cmake gtk4 libadwaita
 RUN useradd --create-home build
 EOF
     # Containerul primește doar dosarul de lucru, prin copiere, nu și proiectul.
-    box=$(docker create --env SOURCE_DATE_EPOCH --env RIMIMAIL_UPDATES --workdir /home/build/work rimimail-arch-build sh -ec '
+    box=$(docker create --env SOURCE_DATE_EPOCH --env RIMIMAIL_UPDATES \
+        --env RIMIMAIL_MICROSOFT_ID --env RIMIMAIL_GOOGLE_ID --env RIMIMAIL_GOOGLE_SECRET --workdir /home/build/work rimimail-arch-build sh -ec '
         chown -R build .
         runuser -u build -- sh -ec "makepkg --noconfirm; makepkg --printsrcinfo > .SRCINFO; namcap PKGBUILD ./*.pkg.tar.zst"')
     trap 'docker rm --force "$box" >/dev/null; rm -rf "$work"' EXIT

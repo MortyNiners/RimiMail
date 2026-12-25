@@ -40,7 +40,8 @@ const COLOR_ORDER: [u8; 8] = [0, 4, 3, 5, 2, 6, 1, 7];
 pub const PAGE: usize = 2000;
 /// Câte mesaje recente se țin sincronizate într-un dosar și câte vin deodată la „mai vechi”.
 pub const DEPTH: u32 = 500;
-/// Felul în care e salvat conținutul; 0 e al versiunilor fără html și atașamente.
+/// Felul în care e salvat conținutul; 0 e al versiunilor fără html și atașamente, iar -1 al celor
+/// deschise înainte să se citească și invitațiile.
 const CONTENT_VERSION: i64 = 1;
 /// Adus din timp și încă nedeschis de nimeni; tot întreg. Doar acesta se șterge după o vreme.
 const AHEAD_VERSION: i64 = 2;
@@ -1993,6 +1994,7 @@ impl Store {
     pub fn add_rule(&mut self, rule: &Rule) -> Result<(i64, Option<Rule>)> {
         let folder = if let Action::Folder(name) = &rule.action { name.as_str() } else { "" };
         let moves = |action: &str| matches!(action, "folder" | "archive");
+        let there = self.covered(rule)?;
         let tx = self.write()?;
         let same: Vec<Rule> = tx
             .prepare(&format!("{RULE_SELECT} WHERE field = ?1 AND value = ?2 AND account_id IS ?3"))?
@@ -2010,6 +2012,17 @@ impl Store {
             params![rule.id, rule.field.id(), rule.value, action, rule.account, folder, rule.created],
         )?;
         let id = tx.last_insert_rowid();
+        // De cele care sunt deja în Inbox se ocupă utilizatorul: readuse mai târziu, rămân acolo.
+        for message in there {
+            tx.execute(
+                &format!(
+                    "INSERT INTO ruled (account_id, mail, at)
+                     SELECT f.account_id, {RULED_KEY}, ?2 FROM messages m JOIN folders f ON f.id = m.folder_id
+                     WHERE m.id = ?1 AND m.date >= ?3 ON CONFLICT DO NOTHING"
+                ),
+                params![message, rule.created, rule.oldest(rule.created)],
+            )?;
+        }
         tx.commit()?;
         Ok((id, before))
     }
@@ -2039,8 +2052,9 @@ impl Store {
     }
 
     /// Aplică regulile mesajelor abia salvate în Inbox. `archive`: contul are arhivă. Toate semnele
-    /// se adună, dar dintre mutări câștigă regula cea mai veche; pentru aceeași condiție, ultima alegere.
-    /// O regulă al cărei dosar lipsește nu face nimic. Întoarce câte mesaje s-au schimbat.
+    /// se adună, dar dintre mutări câștigă regula cea mai veche, iar pentru aceeași condiție ultima
+    /// alegere. O regulă al cărei dosar lipsește nu face nimic, iar un mesaj găsit prin căutare, cu care
+    /// utilizatorul a făcut deja ceva, rămâne cum e. Întoarce câte mesaje s-au schimbat.
     pub fn apply_rules(&mut self, folder_id: i64, uids: &[u32], archive: bool, now: i64) -> Result<usize> {
         let rules = self.rules()?;
         if rules.is_empty() || uids.is_empty() {
@@ -2063,24 +2077,27 @@ impl Store {
             able.push((rule, place));
         }
         let mut changed = 0;
+        let mut fresh = HashSet::new();
         for uid in uids {
             let mail = tx
-                .prepare_cached(
-                    "SELECT id, from_name, from_addr, subject, date, message_id
-                     FROM messages WHERE folder_id = ?1 AND uid = ?2 AND target IS NULL",
-                )?
+                .prepare_cached(&format!(
+                    "SELECT m.id, m.from_name, m.from_addr, m.subject, m.date, {RULED_KEY}
+                     FROM messages m WHERE m.folder_id = ?1 AND m.uid = ?2 AND m.target IS NULL
+                       AND m.snoozed_until IS NULL AND m.want_seen IS NULL AND m.want_flagged IS NULL"
+                ))?
                 .query_row(params![folder_id, uid], |r| {
                     let text = |n| r.get::<_, String>(n);
                     Ok((r.get::<_, i64>(0)?, text(1)?, text(2)?, text(3)?, r.get::<_, i64>(4)?, text(5)?))
                 })
                 .optional()?;
-            let Some((id, name, address, subject, date, message_id)) = mail else { continue };
+            let Some((id, name, address, subject, date, key)) = mail else { continue };
             let fits = |rule: &Rule| rule.reaches(date, now) && rule.matches(&name, &address, &subject);
             let due: Vec<_> = able.iter().filter(|(rule, _)| fits(rule)).collect();
-            let key = if message_id.is_empty() { format!("{date}|{address}|{subject}") } else { message_id };
-            if due.is_empty() || !first_time_ruled(&tx, account_id, &key, now)? {
+            // Două copii venite deodată sunt amândouă noi.
+            if due.is_empty() || !(first_time_ruled(&tx, account_id, &key, now)? || fresh.contains(&key)) {
                 continue;
             }
+            fresh.insert(key);
             for (rule, _) in &due {
                 let mark = match rule.action {
                     Action::Seen => Mark::Seen,
@@ -2089,13 +2106,9 @@ impl Store {
                 };
                 tx.execute(&format!("UPDATE messages SET want_{} = 1 WHERE id = ?1", column(mark)), [id])?;
             }
-            let mut moves = due.iter().filter_map(|(rule, place)| Some((rule, (*place)?)));
-            let chosen = moves.next().map(|(first, place)| {
-                // Una e a contului și alta a tuturor; altfel `add_rule` ar fi înlocuit-o pe prima.
-                let same = |rule: &Rule| rule.field == first.field && rule.value.eq_ignore_ascii_case(&first.value);
-                moves.rfind(|(rule, _)| same(rule)).map_or(place, |(_, place)| place)
-            });
-            if let Some(place) = chosen {
+            let oldest = due.iter().find(|(_, place)| place.is_some());
+            let last = oldest.and_then(|(first, _)| due.iter().rev().filter(|(rule, _)| rule.same_condition(first)).find_map(|(_, place)| *place));
+            if let Some(place) = last {
                 tx.execute(REQUEST_MOVE, params![id, place.id(), now, place.folder()])?;
             }
             changed += 1;
@@ -2502,6 +2515,11 @@ const REQUEST_MOVE: &str =
                    AND o.from_addr = messages.from_addr AND o.subject = messages.subject))
              WHEN 'folder' THEN f.id <> ?4 AND f.account_id = (SELECT account_id FROM folders WHERE id = ?4)
              ELSE f.role <> ?2 END)";
+
+/// După ce se recunoaște în `ruled` mesajul `m`. Unele programe pun mereu același Message-ID, deci
+/// contează și expeditorul, și subiectul. Data doar în lipsa lui: nu toate serverele o păstrează la o
+/// mutare, iar un mesaj readus ar fi mutat la nesfârșit.
+const RULED_KEY: &str = "iif(m.message_id = '', m.date, m.message_id) || '|' || m.from_addr || '|' || m.subject";
 
 const RULE_SELECT: &str = "SELECT id, field, value, action, folder, account_id, created FROM rules";
 
@@ -3031,7 +3049,7 @@ mod tests {
             queries.push("SELECT * FROM parts ORDER BY message_id, idx");
             // Cele două invitații întregi se cer din nou: vezi `migration_keeps_everything`.
             queries.push(
-                "SELECT id, target, target_folder, busy_since, iif(id IN (60, 72), 0, content_version), partial, html
+                "SELECT id, target, target_folder, busy_since, CASE id WHEN 60 THEN -1 WHEN 72 THEN 0 ELSE content_version END, partial, html
                  FROM messages ORDER BY id",
             );
         }
@@ -3123,6 +3141,8 @@ mod tests {
                 assert_eq!([60, 72, 84].map(|id| s.needs_refresh(id).unwrap()), [true, true, false]);
                 let old = s.content(60).unwrap().unwrap();
                 assert_eq!((old.parts.len(), old.invite), (1, None));
+                // Cea deschisă nu se mai aduce din timp: ar trece drept nedeschisă și s-ar uita.
+                assert_eq!(s.contents_missing(&[60, 72]).unwrap().iter().map(|w| w.id).collect::<Vec<_>>(), [72]);
             }
             // Conturile vechi intră tot cu parola, iar ciornele nu răspund la nicio invitație.
             assert!(s.accounts().unwrap().iter().all(|a| a.settings.login == Login::Password));
@@ -3547,21 +3567,6 @@ mod tests {
     }
 
     #[test]
-    fn the_last_choice_for_a_sender_wins() {
-        // Mutarea într-un dosar e a contului, arhivarea e a tuturor, deci rămân amândouă.
-        let (casa, archive) = (("Ana@x.ro", Action::Folder("Casa".into())), ("ana@x.ro", Action::Archive));
-        let later = ("ana", Action::Folder("Facturi".into()));
-        let place = |rules: &[(&str, Action)]| {
-            let (mut s, _, ids) = with_rules(rules);
-            assert_eq!((s.rules().unwrap().len(), arrives(&mut s, ids[0], 1, "m1", NOW)), (rules.len(), 1));
-            (s.move_targets(ids[0]).unwrap(), ids[3])
-        };
-        assert_eq!(place(&[casa.clone(), archive.clone(), later.clone()]).0, [Place::Archive]);
-        let (places, folder) = place(&[archive, casa, later]);
-        assert_eq!(places, [Place::Folder(folder)]);
-    }
-
-    #[test]
     fn rules_leave_old_mail_and_handle_each_once() {
         let (mut s, a, ids) = with_rules(&[("ana@x.ro", Action::Archive)]);
         assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW - 2 * 86_400), 0); // dinainte de regulă
@@ -3581,6 +3586,66 @@ mod tests {
         s.remove_account(a).unwrap();
         assert_eq!(s.forget_ruled(i64::MAX).unwrap(), 0);
         assert_sound(&s.db);
+    }
+
+    #[test]
+    fn the_last_choice_for_a_sender_wins() {
+        let folder = || Action::Folder("Facturi".into());
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", Action::Archive), ("ana@x.ro", folder())]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW), 1);
+        assert_eq!(s.move_targets(ids[0]).unwrap(), [Place::Folder(ids[2])]);
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", folder()), ("@x.ro", folder()), ("Ana@x.ro", Action::Archive)]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW), 1);
+        assert_eq!(s.move_targets(ids[0]).unwrap(), [Place::Archive]);
+        // Fără ultima, rămâne cea dinainte.
+        let last = s.rules().unwrap()[2].id;
+        s.remove_rule(last).unwrap();
+        assert_eq!(arrives(&mut s, ids[0], 2, "m2", NOW), 1);
+        assert_eq!(s.move_targets(ids[0]).unwrap(), [Place::Archive, Place::Folder(ids[2])]);
+        // Altă condiție, aleasă la urmă, nu trece înaintea celei vechi.
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", Action::Archive), ("@x.ro", folder())]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m1", NOW), 1);
+        assert_eq!(s.move_targets(ids[0]).unwrap(), [Place::Archive]);
+    }
+
+    #[test]
+    fn mails_with_the_same_id_are_told_apart() {
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", Action::Archive)]);
+        assert_eq!(arrives(&mut s, ids[0], 1, "m2", NOW - 60), 1); // alt subiect
+        let two = [3, 4].map(|uid| Header { from_addr: "ana@x.ro".into(), date: NOW, ..with_id(uid, "Lista", "m2") });
+        s.insert_headers(ids[0], &two).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[3, 4], true, NOW).unwrap(), 2);
+        s.confirm_move(ids[0], &[3, 4]).unwrap();
+        // Readus, pe un server care pierde data primirii.
+        s.insert_headers(ids[0], &[Header { uid: 5, date: NOW + 60, ..two[0].clone() }]).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[5], true, NOW).unwrap(), 0);
+    }
+
+    #[test]
+    fn mail_moved_with_the_rule_can_come_back() {
+        let (mut s, a, ids) = with_rules(&[]);
+        let mail = |uid| Header { from_addr: "ana@x.ro".into(), date: NOW - 120, ..with_id(uid, "Factura", "m1") };
+        s.insert_headers(ids[0], &[mail(1)]).unwrap();
+        s.add_rule(&Rule { id: 0, field: Field::From, value: "ana@x.ro".into(), action: Action::Folder("Facturi".into()), account: Some(a), created: NOW }).unwrap();
+        s.request_move(&[1], Place::Folder(ids[2]), NOW).unwrap();
+        s.confirm_move(ids[0], &[1]).unwrap();
+        s.insert_headers(ids[0], &[mail(9)]).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[9], true, NOW + 10 * 86_400).unwrap(), 0);
+        assert_eq!(arrives(&mut s, ids[0], 10, "m2", NOW - 60), 1); // sosit între timp
+    }
+
+    #[test]
+    fn rules_leave_what_the_user_already_handled() {
+        let (mut s, _, ids) = with_rules(&[("ana@x.ro", Action::Archive), ("ana@x.ro", Action::Seen)]);
+        s.db.execute("UPDATE folders SET uid_validity = 7", []).unwrap();
+        let found = [1, 2, 3].map(|uid| Header { from_addr: "ana@x.ro".into(), date: NOW, ..with_id(uid, "Factura", &format!("m{uid}")) });
+        assert!(s.insert_found(ids[0], 7, &found, NOW).unwrap());
+        s.snooze(&[1], NOW + 9999).unwrap();
+        s.want(&[2], Mark::Seen, true).unwrap();
+        s.insert_headers(ids[0], &found).unwrap();
+        assert_eq!(s.apply_rules(ids[0], &[1, 2, 3], true, NOW).unwrap(), 1);
+        assert_eq!(s.snoozed_count().unwrap(), 1);
+        assert_eq!(s.wanted(ids[0], Mark::Seen, true).unwrap(), [2, 3]);
     }
 
     #[test]

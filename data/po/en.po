@@ -1499,6 +1499,10 @@ msgid "Unele date diferă."
 msgstr "Some dates are different."
 
 #: src/ui/invite.rs
+msgid "Fișierul are și alte evenimente."
+msgstr "The file also has other events."
+
+#: src/ui/invite.rs
 #, python-brace-format
 msgid "Organizator: {name}"
 msgstr "Organizer: {name}"
@@ -1506,6 +1510,11 @@ msgstr "Organizer: {name}"
 #: src/ui/invite.rs
 msgid "Eveniment fără titlu"
 msgstr "Untitled event"
+
+#: src/ui/invite.rs
+#, python-brace-format
+msgid "Mesajul vine de la {sender}, nu de la {address}"
+msgstr "This message comes from {sender}, not from {address}"
 
 #: src/ui/invite.rs
 msgid "Eveniment anulat"
@@ -1522,6 +1531,10 @@ msgstr "This account’s address is not on the guest list"
 #: src/ui/invite.rs
 msgid "A trecut"
 msgstr "This event is over"
+
+#: src/ui/invite.rs
+msgid "La invitația aceasta nu se poate răspunde de aici"
+msgstr "You can’t reply to this invitation from here"
 
 #: src/ui/invite.rs
 #, python-brace-format
@@ -1548,7 +1561,7 @@ msgstr "{name} is going"
 
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă"
+msgid "Poate că {name} participă"
 msgstr "{name} might go"
 
 #: src/ui/invite.rs
@@ -1556,7 +1569,7 @@ msgstr "{name} might go"
 msgid "{name} nu participă"
 msgstr "{name} is not going"
 
-#. ora și fusul orar, când fusul nu e cunoscut
+#. ora și fusul orar
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{when} ({zone})"
@@ -1634,17 +1647,13 @@ msgstr "{name} is going to “{title}”, {when}."
 
 #: src/ui/invite.rs
 #, python-brace-format
-msgid "{name} poate participă la „{title}”, {when}."
+msgid "Poate că {name} participă la „{title}”, {when}."
 msgstr "{name} might go to “{title}”, {when}."
 
 #: src/ui/invite.rs
 #, python-brace-format
 msgid "{name} nu participă la „{title}”, {when}."
 msgstr "{name} is not going to “{title}”, {when}."
-
-#: src/ui/invite.rs
-msgid "La invitația aceasta nu se poate răspunde de aici"
-msgstr "You can’t reply to this invitation from here"
 
 #: src/ui/invite.rs
 #, python-brace-format
@@ -3095,6 +3104,14 @@ msgstr "The messages are already there"
 #: src/ui/triage.rs
 msgid "Prea târziu: mutarea e deja pe server"
 msgstr "Too late: the move has already reached the server"
+
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă"
+msgstr "The new rule was deleted"
+
+#: src/ui/triage.rs
+msgid "Regula nouă a fost ștearsă, dar mesajele au rămas mutate"
+msgstr "The new rule was deleted, but the messages stay where they were moved"
 
 #: src/ui/triage.rs
 #, python-brace-format
