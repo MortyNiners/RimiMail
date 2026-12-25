@@ -19,6 +19,12 @@ pub(crate) fn fold(c: char) -> char {
     if base.is_ascii_alphabetic() { base } else { c }
 }
 
+/// `part` apare oriunde în text, indiferent de majuscule și de semne.
+pub fn contains(text: &str, part: &str) -> bool {
+    let folded = |s: &str| s.chars().map(fold).collect::<String>();
+    folded(text).contains(&folded(part))
+}
+
 /// Un semn chinezesc sau japonez: acolo cuvintele se scriu fără spații între ele.
 pub fn unspaced(c: char) -> bool {
     matches!(c, '\u{3005}'..='\u{3007}' | '\u{3040}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}'

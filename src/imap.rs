@@ -1091,7 +1091,7 @@ fn title(name: &str, delimiter: Option<char>) -> String {
 }
 
 /// Numele de dosare vin în UTF-7 modificat (RFC 3501, 5.1.3). Unul scris greșit rămâne cum e.
-fn utf7(name: &str) -> String {
+pub fn utf7(name: &str) -> String {
     fn decode(name: &str) -> Option<String> {
         let mut out = String::with_capacity(name.len());
         let mut rest = name;

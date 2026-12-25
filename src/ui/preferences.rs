@@ -1,4 +1,4 @@
-//! Fereastra de setări: Conturi, Aspect, Comportament.
+//! Fereastra de setări: Conturi, Aspect, Comportament, Reguli.
 
 use std::rc::Rc;
 
@@ -7,11 +7,12 @@ use gtk::glib;
 
 use super::bubble::{Glider, Knob};
 use super::segments::Segments;
-use super::{account_window, date, keys, later, list_choice, widgets};
+use super::{account_window, date, keys, later, list_choice, rules, widgets};
 use crate::engine::State;
 use crate::i18n::{self, LANGUAGES};
 use crate::imap::MailError;
-use crate::model::Account;
+use crate::model::{Account, Folder};
+use crate::rules::Rule;
 use crate::settings::{MarkRead, Reveal, Settings, Theme};
 use crate::system;
 
@@ -29,6 +30,11 @@ pub trait Host {
     fn rename(&self, account: i64, name: &str, full_name: &str);
     fn set_signature(&self, account: i64, signature: &str);
     fn remove(&self, account: i64, parent: &gtk::Widget);
+    fn folders(&self) -> Vec<Folder>;
+    fn rules(&self) -> Vec<Rule>;
+    /// False: nu s-a putut salva.
+    fn add_rule(&self, rule: &Rule) -> bool;
+    fn remove_rule(&self, id: i64);
     /// Iconița din bara de sus are cine s-o arate?
     fn tray_seen(&self) -> bool;
     /// Are valoare doar cât notificările sunt oprite din bara de sus.
@@ -42,14 +48,15 @@ pub struct Preferences {
     pub window: adw::Window,
     host: Rc<dyn Host>,
     stack: gtk::Stack,
-    pages: [gtk::Box; 3],
+    pages: [gtk::Box; 4],
+    rules: Rc<rules::Page>,
     /// Contul deschis pentru editare.
     editing: std::cell::Cell<Option<i64>>,
     /// Erau oprite notificările în Setările sistemului?
     blocked: std::cell::Cell<bool>,
 }
 
-fn section(title: &str) -> (gtk::Box, gtk::Box) {
+pub(super) fn section(title: &str) -> (gtk::Box, gtk::Box) {
     let card = widgets::column(0);
     card.add_css_class("panel");
     let section = widgets::column(8);
@@ -117,7 +124,7 @@ impl Preferences {
         // Fundalul coloanei e sub bulă, deci nu poate fi al celor dinăuntru.
         glider.add_css_class("settings-nav");
         let mut group: Option<gtk::ToggleButton> = None;
-        let pages = [("accounts", "user", tr!("Conturi")), ("look", "image", tr!("Aspect")), ("behaviour", "settings", tr!("Comportament"))]
+        let pages = [("accounts", "user", tr!("Conturi")), ("look", "image", tr!("Aspect")), ("behaviour", "settings", tr!("Comportament")), ("rules", "list-filter", tr!("Reguli"))]
             .map(|(name, icon, title)| {
                 let page = widgets::column(20);
                 for set in [gtk::Widget::set_margin_top, gtk::Widget::set_margin_bottom,
@@ -167,7 +174,8 @@ impl Preferences {
             .title(tr!("Setări"))
             .content(&content)
             .build();
-        let this = Rc::new(Self { window, host, stack, pages, editing: Default::default(), blocked: std::cell::Cell::new(system::notifications_blocked()) });
+        let rules = rules::Page::new(&pages[3], host.clone());
+        let this = Rc::new(Self { window, host, stack, pages, rules, editing: Default::default(), blocked: std::cell::Cell::new(system::notifications_blocked()) });
         this.show_accounts();
         this.show_look();
         this.show_behaviour();
@@ -204,6 +212,7 @@ impl Preferences {
         if self.stack.visible_child_name().as_deref() != Some("behaviour") {
             self.show_behaviour();
         }
+        self.rules.refresh();
     }
 
     fn show_accounts(self: &Rc<Self>) {

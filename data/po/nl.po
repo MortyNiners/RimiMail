@@ -837,7 +837,7 @@ msgid "„{name}” poate rula programe sau arăta o pagină falsă, așa că Ri
 msgstr ""
 
 #. en: Cancel
-#: src/ui/attachments.rs src/ui/filters.rs src/ui/folder_menu.rs src/ui/later.rs src/ui/output.rs src/ui/rich_view.rs src/ui/smart.rs src/ui/triage.rs
+#: src/ui/attachments.rs src/ui/filters.rs src/ui/folder_menu.rs src/ui/later.rs src/ui/output.rs src/ui/rich_view.rs src/ui/rules.rs src/ui/smart.rs src/ui/triage.rs
 msgid "Renunță"
 msgstr ""
 
@@ -955,7 +955,7 @@ msgid "Bcc"
 msgstr ""
 
 #. en: From
-#: src/ui/composer.rs src/ui/output.rs src/ui/reader.rs
+#: src/ui/composer.rs src/ui/output.rs src/ui/reader.rs src/ui/rules.rs
 msgid "De la"
 msgstr ""
 
@@ -1931,7 +1931,7 @@ msgid "Marchează necitit"
 msgstr ""
 
 #. en: Mark as read
-#: src/ui/menus.rs src/ui/notices.rs
+#: src/ui/menus.rs src/ui/notices.rs src/ui/rules.rs
 msgid "Marchează citit"
 msgstr ""
 
@@ -1941,7 +1941,7 @@ msgid "Scoate steaua"
 msgstr ""
 
 #. en: Add star
-#: src/ui/menus.rs src/ui/picking.rs
+#: src/ui/menus.rs src/ui/picking.rs src/ui/rules.rs
 msgid "Adaugă stea"
 msgstr ""
 
@@ -1958,6 +1958,11 @@ msgstr ""
 #. en: Sender’s group…
 #: src/ui/menus.rs
 msgid "Grupul expeditorului…"
+msgstr ""
+
+#. en: Always move from sender…
+#: src/ui/menus.rs
+msgid "Mută mereu de la expeditor…"
 msgstr ""
 
 #. en: View in browser
@@ -2292,6 +2297,11 @@ msgstr ""
 #. en: Behavior
 #: src/ui/preferences.rs
 msgid "Comportament"
+msgstr ""
+
+#. en: Rules
+#: src/ui/preferences.rs
+msgid "Reguli"
 msgstr ""
 
 #. en: Your accounts
@@ -2875,6 +2885,119 @@ msgstr ""
 #. en: (no subject)
 #: src/ui/row.rs
 msgid "(fără subiect)"
+msgstr ""
+
+#. en: From {who}
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "De la {who}"
+msgstr ""
+
+#. en: Subject contains “{text}”
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "Subiectul conține „{text}”"
+msgstr ""
+
+#. en: Always archive messages from {who}?
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "Arhivezi mereu mesajele de la {who}?"
+msgstr ""
+
+#. en: Always move messages from {who} to “{folder}”?
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "Muți mereu în „{folder}” mesajele de la {who}?"
+msgstr ""
+
+#. en: New ones go straight there while RimiMail is running.
+#: src/ui/rules.rs
+msgid "Cele noi ajung direct acolo, cât RimiMail e pornit."
+msgstr ""
+
+#. en: Also move the message that is now in the Inbox | Also move the {n} messages that are now in the Inbox
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "Mută și mesajul care e acum în Inbox"
+msgid_plural "Mută și cele {n} de mesaje care sunt acum în Inbox"
+msgstr[0] ""
+msgstr[1] ""
+
+#. en: Always move
+#: src/ui/rules.rs
+msgid "Mută mereu"
+msgstr ""
+
+#. en: New rule: {who} → {folder}
+#: src/ui/rules.rs
+#, python-brace-format
+msgid "Regulă nouă: {who} → {folder}"
+msgstr ""
+
+#. en: The folder no longer exists
+#: src/ui/rules.rs
+msgid "Dosarul nu mai există"
+msgstr ""
+
+#. en: Rule condition
+#: src/ui/rules.rs
+msgid "Condiția regulii"
+msgstr ""
+
+#. en: Subject contains
+#: src/ui/rules.rs
+msgid "Subiectul conține"
+msgstr ""
+
+#. en: Add
+#: src/ui/rules.rs
+msgid "Adaugă"
+msgstr ""
+
+#. en: New rule
+#: src/ui/rules.rs
+msgid "Regulă nouă"
+msgstr ""
+
+#. en: Rules apply to new messages in the Inbox while RimiMail is running. They never delete anything.
+#: src/ui/rules.rs
+msgid "Regulile se aplică mesajelor noi din Inbox, cât RimiMail e pornit. Nu șterg nimic."
+msgstr ""
+
+#. en: Your rules
+#: src/ui/rules.rs
+msgid "Regulile tale"
+msgstr ""
+
+#. en: The folder no longer exists; messages stay in the Inbox.
+#: src/ui/rules.rs
+msgid "Dosarul nu mai există; mesajele rămân în Inbox."
+msgstr ""
+
+#. en: Delete rule
+#: src/ui/rules.rs
+msgid "Șterge regula"
+msgstr ""
+
+#. en: Address, @domain or name
+#: src/ui/rules.rs
+msgid "Adresă, @domeniu sau nume"
+msgstr ""
+
+#. en: One or more words
+#: src/ui/rules.rs
+msgid "Unul sau mai multe cuvinte"
+msgstr ""
+
+#. en: Choose what it does
+#: src/ui/rules.rs
+msgid "Alege ce face"
+msgstr ""
+
+#. en: What the rule does
+#: src/ui/rules.rs
+msgid "Ce face regula"
 msgstr ""
 
 #. en: New

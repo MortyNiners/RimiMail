@@ -38,6 +38,7 @@ use crate::compose::{self, Attachment, ComposeError};
 use crate::imap::{self, Folders, Io, MailError, Result, Session};
 use crate::kinds::Category;
 use crate::model::{Account, Content, Flags, Header, Mark, Message, NewAccount, Part, Place, Role, Thread};
+use crate::rules;
 use crate::secrets::Secrets;
 use crate::smtp::{self, SendError};
 use crate::store::{Copying, DEPTH, FolderState, GLIMPSES, Held, Store};
@@ -555,6 +556,9 @@ impl Engine {
                     0
                 });
                 tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+            if let Err(e) = self.store.borrow().forget_ruled(now() - 2 * rules::REACH) {
+                eprintln!("mesajele atinse de reguli: {e}");
             }
             tokio::time::sleep(TIDY).await;
         }
@@ -1859,6 +1863,12 @@ impl Engine {
                 }
             };
             self.store.borrow_mut().insert_headers(id, &headers)?;
+            if is_inbox && !first_sync {
+                // Ce a readus utilizatorul în Inbox rămâne acolo.
+                let returned = self.returned.borrow();
+                let new: Vec<u32> = headers.iter().filter(|h| !returned.contains(&h.thread.message_id)).map(|h| h.uid).collect();
+                self.store.borrow_mut().apply_rules(id, &new, work.folders.archive.is_some(), now())?;
+            }
             self.emit(Event::MessagesChanged);
             done += batch.len();
             stored += headers.len();
@@ -2538,6 +2548,7 @@ mod tests {
     use super::*;
     use crate::model::{Filter, Kind, Role, Scope};
     use crate::provider::Provider;
+    use crate::rules::{Action, Field, Rule};
     use crate::store::Listed;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 
@@ -4248,6 +4259,131 @@ mod tests {
             b.visit(Vec::new()).await.unwrap();
             assert!(b.subjects().contains(&"Junk-12".to_owned()));
             assert_eq!(b.announced(), [0; 0]);
+        })
+        .await;
+    }
+
+    /// Regula adăugată acum: tot ce vine de la `value`.
+    fn rule(b: &Bench, value: &str, action: Action) {
+        let account = matches!(action, Action::Folder(_)).then_some(b.account.id);
+        let rule = Rule { id: 0, field: Field::From, value: value.into(), action, account, created: now() };
+        b.store().add_rule(&rule).unwrap();
+    }
+
+    /// Un server cu dosarul „Facturi” și cele două mesaje obișnuite, deja sincronizat.
+    async fn ruled() -> Bench {
+        let b = Bench::new(two_mails());
+        b.fake.borrow_mut().folders.insert("Facturi".into(), Vec::new());
+        b.visit(Vec::new()).await.unwrap();
+        b.drain();
+        b
+    }
+
+    #[tokio::test]
+    async fn new_mail_follows_the_rules() {
+        local(async {
+            let b = ruled().await;
+            rule(&b, "ana@example.com", Action::Folder("Facturi".into()));
+            rule(&b, "@example.com", Action::Star);
+            b.fake.borrow_mut().add(20, &[], mail("Ana <ana@example.com>", "noua", "x"));
+            b.fake.borrow_mut().add(21, &[], mail("Ion <ion@example.com>", "altceva", "x"));
+            b.sync().await.unwrap();
+            assert_eq!(b.announced(), [1]);
+            {
+                let fake = b.fake.borrow();
+                // Cel primit înainte de regulă, de la același expeditor, rămâne.
+                assert_eq!(fake.uids("INBOX"), [10, 12, 21]);
+                assert_eq!(fake.places("noua"), ["Facturi"]);
+                assert!(fake.folders["Facturi"][0].flags.contains("\\Flagged"));
+                assert!(fake.folders["INBOX"][2].flags.contains("\\Flagged"));
+            }
+            // Readus în Inbox din altă aplicație, primește alt uid și rămâne acolo.
+            let back = b.fake.borrow_mut().folders.get_mut("Facturi").unwrap().pop().unwrap();
+            b.fake.borrow_mut().inbox().push(Mail { uid: 30, ..back });
+            b.sync().await.unwrap();
+            b.sync().await.unwrap();
+            assert_eq!(b.fake.borrow().uids("INBOX"), [10, 12, 21, 30]);
+            assert_eq!(b.fake.borrow().count("UID MOVE"), 1);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn the_first_download_is_left_alone() {
+        local(async {
+            let b = Bench::new(two_mails());
+            rule(&b, "ana@example.com", Action::Archive);
+            rule(&b, "ana@example.com", Action::Seen);
+            b.sync().await.unwrap();
+            assert_eq!(b.fake.borrow().uids("INBOX"), [10, 12]);
+            // Nici dosarul renumerotat nu aduce mesaje noi.
+            b.fake.borrow_mut().validity = 8;
+            b.sync().await.unwrap();
+            assert_eq!(b.fake.borrow().uids("INBOX"), [10, 12]);
+            assert_eq!(b.fake.borrow().count("UID STORE"), 0);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_refused_rule_is_not_repeated() {
+        local(async {
+            let b = ruled().await;
+            rule(&b, "ana@example.com", Action::Folder("Facturi".into()));
+            b.fake.borrow_mut().refuse = Some(("UID MOVE", "[OVERQUOTA] plin"));
+            b.fake.borrow_mut().add(20, &[], mail("Ana <ana@example.com>", "noua", "x"));
+            b.sync().await.unwrap();
+            assert_eq!(b.failures(), 1);
+            assert!(b.subjects().contains(&"noua".to_owned()));
+            b.fake.borrow_mut().refuse = None;
+            b.sync().await.unwrap();
+            assert_eq!((b.failures(), b.fake.borrow().count("UID MOVE")), (0, 1));
+            assert_eq!(b.fake.borrow().places("noua"), ["INBOX"]);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_rule_ends_once() {
+        for (command, after) in [("UID STORE", false), ("UID STORE", true), ("UID MOVE", false), ("UID MOVE", true)] {
+            local(async {
+                let b = ruled().await;
+                rule(&b, "ana@example.com", Action::Folder("Facturi".into()));
+                rule(&b, "ana@example.com", Action::Star);
+                b.fake.borrow_mut().add(20, &[], mail("Ana <ana@example.com>", "noua", "x"));
+                b.fake.borrow_mut().cut = Some((command, after));
+                assert_eq!(b.sync().await, Err(MailError::Network), "{command} {after}");
+                assert!(!b.subjects().contains(&"noua".to_owned()));
+                b.sync().await.unwrap();
+                b.sync().await.unwrap();
+                let fake = b.fake.borrow();
+                assert_eq!(fake.places("noua"), ["Facturi"], "{command} {after}");
+                assert!(fake.folders["Facturi"][0].flags.contains("\\Flagged"), "{command} {after}");
+                assert_eq!(fake.uids("INBOX"), [10, 12]);
+            })
+            .await;
+        }
+    }
+
+    #[tokio::test]
+    async fn rules_respect_gmail_labels() {
+        const ALL: &str = "[Gmail]/Toate mesajele";
+        local(async {
+            let b = Bench::new(gmail());
+            b.visit(Vec::new()).await.unwrap();
+            rule(&b, "ana@example.com", Action::Folder("Clienti".into()));
+            rule(&b, "ion@example.com", Action::Archive);
+            for (uid, from) in [(20, "ana"), (21, "ion")] {
+                let raw = mail(&format!("X <{from}@example.com>"), from, "x");
+                b.fake.borrow_mut().put("INBOX", uid, &[], raw.clone());
+                b.fake.borrow_mut().put(ALL, uid + 40, &[], raw);
+            }
+            b.visit(Vec::new()).await.unwrap();
+            assert_eq!(b.failures(), 0);
+            let fake = b.fake.borrow();
+            assert_eq!(fake.places("ana"), ["Clienti", ALL]);
+            assert_eq!(fake.places("ion"), [ALL]);
+            assert_eq!(fake.wrong, [""; 0]);
         })
         .await;
     }

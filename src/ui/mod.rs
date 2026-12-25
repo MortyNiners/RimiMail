@@ -33,6 +33,7 @@ mod previews;
 mod reader;
 mod rich_view;
 mod row;
+mod rules;
 mod sections;
 mod segments;
 mod sending;

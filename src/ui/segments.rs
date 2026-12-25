@@ -164,6 +164,10 @@ impl Segments {
         }
     }
 
+    pub fn chosen(&self) -> usize {
+        self.imp().chosen.get()
+    }
+
     /// Alege varianta fără să anunțe.
     pub fn set(&self, at: usize) {
         if self.imp().chosen.get() != at {

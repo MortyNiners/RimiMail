@@ -43,10 +43,10 @@ pub fn common_role(messages: &[Message]) -> Role {
     }
 }
 
-/// O destinație din „Mută în…”.
+/// O destinație din „Mută în…”, sau ce poate face o regulă.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Target {
-    pub place: Place,
+pub struct Target<P = Place> {
+    pub place: P,
     pub icon: &'static str,
     pub title: String,
 }
@@ -115,13 +115,18 @@ fn by_role(role: Role) -> Option<Place> {
     }
 }
 
-fn found<'a>(targets: &'a [Target], query: &str) -> Vec<&'a Target> {
+fn found<'a, P>(targets: &'a [Target<P>], query: &str) -> Vec<&'a Target<P>> {
     let query = query.trim();
     targets.iter().filter(|t| query.is_empty() || !text::matches(&t.title, query).is_empty()).collect()
 }
 
 /// Meniul „Mută în…”, sub `parent` sau în locul `at` din el. Enter în câmp alege primul rezultat.
-pub fn open_menu(parent: &gtk::Widget, at: Option<(f64, f64)>, targets: Vec<Target>, choose: impl Fn(&Target) + 'static) {
+pub fn open_menu<P: Clone + 'static>(
+    parent: &gtk::Widget,
+    at: Option<(f64, f64)>,
+    targets: Vec<Target<P>>,
+    choose: impl Fn(&Target<P>) + 'static,
+) {
     let search = widgets::search_field(tr!("Caută un dosar"));
     search.set_width_request(240);
     let results = widgets::menu();
