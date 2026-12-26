@@ -180,6 +180,11 @@ sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verif
 | `src/ui/glass.rs` | sticla: un singur material pentru panouri, meniuri și butoane |
 | `data/style.css` | culorile și mărimile, pe ambele teme |
 
+## Confidențialitate și termeni
+
+RimiMail nu are server propriu și nu strânge date. Pe larg: [Confidențialitate](PRIVACY.md#confidențialitate) și
+[Termeni](TERMS.md#termeni).
+
 ## Licență
 
 RimiMail este software liber, sub [GPL-3.0 sau mai nouă](LICENSE). Include fontul
