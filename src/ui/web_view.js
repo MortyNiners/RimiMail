@@ -4,7 +4,7 @@
   const d = document, r = d.documentElement, end = d.createElement('rm-end');
   const post = (...m) => window.webkit.messageHandlers.mail.postMessage([ID, ...m].join(' '));
   const px = v => parseFloat(v) || 0;
-  let told = '', asked = false, reached = false, anchor = null, at = 0, kept = 0;
+  let level = ASKED, told = '', asked = false, reached = false, anchor = null, at = 0, kept = 0;
   d.body.append(end);
   const measure = () => {
     asked = false;
@@ -14,7 +14,7 @@
     if (page.scrollHeight > innerHeight + 1 && page.scrollHeight > h + 1) { h = page.scrollHeight; reached = true; }
     else if (reached && h < innerHeight && page.scrollHeight >= innerHeight - 1) h = innerHeight;
     const need = Math.max(page.scrollWidth, r.scrollWidth), over = need > innerWidth + 1 && need <= innerWidth * 1.15;
-    const now = [need, innerWidth, Math.ceil(h * 100) / 100].join(' ');
+    const now = [need, innerWidth, Math.ceil(h * 100) / 100, devicePixelRatio / level].join(' ');
     // Întâi locul citit, ca aplicația să țină pe ecran imaginea veche până se mută și derularea.
     if (anchor?.isConnected) {
       const y = anchor.getBoundingClientRect().top + scrollY;
@@ -69,6 +69,8 @@
   window.rmGo = (n, y) => { scrollTo({ top: y, behavior: 'instant' }); drawn(() => post('ack', n)); };
   // Lățimea s-a schimbat dus-întors înainte să afle pagina: fără altă măsurătoare, un mesaj lat ar rămâne tăiat.
   window.rmSize = () => { told = ''; soon(); };
+  // Mărimea cerută paginii, primită odată cu ea: ce e în plus a adăugat WebKit.
+  window.rmZoom = v => { level = v; told = ''; soon(); };
   window.rmFree = () => { kept = 0; r.style.removeProperty('width'); told = ''; soon(); };
   // Ce se citește acum: când se schimbă ceva mai sus, locul acesta rămâne pe loc.
   // Răspunsul e în pixeli de ecran: până ajunge, aplicația a putut trece la altă mărime.

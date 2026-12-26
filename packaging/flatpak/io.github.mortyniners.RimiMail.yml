@@ -14,6 +14,8 @@ finish-args:
   - --share=network
   # Iconița din bara de sus. Restul trece prin portaluri, care nu cer nicio permisiune.
   - --talk-name=org.kde.StatusNotifierWatcher
+  # Keyring-ul, doar unde lipsește portalul „Secret” (Sway, Hyprland, XFCE): altfel parolele nu ar avea unde sta.
+  - --talk-name=org.freedesktop.secrets
 modules:
   - name: rimimail
     buildsystem: simple

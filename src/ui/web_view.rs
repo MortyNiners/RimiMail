@@ -149,8 +149,10 @@ mod imp {
         /// Pe un ecran la 133% desenează unul, iar vederea e mai mare decât locul ei și se micșorează:
         /// are exact pixelii ecranului (vezi web_scale.rs).
         pub scale: Cell<Option<(i32, f64)>>,
-        /// Mărimea textului din Setările sistemului: WebKit mărește singur pagina cu ea, peste ce îi cerem.
+        /// Mărimea textului din Setările sistemului.
         pub text: Cell<Option<f64>>,
+        /// Cu cât mărește WebKit pagina peste ce îi cerem, măsurat în pagină.
+        pub extra: Cell<Option<f64>>,
         /// Mesaj gândit pe alb.
         pub card: Cell<bool>,
         /// Mesajul are fundalul lui: pe întuneric arată ca un card.
@@ -376,6 +378,12 @@ impl Flow {
         self.state().text.get().unwrap_or(1.0)
     }
 
+    /// Cu cât mărește WebKit singur pagina. Până la 2.52 inclusiv era mărimea textului; de la 2.54 ține de
+    /// densitatea monitorului și se poate schimba pe parcurs, deci adevărul îl spune pagina (vezi `sized`).
+    fn extra(&self) -> f64 {
+        self.state().extra.get().unwrap_or(self.text())
+    }
+
     /// Ia scara de acum a ecranului și mărimea textului. Întoarce dacă s-a schimbat vreuna.
     fn follow_scale(&self) -> bool {
         let screen = self.native().and_then(|n| n.surface()).map_or(1.0, |s| s.scale());
@@ -387,6 +395,9 @@ impl Flow {
         }
         let text = text_scale();
         let other = self.state().text.replace(Some(text)) != Some(text);
+        if other {
+            self.state().extra.set(None);
+        }
         before != Some(scale) || other
     }
 
@@ -441,7 +452,7 @@ impl Flow {
     }
 }
 
-/// Cu cât mărește WebKit textul, după setarea sistemului.
+/// Mărimea textului, după setarea sistemului.
 fn text_scale() -> f64 {
     const PLAIN: i32 = 96 * 1024;
     let Some(settings) = gtk::Settings::default() else { return 1.0 };
@@ -1215,11 +1226,12 @@ impl Inner {
         }
         let white = current.sheet.page.white;
         view.set_background_color(&if white { gdk::RGBA::WHITE } else { gdk::RGBA::TRANSPARENT });
-        view.set_zoom_level(zoom / self.flow.ratio() / self.flow.text());
+        let level = zoom / self.flow.ratio() / self.flow.extra();
+        view.set_zoom_level(level);
         if let Some(content) = view.user_content_manager() {
             content.remove_all_scripts();
             content.add_script(&webkit6::UserScript::for_world(
-                &format!("const ID={};{SCRIPT}", current.sheet.id),
+                &format!("const ID={},ASKED={};{SCRIPT}", current.sheet.id, level * f64::from(self.flow.scale().0)),
                 webkit6::UserContentInjectedFrames::TopFrame,
                 webkit6::UserScriptInjectionTime::End,
                 WORLD,
@@ -1379,7 +1391,9 @@ impl Inner {
 
     fn zoom_view(&self, zoom: f64) {
         if let Some(engine) = &*self.engine.borrow() {
-            engine.view.set_zoom_level(zoom / self.flow.ratio() / self.flow.text());
+            let level = zoom / self.flow.ratio() / self.flow.extra();
+            engine.view.set_zoom_level(level);
+            self.run(&format!("rmZoom({})", level * f64::from(self.flow.scale().0)));
         }
     }
 
@@ -1406,7 +1420,7 @@ impl Inner {
         let n: Vec<f64> = parts.filter_map(|p| p.parse().ok()).filter(|n: &f64| n.is_finite()).collect();
         let zoom = self.fit.borrow().zoom;
         match (what, n.as_slice()) {
-            ("size", [need, inner, height]) => self.sized(*need, *inner, *height),
+            ("size", [need, inner, height, extra]) => self.sized(*need, *inner, *height, *extra),
             // La prima desenare ajunge orice confirmare a paginii noi: una care își schimbă mereu înălțimea
             // ar avea altfel mereu alta în așteptare.
             ("ack", [n]) if *n == f64::from(self.ack.get()) || (!self.ready.get() && *n > f64::from(self.first.get())) => self.seen(),
@@ -1475,9 +1489,16 @@ impl Inner {
         self.run("rmSize()");
     }
 
-    /// Pagina are nevoie de `need` × `height` pixeli CSS, iar acum are `inner` în lățime.
-    fn sized(self: &Rc<Self>, need: f64, inner: f64, height: f64) {
+    /// Pagina are nevoie de `need` × `height` pixeli CSS, iar acum are `inner` în lățime și e mărită de WebKit
+    /// de `extra` ori peste ce i s-a cerut.
+    fn sized(self: &Rc<Self>, need: f64, inner: f64, height: f64, extra: f64) {
         let state = self.flow.state();
+        if extra > 0.0 && (extra / self.flow.extra() - 1.0).abs() > 0.001 {
+            state.extra.set(Some(extra));
+            // Pagina răspunde din nou după ce primește mărimea bună, fără lățimea ținută pentru cea greșită.
+            self.run("rmFree()");
+            return self.refit();
+        }
         let mut fit = self.fit.borrow_mut();
         let avail = f64::from(fit.avail);
         let least = LEAST_FIT;

@@ -62,7 +62,8 @@ flatpak install --user ./rimimail-*-x86_64.flatpak
 
 Bibliotecile GNOME de care are nevoie vin de pe Flathub. Datele lui stau separat, în
 `~/.var/app/io.github.mortyniners.RimiMail/`, deci conturile și setările dintr-un alt pachet nu se văd aici și trebuie
-adăugate din nou. Folosește un singur pachet odată.
+adăugate din nou. Tot acolo stau parolele, criptate cu o cheie primită de la sistem; doar unde sistemul nu dă o astfel de
+cheie rămân în inelul lui de chei. Folosește un singur pachet odată.
 
 RimiMail apare apoi în meniul de aplicații. Pachetele nu se înnoiesc singure: o dată pe zi, RimiMail întreabă GitHub care
 e ultima versiune și o anunță cu un rând discret, fără să descarce nimic. Nu trimite nici versiunea ta, nici altceva
@@ -154,7 +155,7 @@ Lista completă se deschide cu `?`.
 | `~/.local/share/rimimail/` | mesajele descărcate și ciornele |
 | `~/.config/rimimail/` | setările |
 | `~/.cache/rimimail/` | fonturile și atașamentele deschise |
-| inelul de chei al sistemului | parolele și conectările prin browser |
+| inelul de chei al sistemului | parolele și conectările prin browser (la Flatpak, vezi [Instalare](#instalare)) |
 
 ## Pentru cine vrea să schimbe ceva
 

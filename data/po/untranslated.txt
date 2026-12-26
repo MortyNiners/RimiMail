@@ -162,7 +162,7 @@ src/ui/web_view.rs	Location
 src/ui/web_view.rs	Mozilla/5.0
 src/ui/web_view.rs	SelectAll
 src/ui/web_view.rs	WebKitWebProc
-src/ui/web_view.rs	const ID={};{SCRIPT}
+src/ui/web_view.rs	const ID={},ASKED={};{SCRIPT}
 src/ui/web_view.rs	mesajul cere prea multă memorie
 src/ui/web_view.rs	mesajul ține procesorul ocupat
 src/ui/web_view.rs	nu se încarcă
