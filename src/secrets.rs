@@ -97,9 +97,21 @@ async fn open(door: &mut Door) -> Result<Arc<oo7::Keyring>, MailError> {
 }
 
 async fn unlocked() -> Result<oo7::Keyring, oo7::Error> {
-    let keyring = oo7::Keyring::new().await?;
+    let keyring = match oo7::Keyring::new().await {
+        Err(e) if no_portal(&e) => oo7::Keyring::host().await?,
+        found => found?,
+    };
     keyring.unlock().await?;
     Ok(keyring)
+}
+
+/// Portalul „Secret” lipsește, cu sau fără celelalte. oo7 ar trece singur la keyring, dar nu recunoaște răspunsul.
+fn no_portal(e: &oo7::Error) -> bool {
+    use oo7::ashpd::{Error::*, PortalError};
+    use oo7::{file, zbus::fdo::Error::*};
+    let oo7::Error::File(e) = e else { return false };
+    let file::Error::Portal(Zbus(e) | Portal(PortalError::ZBus(e))) = &**e else { return false };
+    matches!(e.clone().into(), InvalidArgs(_) | UnknownInterface(_) | UnknownMethod(_) | ServiceUnknown(_))
 }
 
 fn attributes(email: &str) -> [(&'static str, String); 2] {
@@ -134,6 +146,21 @@ mod tests {
         }
         let other = oo7::Error::DBus(oo7::dbus::Error::Deleted);
         assert!(matches!(keyring_error(other), MailError::Keyring(_)));
+    }
+
+    #[test]
+    fn a_missing_portal_is_told_from_a_broken_one() {
+        use oo7::ashpd::{Error, PortalError};
+        use oo7::zbus::{self, fdo};
+        let error = |e: fdo::Error| oo7::Error::from(oo7::file::Error::Portal(Error::Zbus(zbus::Error::FDO(Box::new(e)))));
+        let call = |e: fdo::Error| oo7::Error::from(oo7::file::Error::Portal(Error::Portal(PortalError::ZBus(zbus::Error::FDO(Box::new(e))))));
+        let text = || "No such interface “org.freedesktop.portal.Secret”".to_owned();
+        assert!(no_portal(&error(fdo::Error::InvalidArgs(text()))));
+        // Fără niciun portal, eroarea vine abia de la apel.
+        assert!(no_portal(&call(fdo::Error::ServiceUnknown(text()))));
+        assert!(!no_portal(&call(fdo::Error::NoReply(text()))));
+        assert!(!no_portal(&error(fdo::Error::NoReply(text()))));
+        assert!(!no_portal(&oo7::Error::DBus(oo7::dbus::Error::Deleted)));
     }
 
     #[tokio::test]

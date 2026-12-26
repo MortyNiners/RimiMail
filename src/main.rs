@@ -35,6 +35,12 @@ use gtk::glib;
 pub const APP_ID: &str = "io.github.mortyniners.RimiMail";
 
 fn main() -> glib::ExitCode {
+    // Flatpak pune în PS1 un desen. Unde limba sistemului lipsește din GNOME-ul lui, WebKit nu l-ar putea da mai
+    // departe procesului de pagină, iar primul mesaj HTML ar opri tot programul.
+    if system::in_flatpak() {
+        // SAFETY: suntem la începutul lui main, înainte de orice alt fir.
+        unsafe { std::env::remove_var("PS1") };
+    }
     let has = |flag: &str| std::env::args().any(|a| a == flag);
     let demo = has("--demo");
     // Limba și mediul se pregătesc înainte de orice alt fir și de GTK.

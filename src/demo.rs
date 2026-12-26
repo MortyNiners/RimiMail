@@ -108,13 +108,14 @@ pub fn path() -> PathBuf {
     glib::user_runtime_dir().join(format!("rimimail-demo-{}.db", std::process::id()))
 }
 
-/// Bazele demo ale unor porniri oprite forțat ocupă memorie (dosarul e în RAM).
+/// Bazele demo ale unor porniri oprite forțat ocupă memorie (dosarul e în RAM). Cea cu numărul nostru e tot
+/// dinainte: în Flatpak numărul e mereu același, iar baza rămasă ar opri pornirea.
 pub fn clean_stale() {
     let Ok(files) = std::fs::read_dir(glib::user_runtime_dir()) else { return };
     for file in files.flatten() {
         let name = file.file_name().to_string_lossy().into_owned();
         let process = name.strip_prefix("rimimail-demo-").and_then(|rest| rest.split('.').next()?.parse::<u32>().ok());
-        if process.is_some_and(|id| !std::path::Path::new(&format!("/proc/{id}")).exists()) {
+        if process.is_some_and(|id| id == std::process::id() || !std::path::Path::new(&format!("/proc/{id}")).exists()) {
             let _ = std::fs::remove_file(file.path());
         }
     }
