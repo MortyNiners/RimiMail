@@ -9,7 +9,7 @@
 ![RimiMail, tema întunecată: panoul din care se alege felul listei](screenshots/intunecat.png)
 
 RimiMail is a small, fast email client for Linux, written in Rust with GTK 4 and libadwaita. The interface
-is available in several languages and follows the system language.
+is available in 17 languages and follows the system language.
 
 ## Ce face
 
@@ -31,6 +31,8 @@ is available in several languages and follows the system language.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
 - **Accesibil**: merge doar din taste, cu cititor de ecran, cu text mare, cu contrast mare și cu degetul.
+- **În 17 limbi**: română, engleză, germană, spaniolă, franceză, italiană, portugheză (Brazilia), neerlandeză, poloneză,
+  cehă, suedeză, turcă, rusă, ucraineană, chineză simplificată, japoneză și coreeană.
 - **Parolele stau în inelul de chei al sistemului**, iar mesajele doar pe calculatorul tău.
 
 ![RimiMail, tema luminoasă: inboxul în carduri](screenshots/luminos.png)
@@ -58,13 +60,13 @@ sudo pacman -U rimimail-*-x86_64.pkg.tar.zst
 flatpak install --user ./rimimail-*-x86_64.flatpak
 ```
 
-Bibliotecile GNOME de care are nevoie vin de pe Flathub. Pachetul acesta nu se înnoiește singur și nu anunță versiunile
-noi: urmărește pagina de mai sus. Datele lui stau separat, în `~/.var/app/io.github.mortyniners.RimiMail/`, deci conturile
-și setările dintr-un alt pachet nu se văd aici și trebuie adăugate din nou. Folosește un singur pachet odată.
+Bibliotecile GNOME de care are nevoie vin de pe Flathub. Datele lui stau separat, în
+`~/.var/app/io.github.mortyniners.RimiMail/`, deci conturile și setările dintr-un alt pachet nu se văd aici și trebuie
+adăugate din nou. Folosește un singur pachet odată.
 
-RimiMail apare apoi în meniul de aplicații. O dată pe zi întreabă GitHub care e ultima versiune și o anunță cu un rând
-discret, fără să descarce nimic. Nu trimite nici versiunea ta, nici altceva despre tine; GitHub vede, ca la orice pagină,
-adresa IP. Se oprește din Setări, Comportament.
+RimiMail apare apoi în meniul de aplicații. Pachetele nu se înnoiesc singure: o dată pe zi, RimiMail întreabă GitHub care
+e ultima versiune și o anunță cu un rând discret, fără să descarce nimic. Nu trimite nici versiunea ta, nici altceva
+despre tine; GitHub vede, ca la orice pagină, adresa IP. Se oprește din Setări, Comportament.
 
 ## Compilare
 
@@ -109,7 +111,7 @@ Pornită așa, aplicația își scrie singură intrarea din meniu, pentru utiliz
 `rimimail --install`: intrarea din meniu trece la pachet.
 
 Un pachet înnoit de un magazin sau de o distribuție se compilează cu `RIMIMAIL_UPDATES=off`, ca să nu mai anunțe el
-versiunile noi. În Flatpak nu le anunță niciodată.
+versiunile noi.
 
 ### Conectarea prin browser
 

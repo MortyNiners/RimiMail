@@ -224,6 +224,9 @@
     <content_attribute id="social-chat">intense</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.2.0" date="2026-12-26">
+      <url type="details">https://github.com/MortyNiners/RimiMail/releases/tag/v0.2.0</url>
+    </release>
     <release version="0.1.0" date="2026-12-25"/>
   </releases>
 </component>

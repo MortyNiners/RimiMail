@@ -22,6 +22,8 @@ mkdir -p "$work/files/packaging" "$work/cargo/registry" "$work/build" dist
 # Compilarea nu are internet, deci bibliotecile se descarcă înainte.
 cargo fetch --locked --target "$arch-unknown-linux-gnu" >&2
 flatpak build-init "$work/box" "$id" org.gnome.Sdk org.gnome.Platform "$gnome"
+# Pachetul descărcat de pe pagina versiunilor nu e înnoit de nimeni, deci anunță singur.
+export RIMIMAIL_UPDATES=on
 # Identificatorii RIMIMAIL_* trec printr-o țeavă, ca să nu se vadă în lista de procese.
 env -0 | grep -z '^RIMIMAIL_' | flatpak build --env-fd=3 --nofilesystem=host \
     --bind-mount=/run/build/rimimail="$PWD" \

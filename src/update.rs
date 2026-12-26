@@ -1,6 +1,5 @@
 //! O dată pe zi, întreabă pagina versiunilor care e ultima. Doar anunță; nu descarcă nimic.
 
-use crate::system;
 use crate::web::{self, Answer, Request};
 
 /// Pagina ultimei versiuni. Trimite mai departe la `…/releases/tag/<versiune>`.
@@ -8,9 +7,9 @@ pub const PAGE: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/latest")
 const HOST: &str = "github.com";
 const DAY: i64 = 24 * 60 * 60;
 
-/// Flatpak și pachetele făcute cu `RIMIMAIL_UPDATES=off` sunt înnoite de magazinul lor.
+/// Pachetele făcute cu `RIMIMAIL_UPDATES=off` sunt înnoite de magazinul lor.
 pub fn possible() -> bool {
-    option_env!("RIMIMAIL_UPDATES") != Some("off") && !system::in_flatpak()
+    option_env!("RIMIMAIL_UPDATES") != Some("off")
 }
 
 /// A trecut o zi, sau ceasul a fost dat înapoi.

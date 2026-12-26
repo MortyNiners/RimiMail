@@ -1,6 +1,6 @@
 # Maintainer: RimiMail <94748118+MortyNiners@users.noreply.github.com>
 pkgname=rimimail
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Small and fast email client, with several accounts in one place'
 arch=(x86_64)
