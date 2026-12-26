@@ -4,10 +4,12 @@
   const d = document, r = d.documentElement, end = d.createElement('rm-end');
   const post = (...m) => window.webkit.messageHandlers.mail.postMessage([ID, ...m].join(' '));
   const px = v => parseFloat(v) || 0;
-  let level = ASKED, told = '', asked = false, reached = false, anchor = null, at = 0, kept = 0;
+  let level = ASKED, told = '', asked = false, reached = false, anchor = null, at = 0, kept = 0, held = 0;
   d.body.append(end);
   const measure = () => {
     asked = false;
+    // Vederea s-a lățit fără să se schimbe mărimea: prima măsurătoare venise înaintea locului ei adevărat.
+    if (kept && innerWidth > kept + 1 && devicePixelRatio === held) { kept = 0; r.style.removeProperty('width'); }
     const s = getComputedStyle(d.body), page = d.scrollingElement || r;
     let h = end.getBoundingClientRect().bottom + scrollY + px(s.paddingBottom) + px(s.borderBottomWidth) + px(s.marginBottom);
     // Elementele așezate în afara fluxului se văd doar în înălțimea derulabilă.
@@ -23,7 +25,7 @@
     if (now !== told) post('size', told = now);
     // Un tabel de 100% cu margini iese mereu cu câțiva pixeli, oricât loc ar primi. Așezarea rămâne cea
     // de la lățimea asta și doar se micșorează, altfel ar ajunge la varianta pentru ecrane late.
-    if (over && !kept) { kept = innerWidth; r.style.setProperty('width', kept + 'px', 'important'); }
+    if (over && !kept) { kept = innerWidth; held = devicePixelRatio; r.style.setProperty('width', kept + 'px', 'important'); }
     // Micșorată, a ajuns totuși la varianta lată: aceea se așază liber.
     else if (kept && innerWidth > kept + 1 && need > innerWidth + 1) r.style.removeProperty('width');
   };
