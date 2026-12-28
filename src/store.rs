@@ -1,13 +1,15 @@
 //! Baza de date locală. Mesajele stau pe disc; în memorie ajunge doar ce se afișează.
 
+use std::cmp::Ordering;
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::time::Duration;
 
 use gtk::glib;
 use rusqlite::{
-    Connection, OptionalExtension, Result, Row, ToSql, Transaction, TransactionBehavior, params,
+    Connection, ErrorCode, OpenFlags, OptionalExtension, Result, Row, ToSql, Transaction, TransactionBehavior, params,
     params_from_iter,
 };
 
@@ -61,6 +63,8 @@ const MAX_LINKS: usize = 40;
 const MAX_LINK: usize = 500;
 /// Câte mesaje are cel mult o conversație.
 const CONVERSATION: usize = 200;
+/// Cât poate ține baza un program de AI cu o singură cerere.
+const AI_LIMIT: Duration = Duration::from_secs(10);
 const MAX_SIGNATURE: usize = 10_000;
 
 /// Copia făcută înainte ca o versiune nouă să schimbe forma bazei de date.
@@ -79,6 +83,30 @@ fn drop_old_backup(path: &Path) {
 
 pub struct Store {
     db: Connection,
+    /// Cât trăiește, cronometrul lui `open_for_ai` așteaptă.
+    _limit: Option<mpsc::Sender<()>>,
+}
+
+/// De ce nu poate citi un program de AI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Closed {
+    /// Niciun cont ales.
+    Off,
+    /// Baza încă nu există.
+    Missing,
+    /// E a unei versiuni mai vechi: o aduce la zi doar programul însuși.
+    Old,
+    /// E a unei versiuni mai noi decât cea care citește.
+    New,
+    /// A trecut de `AI_LIMIT`: s-a căutat prea larg.
+    Slow,
+    Failed,
+}
+
+impl From<rusqlite::Error> for Closed {
+    fn from(e: rusqlite::Error) -> Self {
+        if e.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) { Self::Slow } else { Self::Failed }
+    }
 }
 
 /// Pe un server fără MOVE: ce se știe despre copia unui mesaj care se mută.
@@ -187,7 +215,112 @@ impl Store {
             tx.pragma_update(None, "user_version", step as i64 + 1)?;
         }
         tx.commit()?;
-        Ok(Self { db })
+        Ok(Self { db, _limit: None })
+    }
+
+    /// Baza pentru un program de AI: doar de citit și doar conturile alese, fără Spam, Coș și ciorne. Se
+    /// deschide la fiecare cerere și se închide după ea, ca alegerea să fie mereu cea de acum.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn open_for_ai(path: &Path, allowed: impl Fn(&Account) -> bool) -> std::result::Result<Self, Closed> {
+        Self::open_within(path, allowed, AI_LIMIT)
+    }
+
+    fn open_within(path: &Path, allowed: impl Fn(&Account) -> bool, limit: Duration) -> std::result::Result<Self, Closed> {
+        if !path.exists() {
+            return Err(Closed::Missing);
+        }
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+        db.busy_timeout(Duration::from_secs(2))?;
+        db.pragma_update(None, "cache_size", -2000)?;
+        // Înaintea vederilor: schimbată după ele, setarea le-ar șterge.
+        db.pragma_update(None, "temp_store", "MEMORY")?;
+        let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        match version.cmp(&(MIGRATIONS.len() as i64)) {
+            Ordering::Less => return Err(Closed::Old),
+            Ordering::Greater => return Err(Closed::New),
+            Ordering::Equal => {}
+        }
+        let mut store = Self { db, _limit: None };
+        let accounts: Vec<i64> = store.accounts()?.iter().filter(|a| allowed(a)).map(|a| a.id).collect();
+        // Mai departe, o listă goală de conturi ar însemna toate.
+        if accounts.is_empty() {
+            return Err(Closed::Off);
+        }
+        store.narrow(&accounts)?;
+        store.db.pragma_update(None, "query_only", true)?;
+        if !store.is_narrow()? {
+            return Err(Closed::Failed);
+        }
+        // SQLite oprește doar ce lucrează chiar atunci, deci după termen se cere mereu.
+        let (keep, gone) = mpsc::channel();
+        let handle = store.db.get_interrupt_handle();
+        let watch = move || {
+            let mut wait = limit;
+            while gone.recv_timeout(wait) == Err(mpsc::RecvTimeoutError::Timeout) {
+                handle.interrupt();
+                wait = Duration::from_millis(50);
+            }
+        };
+        std::thread::Builder::new().spawn(watch).map_err(|_| Closed::Failed)?;
+        store._limit = Some(keep);
+        Ok(store)
+    }
+
+    /// Pune peste tabele vederi cu aceleași nume, care arată doar ce au voie să vadă programele de AI. SQLite
+    /// caută numele întâi printre ele, deci tot ce citește `Store` trece pe aici.
+    fn narrow(&self, accounts: &[i64]) -> Result<()> {
+        let list = |ids: &[i64]| ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+        let (accounts, closed) = (list(accounts), list(&self.closed_folders()?));
+        // Un mesaj din Coș, din Spam, din ciorne sau pe drum spre ele nu apare nici prin copiile lui din alte
+        // dosare, ca la Gmail; aceeași copie ca în `OTHER_COPIES`.
+        self.db.execute_batch(&format!(
+            "CREATE TEMP VIEW accounts AS SELECT * FROM main.accounts WHERE id IN ({accounts});
+             CREATE TEMP VIEW folders AS SELECT * FROM main.folders
+                 WHERE account_id IN ({accounts}) AND listed AND role NOT IN ('junk', 'trash', 'drafts') AND id NOT IN ({closed});
+             CREATE TEMP VIEW messages AS SELECT m.* FROM main.messages m
+                 WHERE m.target IS NULL AND m.folder_id IN (SELECT id FROM temp.folders)
+                   AND NOT EXISTS (
+                       SELECT 1 FROM main.messages o JOIN main.folders g ON g.id = o.folder_id
+                       WHERE o.message_id = m.message_id AND o.message_id <> '' AND o.id <> m.id
+                         AND o.from_addr = m.from_addr AND o.subject = m.subject
+                         AND g.account_id = (SELECT account_id FROM main.folders WHERE id = m.folder_id)
+                         AND (g.role IN ('junk', 'trash', 'drafts') OR g.id IN ({closed})
+                              OR o.target IN ('junk', 'trash', 'delete') OR o.target_folder IN ({closed})));
+             CREATE TEMP VIEW parts AS SELECT * FROM main.parts p WHERE EXISTS (SELECT 1 FROM temp.messages WHERE id = p.message_id);
+             CREATE TEMP VIEW invites AS SELECT * FROM main.invites i WHERE EXISTS (SELECT 1 FROM temp.messages WHERE id = i.message);"
+        ))?;
+        // Nu ajung la niciun program de AI: ciornele de aici, regulile, răspunsurile și cu cine a vorbit utilizatorul.
+        for table in ["contacts", "outbox", "replies", "ruled", "rules", "senders"] {
+            self.db.execute_batch(&format!("CREATE TEMP VIEW {table} AS SELECT * FROM main.{table} WHERE 0;"))?;
+        }
+        Ok(())
+    }
+
+    /// Toate vederile sunt la locul lor. Fără ele, aceleași nume ar însemna tabelele întregi.
+    fn is_narrow(&self) -> Result<bool> {
+        let made: Vec<String> =
+            self.db.prepare("SELECT name FROM temp.sqlite_schema ORDER BY name")?.query_map([], |r| r.get(0))?.collect::<Result<_>>()?;
+        Ok(made == AI_VIEWS)
+    }
+
+    /// Spam, Coș, ciorne și dosarele din ele. Un dosar șters cu tot cu mesaje ajunge în Coș cu rolul `Other`.
+    fn closed_folders(&self) -> Result<Vec<i64>> {
+        let all: Vec<(i64, i64, String, Role)> = self
+            .db
+            .prepare("SELECT id, account_id, name, role FROM folders")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, role(r, 3)?)))?
+            .collect::<Result<_>>()?;
+        let tops: Vec<_> = all.iter().filter(|(.., role)| matches!(role, Role::Junk | Role::Trash | Role::Drafts)).collect();
+        Ok(all.iter().filter(|(_, account, name, _)| tops.iter().any(|(_, a, top, _)| a == account && within(name, top))).map(|(id, ..)| *id).collect())
+    }
+
+    /// Când s-a sincronizat ultima dată Inboxul fiecărui cont: (contul, secunde Unix). Lipsesc cele neștiute.
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn synced(&self) -> Result<Vec<(i64, i64)>> {
+        self.db
+            .prepare("SELECT account_id, synced_at FROM folders WHERE role = 'inbox' AND synced_at > 0 ORDER BY account_id")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
     }
 
     // --- conturi ---
@@ -628,6 +761,9 @@ impl Store {
 
     /// Câte mesaje arată lista cel mult. Un dosar din care s-au cerut mesaje mai vechi le arată pe toate.
     fn limit(&self, filter: &Filter) -> Result<usize> {
+        if filter.only > 0 {
+            return Ok(filter.only);
+        }
         let (role, folder) = match filter.scope {
             Scope::Role(role) => (Some(role.id()), None),
             Scope::Folder(id) => (None, Some(id)),
@@ -2133,6 +2269,20 @@ impl Store {
             )
             .optional()
     }
+}
+
+/// Vederile din `Store::narrow`, după nume.
+const AI_VIEWS: [&str; 11] =
+    ["accounts", "contacts", "folders", "invites", "messages", "outbox", "parts", "replies", "ruled", "rules", "senders"];
+
+/// Dosarul e `top` sau e în el. Serverele despart numele cu „/” sau „.”; majusculele nu contează doar la INBOX.
+fn within(name: &str, top: &str) -> bool {
+    let inbox = |name: &str| name.get(..5).is_some_and(|start| start.eq_ignore_ascii_case("INBOX"));
+    let rest = match (inbox(name) && inbox(top)).then(|| (&name[5..], &top[5..])) {
+        Some((name, top)) => name.strip_prefix(top),
+        None => name.strip_prefix(top),
+    };
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '.']))
 }
 
 /// De la cine e mesajul `m`: alegerea utilizatorului, apoi cui i-a scris, apoi antetul. Negativ: nu
@@ -4611,5 +4761,313 @@ mod tests {
         assert_eq!(s.chosen_kind("stiri@ziar.ro").unwrap(), Some(Kind::Newsletter));
         s.remove_account(a).unwrap();
         assert_eq!(s.chosen_kind("stiri@ziar.ro").unwrap(), None);
+    }
+
+    // --- programele de AI ---
+
+    /// O bază pe disc, golită la început și ștearsă la sfârșit.
+    struct OnDisk(PathBuf);
+
+    impl OnDisk {
+        fn new(name: &str) -> (Self, Store) {
+            let dir = std::env::temp_dir().join(format!("rimimail-ai-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let store = Store::open(&dir.join("a.db")).unwrap();
+            (Self(dir), store)
+        }
+
+        fn path(&self) -> PathBuf {
+            self.0.join("a.db")
+        }
+
+        fn ai(&self, emails: &[&str]) -> std::result::Result<Store, Closed> {
+            let emails: Vec<String> = emails.iter().map(|e| (*e).to_owned()).collect();
+            Store::open_for_ai(&self.path(), |a| crate::ai::allows(&emails, a))
+        }
+    }
+
+    impl Drop for OnDisk {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Subiectele care ies pe oricare dintre drumurile spre mesaje, după ce s-a văzut că toate spun la fel.
+    fn seen_by_ai(whole: &Store, ai: &Store) -> Vec<String> {
+        let numbers = |sql: &str| -> Vec<i64> { whole.db.prepare(sql).unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_>>().unwrap() };
+        let mut open = Vec::new();
+        for id in numbers("SELECT id FROM messages") {
+            let message = ai.message(id).unwrap();
+            assert_eq!(ai.content(id).unwrap().is_some(), message.is_some(), "{id}");
+            assert_eq!(ai.body(id).unwrap().is_some(), message.is_some(), "{id}");
+            assert_eq!(ai.inline_images(id).unwrap().len(), usize::from(message.is_some()), "{id}");
+            assert_eq!(ai.locate(id).unwrap().is_some(), message.is_some(), "{id}");
+            assert_eq!(ai.conversation(id).unwrap().is_empty(), message.is_none(), "{id}");
+            open.extend(message.map(|m| (m.id, m.header.subject)));
+        }
+        let known = |found: Vec<Message>| found.iter().for_each(|m| assert!(open.iter().any(|(id, _)| *id == m.id), "{}", m.header.subject));
+        for (id, _) in &open {
+            known(ai.conversation(*id).unwrap());
+        }
+        let scopes = Role::ALL.map(Scope::Role).into_iter().chain([Scope::Everywhere, Scope::Snoozed]);
+        for place in scopes.chain(numbers("SELECT id FROM folders").into_iter().map(Scope::Folder)) {
+            // Prin index, apoi literă cu literă.
+            for text in ["", "secret", "密"] {
+                known(ai.messages(&Filter { text: text.into(), ..scope(place) }).unwrap());
+            }
+        }
+        known(ai.newest_unread(99).unwrap());
+        let mut subjects: Vec<String> = open.into_iter().map(|(_, subject)| subject).collect();
+        subjects.sort();
+        subjects
+    }
+
+    /// Fiecare mesaj are conținut și o imagine, ca să se vadă dacă ies.
+    fn fill(s: &mut Store) {
+        let ids: Vec<i64> = s.db.prepare("SELECT id FROM messages").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_>>().unwrap();
+        let part = Part { name: "a.png".into(), mime: "image/png".into(), size: 1, inline: true, cid: "a@x".into(), ..Default::default() };
+        let content = Content { text: "text secret 秘密".into(), parts: vec![part], invite: Some("BEGIN".into()), ..Default::default() };
+        ids.iter().for_each(|id| s.set_content(*id, &content, &[(0, vec![1])]).unwrap());
+    }
+
+    #[test]
+    fn ai_sees_only_the_chosen_accounts_and_open_folders() {
+        let (disk, mut s) = OnDisk::new("vazut");
+        let list = [
+            ("Sent", Role::Sent), ("All", Role::Archive), ("Drafts", Role::Drafts), ("INBOX.Spam", Role::Junk), ("Trash", Role::Trash),
+            ("Casa", Role::Other), ("Trash/Vechi", Role::Other), ("Inbox.Spam.Mai", Role::Other), ("Drafts.2020", Role::Other),
+            ("Trash2", Role::Other), ("trash/mic", Role::Other),
+        ];
+        let (a, ids) = with_folders(&mut s, "ana@example.com", &list);
+        let (b, other) = with_folders(&mut s, "dan@example.com", &list);
+        for (folder, account) in ids.iter().map(|id| (id, "a")).chain(other.iter().map(|id| (id, "b"))) {
+            let place = s.folder_state(*folder).unwrap().unwrap().name;
+            // Aceeași conversație peste tot, ca să se vadă dacă scapă prin ea.
+            let mut mail = with_id(1, &format!("{account} {place}"), &format!("{account}{folder}"));
+            mail.thread.references = "fir".into();
+            s.insert_headers(*folder, &[mail]).unwrap();
+        }
+        s.insert_headers(ids[0], &[with_id(2, "a pleacă", "p"), with_id(3, "a amânat", "s")]).unwrap();
+        fill(&mut s);
+        s.request_move(&[id_of(&s, ids[0], 2)], Place::Folder(ids[6]), 99).unwrap();
+        s.snooze(&[id_of(&s, ids[0], 3)], 1 << 40).unwrap();
+        s.save_draft(&Draft { account_id: a, subject: "ciornă".into(), ..Default::default() }, 1).unwrap();
+        s.finish_sync(ids[0], 3, false, 77).unwrap();
+        s.finish_sync(other[0], 1, false, 88).unwrap();
+
+        let open = ["a All", "a Casa", "a INBOX", "a Sent", "a Trash2", "a amânat", "a trash/mic"];
+        let ai = disk.ai(&["ANA@example.com"]).unwrap();
+        assert_eq!(seen_by_ai(&s, &ai), open);
+        assert_eq!(ai.accounts().unwrap().iter().map(|a| a.id).collect::<Vec<_>>(), [a]);
+        assert_eq!(ai.folders().unwrap().iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["INBOX", "Sent", "All", "Casa", "trash/mic", "Trash2"]);
+        assert_eq!(ai.synced().unwrap(), [(a, 77)]);
+        assert!(!s.drafts().unwrap().is_empty() && ai.drafts().unwrap().is_empty());
+        assert_eq!(ai.conversation(id_of(&s, ids[0], 1)).unwrap().len(), 6);
+        // Ce se schimbă în program se vede la cererea următoare, iar alegerea contului la fel.
+        let both = disk.ai(&["ana@example.com", "dan@example.com", "altul@example.com"]).unwrap();
+        assert_eq!(seen_by_ai(&s, &both).len(), open.len() + 6);
+        assert_eq!(both.synced().unwrap(), [(a, 77), (b, 88)]);
+        s.remove_account(b).unwrap();
+        assert_eq!(seen_by_ai(&s, &disk.ai(&["ana@example.com", "dan@example.com"]).unwrap()), open);
+        assert_eq!(disk.ai(&["dan@example.com"]).err(), Some(Closed::Off));
+    }
+
+    #[test]
+    fn ai_gets_nothing_until_an_account_is_chosen() {
+        let (disk, s) = OnDisk::new("ales");
+        assert_eq!(disk.ai(&["ana@example.com"]).err(), Some(Closed::Off));
+        s.add_account(&account("ana@example.com")).unwrap();
+        for emails in [&[][..], &[""], &["ana@example.co"], &["dan@example.com"]] {
+            assert_eq!(disk.ai(emails).err(), Some(Closed::Off), "{emails:?}");
+        }
+        assert!(disk.ai(&["ana@example.com"]).is_ok());
+        // Un cont adăugat mai târziu nu intră singur.
+        s.add_account(&account("nou@example.com")).unwrap();
+        assert_eq!(disk.ai(&["ana@example.com"]).unwrap().accounts().unwrap().len(), 1);
+
+        s.db.pragma_update(None, "user_version", MIGRATIONS.len() as i64 + 1).unwrap();
+        assert_eq!(disk.ai(&["ana@example.com"]).err(), Some(Closed::New));
+        s.db.pragma_update(None, "user_version", MIGRATIONS.len() as i64 - 1).unwrap();
+        assert_eq!(disk.ai(&["ana@example.com"]).err(), Some(Closed::Old));
+        let missing = disk.0.join("b.db");
+        assert_eq!(Store::open_for_ai(&missing, |_| true).err(), Some(Closed::Missing));
+        assert!(!missing.exists());
+        std::fs::write(&missing, "nu e o bază de date, oricât de lung ar fi textul").unwrap();
+        assert_eq!(Store::open_for_ai(&missing, |_| true).err(), Some(Closed::Failed));
+    }
+
+    #[test]
+    fn ai_cannot_write() {
+        let (disk, mut s) = OnDisk::new("scris");
+        let (a, ids) = with_folders(&mut s, "ana@example.com", &[("Casa", Role::Other)]);
+        s.insert_headers(ids[0], &[with_id(1, "unu", "m1")]).unwrap();
+        fill(&mut s);
+        let id = id_of(&s, ids[0], 1);
+        let before = dump(&s.db, MIGRATIONS.len());
+        let mut ai = disk.ai(&["ana@example.com"]).unwrap();
+        assert!(ai.set_content(id, &Content::default(), &[]).is_err());
+        assert!(ai.want(&[id], Mark::Seen, true).is_err());
+        assert!(ai.request_move(&[id], Place::Trash, 9).is_err());
+        assert!(ai.save_draft(&Draft { account_id: a, ..Default::default() }, 1).is_err());
+        assert!(ai.remove_account(a).is_err());
+        for sql in ["DELETE FROM main.messages", "UPDATE main.accounts SET name = ''", "PRAGMA user_version = 1", "DROP TABLE main.rules", "DROP VIEW temp.messages"] {
+            assert!(ai.db.execute_batch(sql).is_err(), "{sql}");
+        }
+        assert!(ai.is_narrow().unwrap());
+        assert_eq!(dump(&s.db, MIGRATIONS.len()), before);
+        assert_eq!(s.db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap(), MIGRATIONS.len() as i64);
+    }
+
+    /// La Gmail același mesaj e și în „Toate mesajele”, și sub fiecare etichetă.
+    #[test]
+    fn ai_does_not_reach_hidden_mail_through_its_copies() {
+        let list = [("All", Role::Archive), ("Etichetă", Role::Other), ("Drafts", Role::Drafts), ("Spam", Role::Junk), ("Trash", Role::Trash), ("Trash/Vechi", Role::Other)];
+        let (disk, mut s) = OnDisk::new("copii");
+        let (_, ids) = with_folders(&mut s, "ana@example.com", &list);
+        let (_, other) = with_folders(&mut s, "dan@example.com", &list);
+        let [inbox, all, label, drafts, junk, trash, below] = ids[..] else { unreachable!() };
+        let mail = |uid: u32| {
+            let mut mail = with_id(uid, &format!("m{uid}"), &format!("id{uid}"));
+            mail.thread.references = "fir".into();
+            mail
+        };
+        // Fiecare mesaj are copii în „Toate mesajele” și sub etichetă; în al treilea loc stă ce îl ascunde.
+        let hides = [(1, inbox), (2, drafts), (3, junk), (4, trash), (5, below), (6, inbox), (7, inbox), (8, inbox), (9, inbox)];
+        for (uid, third) in hides {
+            for folder in [all, label, third] {
+                s.insert_headers(folder, &[mail(uid)]).unwrap();
+            }
+        }
+        // Al altui cont, un mesaj străin cu același Message-ID și unul fără.
+        s.insert_headers(other[5], &[mail(1)]).unwrap();
+        s.insert_headers(trash, &[with_id(20, "străin", "id1"), with_id(21, "fără id", "")]).unwrap();
+        s.insert_headers(all, &[with_id(21, "fără id", "")]).unwrap();
+        fill(&mut s);
+        let leaving = id_of(&s, inbox, 6);
+        s.request_move(&[leaving], Place::Trash, 99).unwrap();
+        s.request_move(&[id_of(&s, inbox, 7)], Place::Junk, 99).unwrap();
+        s.request_move(&[id_of(&s, inbox, 8)], Place::Folder(below), 99).unwrap();
+        s.request_move(&[id_of(&s, inbox, 9)], Place::Archive, 99).unwrap();
+        let ai = disk.ai(&["ana@example.com"]).unwrap();
+        assert_eq!(seen_by_ai(&s, &ai), ["fără id", "m1", "m1", "m1", "m9", "m9"]);
+        assert_eq!(ai.conversation(id_of(&s, all, 1)).unwrap().iter().map(|m| m.header.subject.as_str()).collect::<Vec<_>>(), ["m1", "m9"]);
+        // Mutarea anulată aduce mesajul înapoi, cu tot cu copii.
+        s.undo_move(&[leaving]).unwrap();
+        assert_eq!(seen_by_ai(&s, &ai).iter().filter(|subject| *subject == "m6").count(), 3);
+    }
+
+    #[test]
+    fn ai_is_refused_when_a_view_is_missing() {
+        let (disk, s) = OnDisk::new("vederi");
+        s.add_account(&account("ana@example.com")).unwrap();
+        s.add_account(&account("dan@example.com")).unwrap();
+        let ai = disk.ai(&["ana@example.com"]).unwrap();
+        assert!(ai.is_narrow().unwrap());
+        // De asta stă `temp_store` înaintea lor.
+        ai.db.pragma_update(None, "temp_store", "FILE").unwrap();
+        assert_eq!(ai.accounts().unwrap().len(), 2);
+        assert!(!ai.is_narrow().unwrap());
+        for view in AI_VIEWS {
+            let ai = disk.ai(&["ana@example.com"]).unwrap();
+            ai.db.pragma_update(None, "query_only", false).unwrap();
+            ai.db.execute_batch(&format!("DROP VIEW temp.{view}")).unwrap();
+            assert!(!ai.is_narrow().unwrap(), "{view}");
+        }
+        // Un tabel nou trebuie să primească și el o vedere, sau să fie trecut aici: doar numere și Message-ID.
+        let free = ["links", "sorting", "sqlite_sequence", "strays"];
+        let tables: Vec<String> = s.db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<Result<_>>().unwrap();
+        for table in tables.iter().filter(|name| !name.starts_with("messages_fts") && !free.contains(&name.as_str())) {
+            assert!(AI_VIEWS.contains(&table.as_str()), "{table}");
+        }
+    }
+
+    #[test]
+    fn ai_asks_only_for_what_it_shows_and_not_for_long() {
+        let (disk, mut s) = OnDisk::new("limita");
+        let (a, ids) = with_folders(&mut s, "ana@example.com", &[]);
+        s.insert_headers(ids[0], &(1..=30).map(|uid| header(uid, "Ana", "s")).collect::<Vec<_>>()).unwrap();
+        s.deepen(ids[0], 2 * DEPTH).unwrap();
+        let ai = disk.ai(&["ana@example.com"]).unwrap();
+        for sort in [Sort::Newest, Sort::Subject] {
+            let filter = Filter { only: 7, most: 20, accounts: vec![a], sort, ..scope(Scope::Everywhere) };
+            assert_eq!(ai.messages(&filter).unwrap().len(), 7);
+            assert_eq!(ai.messages(&Filter { only: 0, ..filter }).unwrap().len(), 30);
+        }
+        let long = |s: &Store| s.db.query_row("WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n", [], |r| r.get::<_, i64>(0));
+        let ai = Store::open_within(&disk.path(), |_| true, Duration::from_millis(30)).unwrap();
+        // Și ce începe abia după termen se oprește.
+        std::thread::sleep(Duration::from_millis(60));
+        for _ in 0..2 {
+            assert_eq!(Closed::from(long(&ai).unwrap_err()), Closed::Slow);
+        }
+        assert_eq!(Closed::from(rusqlite::Error::InvalidQuery), Closed::Failed);
+    }
+
+    /// Pentru măsurat: 100.000 de mesaje, jumătate copii în „Toate mesajele”, într-un fișier din TMPDIR.
+    #[test]
+    #[ignore = "probă"]
+    fn ai_speed() {
+        let (disk, mut s) = OnDisk::new("viteza");
+        let list = [("All", Role::Archive), ("Etichetă", Role::Other), ("Drafts", Role::Drafts), ("Trash", Role::Trash), ("Sent", Role::Sent)];
+        let (a, ids) = with_folders(&mut s, "ana@example.com", &list);
+        let (_, other) = with_folders(&mut s, "dan@example.com", &list);
+        let words = ["factura", "întâlnire", "proiect", "rezervare", "mulțumesc", "raport", "bilet", "școala", "oferta", "contract"];
+        let word = |n: u32| words[(n.wrapping_mul(2_654_435_761) >> 16) as usize % words.len()];
+        let mail = |n: u32| Header {
+            from_addr: format!("om{}@example.com", n % 900),
+            flags: Flags { seen: !n.is_multiple_of(9), ..Default::default() },
+            date: 1_700_000_000 + i64::from(n) * 600,
+            thread: Thread { message_id: format!("m{n}@x"), references: format!("m{}@x", n / 10 * 10), ..Default::default() },
+            ..header(n + 1, "Ana Pop", &format!("{} {} {n}", word(n), word(n + 7)))
+        };
+        let copies = 40_000;
+        let put = |s: &mut Store, folder, range: std::ops::Range<u32>| s.insert_headers(folder, &range.map(mail).collect::<Vec<_>>()).unwrap();
+        put(&mut s, ids[1], 0..copies);
+        put(&mut s, ids[0], 0..30_000);
+        put(&mut s, ids[2], 30_000..35_000);
+        put(&mut s, ids[5], 35_000..38_000);
+        put(&mut s, ids[4], 38_000..40_000);
+        put(&mut s, other[0], 0..20_000);
+        let tx = s.write().unwrap();
+        tx.execute_batch(
+            "WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 199)
+             UPDATE messages SET content_version = 1, preview = 'bună ziua',
+                body = (SELECT group_concat(char(97 + (i * messages.id) % 26, 97 + (i + messages.id / 26) % 26, 97 + i % 26) || i, ' ') FROM n),
+                html = printf('<p>%.4000c</p>', 'x');",
+        ).unwrap();
+        tx.commit().unwrap();
+        s.request_move(&(1..200).map(|uid| id_of(&s, ids[0], uid)).collect::<Vec<_>>(), Place::Trash, 9).unwrap();
+        let _ = s.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
+        println!("{} MB", std::fs::metadata(disk.path()).unwrap().len() / 1_000_000);
+
+        fn best<T>(mut work: impl FnMut() -> T) -> f64 {
+            (0..5).map(|_| { let at = std::time::Instant::now(); std::hint::black_box(work()); at.elapsed().as_secs_f64() * 1e3 }).fold(f64::MAX, f64::min)
+        }
+        let open = || disk.ai(&["ana@example.com"]).unwrap();
+        println!("deschiderea: {:.2} ms", best(open));
+        let page = |place, text: &str| Filter { only: 21, accounts: vec![a], text: text.into(), ..scope(place) };
+        let deep = |place| Filter { only: 2021, accounts: vec![a], ..scope(place) };
+        for (name, filter) in [
+            ("inbox", page(Scope::Role(Role::Inbox), "")),
+            ("inbox, necitite", Filter { unread: true, ..page(Scope::Role(Role::Inbox), "") }),
+            ("etichetă", page(Scope::Folder(ids[2]), "")),
+            ("peste tot", page(Scope::Everywhere, "")),
+            ("peste tot, până la 2021", deep(Scope::Everywhere)),
+            ("peste tot, „factura”", page(Scope::Everywhere, "factura")),
+            ("peste tot, „factura 2”", page(Scope::Everywhere, "factura 2")),
+            ("peste tot, „a”", page(Scope::Everywhere, "a")),
+            ("inbox, „a”", page(Scope::Role(Role::Inbox), "a")),
+            ("peste tot, „会议”", page(Scope::Everywhere, "会议")),
+        ] {
+            let ai = open(); // de fiecare dată, din cauza termenului
+            println!("{name}: {:.0} ms, fără vederi {:.0} ms", best(|| ai.messages(&filter).unwrap()), best(|| s.messages(&filter).unwrap()));
+        }
+        let ai = open();
+        println!("dosarele: {:.0} ms, fără vederi {:.0} ms", best(|| ai.folders().unwrap()), best(|| s.folders().unwrap()));
+        let id = id_of(&s, ids[0], 20_001);
+        println!("un mesaj: {:.2} ms", best(|| (ai.message(id).unwrap(), ai.content(id).unwrap())));
+        println!("conversația: {:.2} ms", best(|| ai.conversation(id).unwrap()));
     }
 }

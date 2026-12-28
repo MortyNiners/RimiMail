@@ -161,3 +161,30 @@ authoriz autoriz autoris авториз
 # Pe același rând: numărul e al unei facturi.
 [bills-east]
 发票, 發票
+
+# Doar pentru programele de AI: codurile de rezervă și de recuperare nu li se dau (vezi `hides`).
+# „Coduri”, cuvinte întregi.
+[codes]
+codes coduri codurile codurilor codigos codici kody kodow kodami koder koderna kodlar kodları kodlarınız kodlarınızı
+коды кодов кодами коди кодів passcodes koodit kodok
+[codes-ends]
+codes koder koderna
+
+# De rezervă, de recuperare. „Reserva” spaniolă și „rezervare” sunt rezervări.
+[spare]
+backup back-up recover rescue emergency
+rezerva= recuper urgenta=
+wiederherstell sicherungsc sicherungs-c ersatzc notfall
+respaldo emergencia copia=
+secours sauvegarde urgence
+riserva emergenza
+herstel reservec noodc
+zapasow odzyskiw awaryj
+zaloz obnov zachran nahradn
+reservk aterstall nodk sakerhetskopi
+yedek kurtarma
+резервн восстанов запасн аварий відновл аварій
+
+[spare-east]
+バックアップコード, バックアップ コード, リカバリーコード, リカバリコード, 回復コード, 復元コード, 復旧コード, 予備コード,
+备用码, 备用代码, 备用验证码, 备份码, 备份代码, 恢复码, 恢复代码, 備用碼, 備份碼, 復原碼, 백업 코드, 백업코드, 복구 코드, 복구코드

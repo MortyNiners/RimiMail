@@ -83,6 +83,8 @@ pub struct Settings {
     pub update_checked: i64,
     /// Ultima versiune aflată; gol = niciuna.
     pub update_found: String,
+    /// Adresele conturilor pe care le pot citi programele de AI; gol = niciunul.
+    pub ai_accounts: Vec<String>,
 }
 
 /// Între ce limite rămâne lista, oricât s-ar trage de margine.
@@ -114,6 +116,7 @@ impl Default for Settings {
             updates: true,
             update_checked: 0,
             update_found: String::new(),
+            ai_accounts: Vec::new(),
         }
     }
 }
@@ -153,6 +156,17 @@ impl Settings {
             Err(e) if e.matches(glib::FileError::Noent) => Self::first(path, database),
             Err(_) => Self::default(),
         }
+    }
+
+    /// Ce e scris acum în fișier, fără să-l creeze sau să-l schimbe. La orice eroare, valorile implicite.
+    #[expect(dead_code)]
+    pub fn peek() -> Self {
+        Self::peek_at(&path())
+    }
+
+    fn peek_at(path: &Path) -> Self {
+        let file = glib::KeyFile::new();
+        file.load_from_file(path, glib::KeyFileFlags::NONE).map_or_else(|_| Self::default(), |()| Self::opened(&file))
     }
 
     /// Versiunea doar în română scria fișierul abia la prima schimbare din setări, dar baza de la început.
@@ -215,6 +229,7 @@ impl Settings {
             updates: file.boolean(GROUP, "updates").unwrap_or(base.updates),
             update_checked: text("update-checked").parse().unwrap_or(base.update_checked),
             update_found: text("update-found"),
+            ai_accounts: text("ai-accounts").split(',').map(str::trim).filter(|a| !a.is_empty()).map(str::to_owned).collect(),
         }
     }
 
@@ -255,23 +270,27 @@ impl Settings {
         file.set_boolean(GROUP, "updates", self.updates);
         file.set_string(GROUP, "update-checked", &self.update_checked.to_string());
         file.set_string(GROUP, "update-found", &self.update_found);
+        file.set_string(GROUP, "ai-accounts", &self.ai_accounts.join(","));
         if let Some(folder) = self.save_folder.as_ref().and_then(|f| f.to_str()) {
             file.set_string(GROUP, "save-folder", folder);
         }
         file
     }
 
-    pub fn save(&self) {
-        self.save_to(&path());
+    /// False: nu s-a putut scrie, deci fișierul a rămas ca înainte.
+    pub fn save(&self) -> bool {
+        self.save_to(&path())
     }
 
-    fn save_to(&self, path: &Path) {
+    fn save_to(&self, path: &Path) -> bool {
         let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
-        if let Err(e) = folder.map_err(|e| e.to_string()).and_then(|()| {
+        let saved = folder.map_err(|e| e.to_string()).and_then(|()| {
             self.write().save_to_file(path).map_err(|e| e.to_string())
-        }) {
+        });
+        if let Err(e) = &saved {
             eprintln!("salvarea setărilor: {e}");
         }
+        saved.is_ok()
     }
 }
 
@@ -285,7 +304,8 @@ mod tests {
             reveal: Reveal::Nothing, quiet_until: 1_798_000_000, tray: false,
             sort: Sort::Oldest, look: ListLook::Cards, open_groups: vec![Kind::Notification, Kind::Newsletter], collapsed: vec![2], expanded: vec![1, 4], save_folder: Some("/tmp/Poze și acte = 2026 ".into()),
             list_width: 512, moving_colors: false, undo_send: 0, images: false, language: "pt_BR".into(),
-            updates: false, update_checked: 1_798_000_000, update_found: "0.2.0".into() };
+            updates: false, update_checked: 1_798_000_000, update_found: "0.2.0".into(),
+            ai_accounts: vec!["ana@example.com".into(), "Dan+x@example.com".into()] };
         assert_eq!(Settings::read(&s.write()), s);
         for sort in [Sort::Newest, Sort::Oldest, Sort::Unread, Sort::Sender, Sort::Subject] {
             let s = Settings { sort, ..Default::default() };
@@ -303,9 +323,33 @@ mod tests {
         file.set_string(GROUP, "language", "klingon");
         file.set_string(GROUP, "updates", "poate");
         file.set_string(GROUP, "update-checked", "ieri");
+        file.set_string(GROUP, "ai-accounts", " , ,");
         assert_eq!(Settings::read(&file), Settings { muted: vec![1, 2], ..Default::default() });
         file.set_integer(GROUP, "list-width", 9000);
         assert_eq!(Settings::read(&file).list_width, 640);
+        file.set_string(GROUP, "ai-accounts", ", a@x.ro ,,b@x.ro");
+        assert_eq!(Settings::read(&file).ai_accounts, ["a@x.ro", "b@x.ro"]);
+    }
+
+    #[test]
+    fn peeking_changes_nothing_and_saving_tells_if_it_worked() {
+        let dir = std::env::temp_dir().join(format!("rimimail-privit-{}", std::process::id()));
+        let path = dir.join("config/settings.ini");
+        assert_eq!(Settings::peek_at(&path), Settings::default());
+        assert!(!dir.exists());
+        let chosen = Settings { ai_accounts: vec!["a@x.ro".into()], ..Default::default() };
+        assert!(chosen.save_to(&path));
+        assert_eq!(Settings::peek_at(&path), chosen);
+        // Ce nu se poate citi întreg înseamnă oprit.
+        let whole = std::fs::read_to_string(&path).unwrap();
+        for bad in ["", "ai-accounts=a@x.ro", &format!("{whole}\nrupt"), "[alt]\nai-accounts=a@x.ro"] {
+            std::fs::write(&path, bad).unwrap();
+            assert_eq!(Settings::peek_at(&path).ai_accounts, [""; 0], "{bad}");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), bad);
+        }
+        // Un fișier în locul dosarului: nu se poate scrie nici ca root.
+        assert!(!chosen.save_to(&path.join("settings.ini")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

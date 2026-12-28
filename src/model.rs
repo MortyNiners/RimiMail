@@ -233,6 +233,8 @@ pub struct Filter {
     pub found: Vec<i64>,
     /// Câte mesaje se arată cel mult; 0 înseamnă câte se arată de obicei.
     pub most: usize,
+    /// Cel mult atâtea, orice s-ar fi cerut mai sus sau din dosar; 0 înseamnă fără.
+    pub only: usize,
 }
 
 /// Ce trebuie știut despre un mesaj ca să i se poată răspunde.
