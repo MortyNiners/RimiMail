@@ -388,7 +388,6 @@ pub fn find(subject: &str, text: &str) -> Option<String> {
 
 /// Mesajul nu se dă unui program de AI. Aici un cod scăpat e mai rău decât unul în plus: se citește tot
 /// textul, și cel citat, iar codurile de rezervă se pun și ele. `text`: exact ce s-ar da mai departe.
-#[cfg_attr(not(test), expect(dead_code))]
 pub fn hides(subject: &str, from_name: &str, text: &str) -> bool {
     let mut lines = vec![Line::new(subject, true)];
     // Numele la sfârșit, ca să nu despartă subiectul de text.

@@ -159,7 +159,6 @@ impl Settings {
     }
 
     /// Ce e scris acum în fișier, fără să-l creeze sau să-l schimbe. La orice eroare, valorile implicite.
-    #[expect(dead_code)]
     pub fn peek() -> Self {
         Self::peek_at(&path())
     }

@@ -34,6 +34,7 @@ use super::sidebar::{self, Sidebar, View};
 use super::split::{self, Split};
 use super::triage::Undo;
 use super::{attachments, date, row, widgets};
+use crate::ai;
 use crate::engine::{self, AiAnswer, Command, Event, State};
 use crate::imap::MailError;
 use crate::invite::Answer;
@@ -1122,18 +1123,15 @@ impl Window {
 
     fn ask_for_ai(&self, id: i64) -> AiAnswer {
         let Some(message) = self.stored(id) else { return AiAnswer::Gone };
-        let allowed = self.accounts.borrow().iter().any(|a| a.id == message.account_id && self.ai_allows(a));
+        // Acțiunea o poate chema orice program, deci permisiunea se verifică și aici.
+        let chosen = &self.settings.borrow().ai_accounts;
+        let allowed = self.accounts.borrow().iter().any(|a| a.id == message.account_id && ai::allows(chosen, a));
         let hidden = matches!(message.role, Role::Junk | Role::Trash | Role::Drafts);
         let missing = !self.has_content(id) && !or_default(self.store.borrow().contents_missing(&[id])).is_empty();
         if !allowed || hidden || !missing {
             return AiAnswer::Denied;
         }
         if self.send(Command::LoadForAi(id)) { AiAnswer::Asked } else { AiAnswer::Refused }
-    }
-
-    /// Pot programele de AI să citească acest cont?
-    fn ai_allows(&self, _account: &Account) -> bool {
-        false // de legat la Setări
     }
 
     // --- conturi ---

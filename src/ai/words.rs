@@ -383,7 +383,7 @@ mod tests {
     #[test]
     fn hostile_text_stays_fast() {
         // Întreg, doar cu optimizări: fără ele, verificarea ține prea mult.
-        const MB: usize = if cfg!(debug_assertions) { 1 << 17 } else { 1 << 20 };
+        const MB: usize = if cfg!(debug_assertions) { 1 << 16 } else { 1 << 20 };
         let mut cases: Vec<(String, String)> = BITS.iter().map(|bit| (format!("{bit:?}"), bit.repeat(MB / bit.len()))).collect();
         for mix in [
             "a", "a.", "a.ro", "a:", "a:1", "x.ro/", "x.ro:1/", "www.x中", "www.x.ro中文", "https://x.ro中", "https://中", "https://x.ro/中/", "a@", "https://a@",

@@ -34,9 +34,13 @@ fn write_bundle(folder: &Path, start: &Value) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// Numărul celui care rulează programul: al lui e dosarul acesta.
+pub fn user() -> Result<u32> {
+    std::fs::metadata("/proc/self").map(|folder| folder.uid())
+}
+
 fn start() -> Result<Value> {
-    // Dosarul acesta e al celui care rulează programul.
-    let user = std::fs::metadata("/proc/self")?.uid();
+    let user = user()?;
     let program = if system::in_flatpak() { None } else { Some(system::program()?) };
     command(program.as_deref(), user, |name| std::env::var(name).ok())
 }

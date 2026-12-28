@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 use encodify::base64;
 
+use crate::model::Content;
 use crate::text::{self, MAX_LINES, turns_text};
 
 /// Un mesaj HTML redus la ce poate arăta fereastra.
@@ -1769,6 +1770,12 @@ pub fn plain(html: &str) -> String {
         out.push_str("\n\n[…]");
     }
     out
+}
+
+/// Ce se citește pe ecran: varianta text a unui mesaj HTML poate spune altceva.
+pub fn shown(content: &Content) -> String {
+    let html = content.html.as_deref().map(plain);
+    html.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| content.text.clone())
 }
 
 /// Începutul unui mesaj, pentru listă (vezi `text::glimpse`). Ambele variante pot fi tăiate

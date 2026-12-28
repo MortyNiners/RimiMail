@@ -2,7 +2,6 @@
 mod i18n;
 
 mod ahead;
-#[cfg_attr(not(test), expect(dead_code))] // până o cheamă uneltele, `main` și Setările
 mod ai;
 mod codes;
 mod compose;
@@ -46,6 +45,10 @@ fn main() -> glib::ExitCode {
     }
     let has = |flag: &str| std::env::args().any(|a| a == flag);
     let demo = has("--demo");
+    // Înainte de setări, care s-ar scrie la prima citire, și de orice altceva care schimbă fișiere.
+    if has("--mcp") {
+        return ai::run(demo);
+    }
     // Limba și mediul se pregătesc înainte de orice alt fir și de GTK.
     // Setările se citesc și când limba e dată din afară: prima citire știe dacă e o actualizare.
     let language = if demo { String::new() } else { settings::Settings::load().language };

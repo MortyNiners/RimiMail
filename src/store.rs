@@ -220,7 +220,6 @@ impl Store {
 
     /// Baza pentru un program de AI: doar de citit și doar conturile alese, fără Spam, Coș și ciorne. Se
     /// deschide la fiecare cerere și se închide după ea, ca alegerea să fie mereu cea de acum.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn open_for_ai(path: &Path, allowed: impl Fn(&Account) -> bool) -> std::result::Result<Self, Closed> {
         Self::open_within(path, allowed, AI_LIMIT)
     }
@@ -315,7 +314,6 @@ impl Store {
     }
 
     /// Când s-a sincronizat ultima dată Inboxul fiecărui cont: (contul, secunde Unix). Lipsesc cele neștiute.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn synced(&self) -> Result<Vec<(i64, i64)>> {
         self.db
             .prepare("SELECT account_id, synced_at FROM folders WHERE role = 'inbox' AND synced_at > 0 ORDER BY account_id")?

@@ -308,7 +308,7 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
     app.add_action(&quit);
 }
 
-const FETCH_FOR_AI: &str = "fetch-for-ai";
+pub const FETCH_FOR_AI: &str = "fetch-for-ai";
 
 /// Starea o schimbă doar `answer_ai`, nu și cine cheamă acțiunea.
 fn ai_action() -> gio::SimpleAction {

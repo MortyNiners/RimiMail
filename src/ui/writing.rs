@@ -17,12 +17,6 @@ use crate::{rich, text};
 /// De la cât o imagine din text e mai degrabă o poză decât o siglă.
 const PICTURE_BYTES: u64 = 40_000;
 
-/// Ce s-a citit pe ecran: varianta text a unui mesaj HTML poate spune altceva.
-fn shown_text(content: &Content) -> String {
-    let html = content.html.as_deref().map(rich::plain);
-    html.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| content.text.clone())
-}
-
 fn from_link(uri: &str, account: i64) -> Draft {
     let mut m = text::mailto(uri).unwrap_or_default();
     // Numele vine din link, deci poate minți; adresa e cea la care ajunge mesajul.
@@ -125,7 +119,7 @@ impl Window {
         drop(accounts);
         // Fără text descărcat se poate răspunde, dar nu e nimic de citat.
         let content = or_default(self.store.borrow().content(message.id));
-        let body = content.map(|c| shown_text(&c)).filter(|b| !b.trim().is_empty());
+        let body = content.map(|c| rich::shown(&c)).filter(|b| !b.trim().is_empty());
         let quote = body.map_or(String::new(), |body| {
             let body = text::displayable(&body);
             let lines = body.lines().map(|l| if l.starts_with('>') { format!(">{l}\n") } else { format!("> {l}\n") });
@@ -160,7 +154,7 @@ impl Window {
     pub(super) fn forward(self: &Rc<Self>, message: &Message) {
         let h = &message.header;
         let Some(content) = self.ready_content(message) else { return };
-        let body = text::displayable(&shown_text(&content));
+        let body = text::displayable(&rich::shown(&content));
         let head = [
             signature::forwarded().to_owned(),
             trf!("De la: {who}", who = format!("{} <{}>", row::sender_name(message), h.from_addr)),
