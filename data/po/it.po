@@ -2581,6 +2581,17 @@ msgid_plural "S-au întors {n} de mesaje amânate"
 msgstr[0] "È tornato 1 messaggio posticipato"
 msgstr[1] "Sono tornati {n} messaggi posticipati"
 
+#. en: Copy {code}
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "Copia {code}"
+
+#. en: Copy code
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Copia codice"
+
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"

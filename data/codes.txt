@@ -1,0 +1,163 @@
+# Cuvintele după care se recunoaște un cod de verificare (vezi src/codes.rs), în toate limbile deodată.
+# Litere mici, fără semne pe literele latine care se pot scrie și fără ele. Listele „east” sunt pentru
+# limbile fără spații între cuvinte și se caută oriunde în text; în ele, elementele se despart prin virgulă.
+
+# „Cod”, cuvinte întregi. Pluralul lipsește: „codurile” sunt de obicei doar pomenite.
+[code]
+code cod codul codului codigo codice kod kodu kodunuz kodunuzu kodun kodunu kodundur kodudur kodunuzdur kodem
+kodet koden kodom kode koodi kodi pin код кода коду кодом коді passcode otp
+kodla tokenul kodja kodot kodjat koodisi κωδικός κωδικό κωδικού رمز
+token tokenu tokena
+
+# Cum se termină cuvintele compuse: „Sicherheitscode”.
+[ends]
+code kod koden kodet
+kode koodi koodisi
+
+# „Parolă”, începuturi: e cod doar când e de unică folosință.
+[password]
+password passwort kennwort parol contrasena clave passe mot senha palavra wachtwoord hasł heslo hesla heslem
+losenord sifre парол
+المرور
+cle
+
+# „Einmalpasswort”
+[password-ends]
+passwort kennwort losenord losenordet wachtwoord
+
+# De unică folosință.
+[once]
+one-time onetime once einmal unic uso usage monouso jednoraz jednorá engang eenmal tek одноразов single-use
+temporary
+لمرة
+tempor provis provisor tymczasow тимчасов временн docasn gecici tijdelijk tillfallig разов
+
+# Lângă „cod”, spun că e unul de verificare. Începuturi de cuvinte; cele de cel mult trei litere, sau urmate de „=”, întregi.
+[proves]
+verif verify confirm authent authoriz auth autent autoris autoriz securi secur segur sicher sicur sigur
+bestatig anmeld einmal identi 2fa mfa otp sms login log-in logg logow zalog sign-in signin sign acces access
+acceso zugang zugriff aktivier activ aktyw aktiv aktiva one-time single-use unic usage connexion connect
+conect conex iniciar inicio entrar accedi inlog aanmeld toegang bevestig beveilig eenmal weryfik potwierdz
+jednoraz overen overova potvrz prihlas bezpec verifier bekraft engang sakerhet inlogg dogrula giris onay
+guvenlik kullanimlik tek подтвержд провер вход авториз безопас одноразов доступ активац підтвердж перевір
+вхід входу авторизац безпек freigabe autoryz zatwierdz актив reset redefin restab reimpost reinit aterstall
+obnov instellen zurucksetz sıfırla сброс скидан
+conferm acess potvrd подтверд підтверд ellenorz belepes biztonsag bekræft godkend vahvist turva kertakaytto
+επαλήθευσ επιβεβαίωσ ασφαλε μίας التحقق الأمان
+inregistr rejestr registr deblo deverr unlock entsperr desbloq sblocc odblok разблок розблок
+uso monouso
+
+# Lângă „cod”, spun că e altfel de cod.
+[other]
+postal postcode zip poczt post pocht почтов поштов promo promot discount reduc rabat rabatt voucher coupon
+cupon cupom kupon gutschein gift cadou regalo cadeau descuento desconto sconto remise korting indirim slev
+скидк знижк промокод qr bar barras barre bare source sursa surs quell fuente fonte kaynak zdroj kildek исходн
+вихідн area country tara land pais product produs produkt producto produto article articol artikel urun товар
+client customer cliente kunden kund klient musteri клиент клієнт fiscal conduct conduita dress civil penal
+color colour culoare referral invit recomand empfehlung parrain backup recovery rezerva recuperare booking
+reservation tracking error eroare fehler status swift bic
+εκπτωτικ ταχυδρ الخصم البريدي alennus брон
+abonat abonent abonne parafa return retur= rma claim redeem urmarire awb suivi seguimiento tracciamento sledzen
+sendung ridicar livrar pickup pick-up deliver locker retiro ritiro retrait abhol ophaal odbior vyzved uthamt teslim
+получен отриман order comand comenz commande pedido ordine zamow bestell siparis заказ замовл отслеж відстеж
+sort=
+
+# Compuse care sunt altceva.
+[other-ends]
+barcode qrcode zipcode postcode promocode promokod sourcecode quellcode unicode encode decode geocode
+kortingscode actiecode rabattcode gutscheincode aktionscode vouchercode couponcode kupongkod rabattkod
+kampanjkod streckkod postkod kallkod kundencode laendercode landcode vscode kundenkod broncode klantcode
+kortingkod fehlercode statuscode
+alennuskoodi rabatkode postkode tilbudskode
+
+# Oriunde în mesaj, spun că e vorba de o verificare, pentru un „cod” fără alt cuvânt lângă el.
+[about]
+expir valab valid gultig geldig ważn platn giltig gecerli minut minute share parta compart condivid teilen
+ignor passw parol contrasen senha mot wachtwoord hasł heslo hesla losenord sifre regist inregistr inscri
+signup sign-up aanmeld rejestr kayit kayıt действ минут парол регистр хвилин дійсн реєстр
+comunic nimanui nikomu никому нікому introdu
+repass
+
+# Un mesaj cu reduceri: codul din el e pentru cumpărături, dacă nu spune altceva.
+[shopping]
+promo discount reducer rabat rabatt voucher coupon cupon cupom kupon gutschein korting indirim descuent
+descont sconto remise slev sleva скидк знижк промокод checkout ahorra save
+sale= cart= basket carrello carrito panier warenkorb winkelwagen winkelmand carrinho koszyk kosik kosiku varukorg
+sepet корзин кошик buono
+
+# Înaintea unui număr, spun că nu e un cod.
+[numbers]
+order comand comenz bestell pedido encomenda commande ordine zamow objednav bestall siparis заказ замовл
+invoice factur rechnung fattur fatur faktur счет счёт рахун ticket tichet incident case caz tracking awb
+colet paket parcel shipment expedi sendung envio przesyl zasil посылк посилк customer client cliente kunden
+kundn klant klient zakazn musteri клиент клієнт ref referin reference referenc iban konto account cont= compte
+cuenta conta phone tel telefon telefonn telefono telefone call suna sunati apel ruf llam appelez appel chiama
+zavol ring ara bel zadzwon звон телефон дзвон fax zip plz postal issue line lines linia linie liniei ligne
+riga linha zeile regel rad raden radku řádk wiersz satir строк рядк solicitarea solicitarii cererea cererii
+endziff sonu reservation rezerv reserv buchung prenota booking flight zbor flug vol vuelo voo volo let ending
+terminat endet endend endigt termina terminant finissant konczac koncic slutar biten оканч закінч transact
+tranzact transak транзакц abonament contract vertrag serial serie seria sn cui vat tva card karte carte carta
+tarjeta cartao kart kort karty karta карт total suma sum amount
+contul contului caso talep pr
+contrat index meter zahler odczyt lectura leitura lettura показ
+
+# Lângă un număr, spun că e o sumă sau o măsură. Cuvinte întregi.
+[money]
+ron lei leu eur euro euros usd dollar dollars gbp chf pln zl zł kc czk kr sek nok dkk try tl uah грн rub руб
+mdl brl jpy krw cny pts puncte puncti points punkte km kg gb mb
+
+[code-east]
+認証コード, 確認コード, 認証番号, 検証コード, 回限りのパスワード, 度限りのパスワード, 使い捨てパスワード, セキュリティコード, セキュリティーコード, ログインコード, ワンタイムパスワード,
+ワンタイムコード, 인증번호, 인증 번호, 일회용 비밀번호, 验证码, 驗證碼, 校验码, 动态码, 动态密码, 确认码, 安全码, 登录码, 一次性密码, 一次性口令, 授权码,
+安全代码, 安全代碼,
+激活码, 仮パスワード, アクセスキー, 임시 비밀번호, 임시비밀번호,
+回限りのコード, 一次性代码, 一次性代碼, 일회용 코드, 일회용코드
+
+[plain-east]
+暗証番号, コード, 코드, 代码, 确认番号, 確認番号,
+この番号を入力, 桁の番号, 이 숫자를 입력, 六位数字, 6位数字
+
+[about-east]
+パスワード, 再設定, 登録, 비밀번호, 재설정, 가입, 密码, 重置, 注册, 绑定
+
+[proves-east]
+認証, 確認, 検証, ログイン, 本人, 有効, 인증, 확인, 보안, 로그인, 유효, 验证, 登录, 有效, 确认, 身份
+
+[other-east]
+クーポンコード, 割引コード, プロモーションコード, プロモコード, キャンペーンコード, qrコード, バーコード, ソースコード, 招待コード, ギフトコード, 商品コード, エラーコード, 쿠폰 코드,
+쿠폰코드, 할인 코드, 할인코드, 프로모션 코드, 프로모션코드, 초대 코드, 소스 코드, 소스코드, qr코드, qr 코드, 源代码, 优惠代码
+
+[numbers-east]
+注文, 予約, 電話, 郵便, お客様番号, 会員番号, 追跡, 伝票, 請求, 주문, 운송장, 송장, 전화, 예약, 우편, 고객, 订单, 快递, 电话, 运单, 客服, 邮编, 取件, 尾号, 发票, 末尾,
+끝자리, 뒷자리
+
+# Dintre cele de mai sus, ale cui: „codul pentru contul tău este 482913”.
+[accounts]
+account konto kontos cont= contul contului compte cuenta conta hesab аккаунт акаунт
+card karte carte carta tarjeta cartao kart kort karty karta карт
+
+# După un număr urmat de „cod”: „Scrie 482913. Codul expiră în 5 minute.”
+[expiry]
+expir valab valid gultig ablauf scad caduc vence geldig ważn platn giltig gecerli действ дійсн
+
+# Cu un număr lung, pe rândul de deasupra: codul e pentru o întâlnire.
+[meetings]
+meeting webinar sedint vergader besprech toplant конференц reunion riunion reuni spotkan schuzk mote conference
+
+# Chiar înaintea codului: „codul pentru contul tău e 482913”.
+[is]
+is este e es ist je jest ar est
+
+# Lângă „parolă”, spun că e a unei plăți sau a unei confirmări.
+[password-proves]
+confirm conferm autoriz authoriz autoris onay potwierdz potvrz подтвержд підтвердж bestatig bevestig
+
+# Pe același rând, spun că plata s-a făcut deja: „Tranzacție aprobată, cod autorizare 002917”.
+[done]
+aprobat approved genehmigt aprobad approuv approvat aprovad zatwierdzona schvalen одобрен
+[authorized]
+authoriz autoriz autoris авториз
+
+# Pe același rând: numărul e al unei facturi.
+[bills-east]
+发票, 發票

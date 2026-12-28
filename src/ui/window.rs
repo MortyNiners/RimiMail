@@ -1077,9 +1077,13 @@ impl Window {
                 }
             }
             Event::Newest(version) => self.update_found(version),
-            Event::Contents(ids) => self.contents_came(&ids),
+            Event::Contents(ids) => {
+                self.announce_codes(&ids);
+                self.contents_came(&ids);
+            }
             Event::Found { ticket, folder, result } => self.found(ticket, folder, result),
             Event::Body(id, result) => {
+                self.announce_codes(&[id]);
                 self.body_came(id, result);
                 self.schedule_reload();
             }

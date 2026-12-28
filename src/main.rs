@@ -2,6 +2,7 @@
 mod i18n;
 
 mod ahead;
+mod codes;
 mod compose;
 mod demo;
 mod engine;

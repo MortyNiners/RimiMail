@@ -2103,6 +2103,15 @@ msgid_plural "S-au întors {n} de mesaje amânate"
 msgstr[0] "1 snoozed message is back"
 msgstr[1] "{n} snoozed messages are back"
 
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "Copy {code}"
+
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Copy code"
+
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"
 msgstr "Test notification"

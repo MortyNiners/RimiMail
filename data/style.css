@@ -436,3 +436,6 @@ button.day.today { box-shadow: inset 0 0 0 1px var(--line-strong); }
 button.day:hover { background: var(--hover); }
 button.day:checked { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 button.day:disabled { opacity: 0.35; }
+
+/* Fereastra cât un punct din care se copiază un cod (vezi ui/copying.rs). Cu totul goală, nu s-ar deschide. */
+window.blink { min-width: 1px; min-height: 1px; background: rgba(0, 0, 0, 0.004); box-shadow: none; }

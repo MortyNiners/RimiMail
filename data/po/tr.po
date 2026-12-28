@@ -2581,6 +2581,17 @@ msgid_plural "S-au întors {n} de mesaje amânate"
 msgstr[0] "Ertelenen 1 ileti geri geldi"
 msgstr[1] "Ertelenen {n} ileti geri geldi"
 
+#. en: Copy {code}
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "Kopyala: {code}"
+
+#. en: Copy code
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Kodu kopyala"
+
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"

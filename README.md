@@ -28,6 +28,8 @@ is available in 17 languages and follows the system language.
 - **Căutare și filtre**, într-un dosar sau în toate, inclusiv în mesajele vechi rămase doar pe server.
 - **Invitații din calendar**: evenimentul apare deasupra mesajului, cu răspuns dintr-un clic și deschidere în aplicația
   ta de calendar.
+- **Coduri de verificare**: notificarea unui mesaj cu un astfel de cod are un buton care îl copiază, fără să se deschidă
+  fereastra.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
 - **Accesibil**: merge doar din taste, cu cititor de ecran, cu text mare, cu contrast mare și cu degetul.
@@ -174,6 +176,7 @@ sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verif
 | `src/faithful.rs`, `src/rich.rs` | mesajele HTML, curățate de tot ce rulează sau urmărește |
 | `src/kinds.rs` | de la cine e un mesaj: om, notificare sau newsletter |
 | `src/rules.rs` | regulile pentru mesajele noi |
+| `src/codes.rs`, `data/codes.txt` | codul de verificare dintr-un mesaj, după cuvintele din jurul lui |
 | `src/invite.rs` | invitațiile din calendar: citirea și răspunsul |
 | `src/i18n.rs`, `data/po/` | traducerile; textele noi se scriu în română, apoi `UPDATE_PO=1 cargo test i18n` |
 | `src/ui/` | interfața; citește din baza de date și trimite comenzi motorului |

@@ -109,6 +109,8 @@ src/ui/account_window.rs	iCloud
 src/ui/attachments.rs	OpenFile
 src/ui/attachments.rs	OpenURI
 src/ui/composer.rs	{} (Ctrl+Enter)
+src/ui/copying.rs	GdkWaylandDisplay
+src/ui/copying.rs	RimiMail
 src/ui/frames.rs	mișcare
 src/ui/frames.rs	mărime
 src/ui/frames.rs	{} arătate, {late} pierdute; între ele {:.1} ms de obicei, 95% sub {:.1}, cel mult {:.1}; firul principal cel mult {:.1} ms

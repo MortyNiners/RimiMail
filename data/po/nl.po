@@ -2581,6 +2581,17 @@ msgid_plural "S-au întors {n} de mesaje amânate"
 msgstr[0] "1 uitgesteld bericht is terug"
 msgstr[1] "{n} uitgestelde berichten zijn terug"
 
+#. en: Copy {code}
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "{code} kopiëren"
+
+#. en: Copy code
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Code kopiëren"
+
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"

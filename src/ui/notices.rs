@@ -8,10 +8,10 @@ use gtk::{gio, glib, graphene, gsk, pango};
 
 use super::sidebar::View;
 use super::window::{Window, or_default};
-use super::{date, later, row};
+use super::{copying, date, later, row};
 use crate::model::{Account, Mark, Message, Place, Role};
 use crate::settings::Reveal;
-use crate::{system, text};
+use crate::{codes, rich, system, text};
 
 /// Peste atâtea pe ecran, contul primește un singur rezumat.
 const MOST: usize = 3;
@@ -20,6 +20,8 @@ const MOST: usize = 3;
 const LATE: i64 = 3 * 60 * 60;
 /// Cât din text încape, desfăcută, într-o notificare.
 const TEXT: usize = 160;
+/// Cât după sosire mai are rost copierea unui cod de verificare; cele mai multe expiră mai repede.
+const CODE: i64 = 30 * 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Told {
@@ -27,6 +29,18 @@ struct Told {
     account: i64,
     /// Era citit deja când s-a anunțat (unul întors din amânare).
     read: bool,
+    code: Code,
+}
+
+/// Codul de verificare al unui mesaj anunțat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Code {
+    /// Nu are sau încă nu se știe.
+    No,
+    /// Se anunță singur, ca butonul să fie la îndemână.
+    Own,
+    /// Are, dar altele mai noi i-au luat locul: stă în rezumat.
+    Left,
 }
 
 /// Ce e de făcut în notificările sistemului.
@@ -59,26 +73,67 @@ impl Notices {
     fn add(&mut self, group: (i64, bool), new: Vec<Told>, together: bool) -> Vec<Step> {
         let mut new = new;
         new.retain(|n| !self.ids().contains(&n.message));
+        let one_by_one = |new: &[Told]| new.iter().rev().map(|n| Step::One(n.message)).collect::<Vec<_>>();
+        // Doar ultimele coduri: cineva poate cere sute în numele utilizatorului.
+        new.iter_mut().filter(|n| n.code == Code::Own).skip(MOST).for_each(|n| n.code = Code::Left);
+        let together = together || new.iter().any(|n| n.code == Code::Left);
+        let (codes, new): (Vec<Told>, Vec<Told>) = new.into_iter().partition(|n| n.code == Code::Own);
+        let shown = self.single.iter().filter(|told| told.code != Code::Own).count();
+        let mut steps = self.show_codes(codes);
         if new.is_empty() {
-            return Vec::new();
+            return steps;
         }
         let grouped = self.grouped.get(&group).is_some_and(|told| !told.is_empty());
-        if !grouped && !together && self.single.len() + new.len() <= MOST {
+        if !grouped && !together && shown + new.len() <= MOST {
             // Ultima trimisă stă prima în listă.
-            let steps = new.iter().rev().map(|n| Step::One(n.message)).collect();
+            steps.extend(one_by_one(&new));
             self.single.extend(new);
             return steps;
         }
         // Rezumatul le cuprinde și pe cele ale contului arătate până acum pe rând.
-        let (own, others) = self.single.drain(..).partition(|told| told.account == group.0 && !group.1);
+        let (own, others) = self.single.drain(..).partition(|told| told.account == group.0 && !group.1 && told.code != Code::Own);
         self.single = others;
         let own: Vec<Told> = own;
-        let mut steps: Vec<Step> = own.iter().map(|told| Step::Withdraw(single_id(told.message))).collect();
+        steps.splice(0..0, own.iter().map(|told| Step::Withdraw(single_id(told.message))));
         let all = self.grouped.entry(group).or_default();
         all.extend(new.into_iter().chain(own));
         // Numărul crește odată cu sosirea.
         all.sort_by_key(|told| std::cmp::Reverse(told.message));
         steps.push(Step::Many(all.iter().map(|told| told.message).collect()));
+        steps
+    }
+
+    /// Anunță cel mult `MOST` coduri, cele mai noi primele: GNOME arată notificările pe rând, câteva
+    /// secunde fiecare, iar după „trimite din nou” doar ultimul cod mai e bun. Cele vechi se retrag.
+    fn show_codes(&mut self, codes: Vec<Told>) -> Vec<Step> {
+        let mut old: Vec<i64> = self.single.iter().filter(|told| told.code == Code::Own).map(|told| told.message).collect();
+        old.sort_unstable();
+        old.truncate((old.len() + codes.len()).saturating_sub(MOST));
+        self.single.retain(|told| !old.contains(&told.message));
+        let steps = old.into_iter().map(|id| Step::Withdraw(single_id(id)));
+        let steps = steps.chain(codes.iter().map(|told| Step::One(told.message))).collect();
+        self.single.extend(codes);
+        steps
+    }
+
+    /// Textul lor a venit după anunț, cu tot cu un cod. Întoarce cele de anunțat din nou, singure,
+    /// chiar dacă erau într-un rezumat; el rămâne cum e, fiindcă refăcut ar suna încă o dată.
+    fn found_codes(&mut self, ids: &[i64]) -> Vec<Step> {
+        let mut late: Vec<i64> = self.single.iter().chain(self.grouped.values().flatten())
+            .filter(|told| told.code == Code::No && ids.contains(&told.message)).map(|told| told.message).collect();
+        late.sort_unstable_by_key(|id| std::cmp::Reverse(*id));
+        let left = late.split_off(late.len().min(MOST));
+        let all = self.single.iter_mut().chain(self.grouped.values_mut().flatten());
+        all.filter(|told| left.contains(&told.message)).for_each(|told| told.code = Code::Left);
+        let mut codes: Vec<Told> = self.single.extract_if(.., |told| late.contains(&told.message)).collect();
+        let mut steps = Vec::new();
+        self.grouped.retain(|group, all| {
+            codes.extend(all.extract_if(.., |told| late.contains(&told.message)));
+            !all.is_empty() || { steps.push(Step::Withdraw(group_id(*group))); false }
+        });
+        codes.iter_mut().for_each(|told| told.code = Code::Own);
+        codes.sort_unstable_by_key(|told| std::cmp::Reverse(told.message));
+        steps.extend(self.show_codes(codes));
         steps
     }
 
@@ -232,10 +287,57 @@ impl Window {
                 .filter(|m| back || (!m.header.flags.seen && !text::same_mailbox(&m.header.from_addr, &account.settings.email)))
                 .collect();
             let together = settings.reveal == Reveal::Nothing || (!back && own.len() > 1 && own.iter().any(|m| m.header.date < late));
-            let told = own.iter().map(|m| Told { message: m.id, account: m.account_id, read: m.header.flags.seen }).collect();
+            let told = own.iter().map(|m| Told {
+                message: m.id,
+                account: m.account_id,
+                read: m.header.flags.seen,
+                code: if !back && self.code_in(m, settings.reveal).is_some() { Code::Own } else { Code::No },
+            }).collect();
             let steps = self.notices.borrow_mut().add((account.id, back), told, together);
             for step in steps {
                 self.tell(step, account, accounts.len() > 1, settings.reveal, back);
+            }
+        }
+    }
+
+    /// Codul de verificare dintr-un mesaj abia sosit. Când notificările nu dau detalii, nu spun nici de el.
+    fn code_in(&self, message: &Message, reveal: Reveal) -> Option<String> {
+        if reveal == Reveal::Nothing || message.header.date < glib::real_time() / 1_000_000 - CODE {
+            return None;
+        }
+        self.code_of(message)
+    }
+
+    fn code_of(&self, message: &Message) -> Option<String> {
+        let subject = &message.header.subject;
+        let Some(content) = or_default(self.store.borrow().content(message.id)) else {
+            return codes::find(subject, "");
+        };
+        // Varianta simplă poate fi doar „deschide mesajul în browser”.
+        codes::find(subject, text::split_quote(&content.text).0)
+            .or_else(|| content.html.as_deref().and_then(|html| codes::find(subject, text::split_quote(&rich::plain(html)).0)))
+    }
+
+    /// Textul unor mesaje deja anunțate a venit abia acum.
+    pub(super) fn announce_codes(&self, ids: &[i64]) {
+        if self.quiet_until().is_some() || (self.window.is_visible() && self.window.is_active()) {
+            return;
+        }
+        let waiting = self.notices.borrow().ids();
+        let reveal = self.settings.borrow().reveal;
+        let ids: Vec<i64> = ids.iter().copied().filter(|id| waiting.contains(id) && self.stored(*id).is_some_and(|m| !m.header.flags.seen && self.code_in(&m, reveal).is_some())).collect();
+        let accounts = self.accounts.borrow().clone();
+        let steps = self.notices.borrow_mut().found_codes(&ids);
+        for step in steps {
+            let Step::One(id) = step else {
+                if let Step::Withdraw(id) = step {
+                    self.app.withdraw_notification(&id);
+                }
+                continue;
+            };
+            let account = self.stored(id).and_then(|m| accounts.iter().find(|a| a.id == m.account_id));
+            if let Some(account) = account {
+                self.tell(step, account, accounts.len() > 1, reveal, false);
             }
         }
     }
@@ -252,6 +354,11 @@ impl Window {
                     notification.set_icon(&face);
                 }
                 let target = id.to_variant();
+                if let Some(code) = self.code_in(&message, reveal).filter(|_| !back) {
+                    // Codul se vede doar dacă se vede și restul mesajului.
+                    let label = if reveal == Reveal::All { trf!("Copiază {code}", code = code) } else { tr!("Copiază codul").to_owned() };
+                    notification.add_button_with_target_value(&label, "app.copy-code", Some(&target));
+                }
                 notification.set_default_action_and_target_value("app.open-message", Some(&target));
                 if !message.header.flags.seen {
                     notification.add_button_with_target_value(tr!("Marchează citit"), "app.mark-read", Some(&target));
@@ -385,6 +492,23 @@ impl Window {
         self.sidebar.select_home();
     }
 
+    /// Codul de verificare, gata de lipit, fără să se deschidă fereastra.
+    pub fn copy_code(self: &Rc<Self>, id: i64) {
+        // GNOME o închide la apăsare; alte medii, nu toate.
+        self.app.withdraw_notification(&single_id(id));
+        let Some(code) = self.stored(id).and_then(|message| self.code_of(&message)) else { return self.show_message(id) };
+        copying::copy(&WidgetExt::display(&self.window), &code.clone(), glib::clone!(#[weak(rename_to = this)] self, move |copied| {
+            if !copied {
+                // Sistemul nu ne-a dat tastatura: se vede mesajul, iar codul se copiază când fereastra ajunge în față.
+                this.show_message(id);
+                copying::copy_in(&this.window, &code);
+                return;
+            }
+            // Cine ține minte ce s-a copiat are nevoie de o clipă, înainte ca aplicația să se poată opri.
+            glib::timeout_add_seconds_local_once(1, move || this.quit_if_unseen(None));
+        }));
+    }
+
     pub fn act_from_notification(self: &Rc<Self>, id: i64, archive: bool) {
         if archive {
             self.move_messages(vec![id], Place::Archive);
@@ -400,7 +524,7 @@ mod tests {
     use super::*;
 
     fn told(account: i64, ids: &[i64]) -> Vec<Told> {
-        ids.iter().map(|id| Told { message: *id, account, read: false }).collect()
+        ids.iter().map(|id| Told { message: *id, account, read: false, code: Code::No }).collect()
     }
 
     fn standing(rows: &[(i64, bool)]) -> HashMap<i64, bool> {
@@ -445,10 +569,44 @@ mod tests {
     }
 
     #[test]
+    fn a_code_is_always_announced_alone() {
+        let mut notices = Notices::default();
+        let code = |id| Told { code: Code::Own, ..told(1, &[id])[0] };
+        assert_eq!(notices.add((1, false), told(1, &[3, 2, 1]), false).len(), 3);
+        // Nici nu ocupă un loc, nici nu intră în rezumat.
+        assert_eq!(notices.add((1, false), vec![code(4)], false), [Step::One(4)]);
+        let steps = notices.add((1, false), vec![told(1, &[6])[0], code(5)], false);
+        assert_eq!((&steps[3], &steps[4]), (&Step::One(5), &Step::Many(vec![6, 3, 2, 1])));
+        assert_eq!(notices.add((1, false), vec![code(8), told(1, &[7])[0]], true), [Step::One(8), Step::Many(vec![7, 6, 3, 2, 1])]);
+        assert_eq!(notices.settle(&standing(&[(1, false), (2, false), (3, false), (5, false), (6, false), (7, false), (8, true)])), ["message-4", "message-8"]);
+        // Textul venit târziu: o singură dată, și pentru ce era în rezumat.
+        assert_eq!(notices.found_codes(&[5, 7]), [Step::One(7)]);
+        assert!(notices.found_codes(&[5, 7]).is_empty());
+        notices.end_summaries();
+        notices.add((1, false), told(1, &[9]), true);
+        assert_eq!(notices.found_codes(&[9]), [Step::Withdraw("account-1".into()), Step::One(9)]);
+        // O sută de coduri cerute de altcineva: cele mai noi trei, restul într-un rezumat, și atât.
+        let mut notices = Notices::default();
+        notices.add((1, false), vec![code(2), code(1)], false);
+        let steps = notices.add((1, false), (10..110).rev().map(code).collect(), false);
+        assert_eq!(steps[..5], [Step::Withdraw("message-1".into()), Step::Withdraw("message-2".into()), Step::One(109), Step::One(108), Step::One(107)]);
+        assert!(matches!(&steps[5..], [Step::Many(rest)] if rest.len() == 97));
+        assert!(notices.found_codes(&(1..110).collect::<Vec<_>>()).is_empty());
+        let mut notices = Notices::default();
+        let steps = notices.add((1, false), (1..6).rev().map(code).collect(), false);
+        assert_eq!(steps, [Step::One(5), Step::One(4), Step::One(3), Step::Many(vec![2, 1])]);
+        // La fel când textele vin târziu.
+        let mut notices = Notices::default();
+        notices.add((1, false), told(1, &[5, 4, 3, 2, 1]), false);
+        assert_eq!(notices.found_codes(&[1, 2, 3, 4, 5]), [Step::One(5), Step::One(4), Step::One(3)]);
+        assert!(notices.found_codes(&[1, 2, 3, 4, 5]).is_empty());
+    }
+
+    #[test]
     fn a_read_message_takes_its_notification_with_it() {
         let mut notices = Notices::default();
         notices.add((1, false), told(1, &[1, 2]), false);
-        notices.add((1, true), vec![Told { message: 3, account: 1, read: true }], false);
+        notices.add((1, true), vec![Told { message: 3, account: 1, read: true, code: Code::No }], false);
         assert!(notices.settle(&standing(&[(1, false), (2, false), (3, true)])).is_empty());
         // 1 s-a citit, 2 nu mai e în dosar; 3 era citit de la început.
         assert_eq!(notices.settle(&standing(&[(1, true), (3, true)])), ["message-1", "message-2"]);

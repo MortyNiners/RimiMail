@@ -2603,6 +2603,17 @@ msgstr[0] "{n} отложенное письмо снова в списке"
 msgstr[1] "{n} отложенных письма снова в списке"
 msgstr[2] "{n} отложенных писем снова в списке"
 
+#. en: Copy {code}
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "Копировать {code}"
+
+#. en: Copy code
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Копировать код"
+
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"

@@ -2581,6 +2581,17 @@ msgid_plural "S-au întors {n} de mesaje amânate"
 msgstr[0] "Eine zurückgestellte Nachricht ist wieder da"
 msgstr[1] "{n} zurückgestellte Nachrichten sind wieder da"
 
+#. en: Copy {code}
+#: src/ui/notices.rs
+#, python-brace-format
+msgid "Copiază {code}"
+msgstr "{code} kopieren"
+
+#. en: Copy code
+#: src/ui/notices.rs
+msgid "Copiază codul"
+msgstr "Code kopieren"
+
 #. en: Test notification
 #: src/ui/notices.rs src/ui/preferences.rs
 msgid "Notificare de probă"

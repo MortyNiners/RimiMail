@@ -6,6 +6,7 @@ mod aurora;
 mod bubble;
 mod composer;
 mod conversation;
+mod copying;
 mod date;
 mod drag;
 mod filters;
@@ -268,6 +269,7 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
     on_message("open-message", |w, id| w.show_message(id));
     on_message("mark-read", |w, id| w.act_from_notification(id, false));
     on_message("archive", |w, id| w.act_from_notification(id, true));
+    on_message("copy-code", |w, id| w.copy_code(id));
     // Aici e id-ul contului.
     on_message("show-inbox", |w, id| w.show_inbox(id));
 

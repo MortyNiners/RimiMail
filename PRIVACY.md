@@ -14,8 +14,9 @@ about you.
 - **Attachments you open or save** also stay in RimiMail's cache, not encrypted, until the next time RimiMail starts.
 - **Passwords**, and the sign-in tokens from Microsoft or Google, are kept in the system keyring. The Flatpak package
   usually keeps them in an encrypted file of its own, locked with a key from the system.
-- **Notifications** give your desktop the sender, the subject and the beginning of new messages, and the menu of the top
-  bar icon shows senders and subjects. You can hide these details in Settings, Behavior.
+- **Notifications** give your desktop the sender, the subject, the beginning of new messages and any verification code
+  found in them, and the menu of the top bar icon shows senders and subjects. You can hide these details in Settings,
+  Behavior. A code you copy goes to the system clipboard, where other programs can read it.
 
 **When you remove an account**
 
@@ -67,8 +68,9 @@ altceva despre tine.
   următoarea lui pornire.
 - **Parolele** și jetoanele de conectare de la Microsoft sau Google stau în inelul de chei al sistemului. Pachetul Flatpak
   le ține de obicei într-un fișier criptat al lui, încuiat cu o cheie dată de sistem.
-- **Notificările** dau sistemului expeditorul, subiectul și începutul mesajelor noi, iar meniul iconiței din bara de sus
-  arată expeditori și subiecte. Aceste detalii se pot ascunde din Setări, Comportament.
+- **Notificările** dau sistemului expeditorul, subiectul, începutul mesajelor noi și codul de verificare găsit în ele, iar
+  meniul iconiței din bara de sus arată expeditori și subiecte. Aceste detalii se pot ascunde din Setări, Comportament. Un
+  cod copiat ajunge în clipboardul sistemului, de unde îl pot citi și alte programe.
 
 **Când scoți un cont**
 
