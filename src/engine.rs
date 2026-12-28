@@ -128,6 +128,9 @@ pub enum Command {
     CancelSignIn,
     Refresh,
     LoadBody(i64),
+    /// La fel, pentru un program de AI: după tot ce așteaptă utilizatorul și fără să pară că mesajul a
+    /// fost deschis. Vine cu `Contents`, sau cu `NotForAi` dacă nu se poate.
+    LoadForAi(i64),
     /// Interfața a notat acțiuni noi în baza de date.
     Push,
     /// Trimite ciorna cu acest id.
@@ -181,6 +184,8 @@ pub enum Event {
     Body(i64, Result<()>),
     /// Conținutul acestor mesaje a venit din timp și se poate arăta pe loc.
     Contents(Vec<i64>),
+    /// De ce nu vine mesajul cerut cu `LoadForAi`.
+    NotForAi(i64, AiAnswer),
     /// Mesaje necitite sosite de la ultima sincronizare, cel mult cu o zi înainte de
     /// pornire, cele mai noi primele. Conținutul primelor `ANNOUNCED` e deja în baza de date, dacă
     /// a venit în cel mult două secunde.
@@ -226,6 +231,21 @@ impl From<String> for SendFailure {
     }
 }
 
+/// Ce s-a ales de un mesaj cerut de un program de AI. Numerele le citește celălalt proces, din starea
+/// acțiunii `fetch-for-ai`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AiAnswer {
+    /// Cerut. Rămâne așa și după ce a venit: atunci e în baza de date.
+    Asked = 0,
+    /// Fără internet, sau serverul nu vrea.
+    Refused = 1,
+    Gone = 2,
+    /// Contul sau dosarul nu e pentru AI, ori conținutul e deja aici.
+    Denied = 3,
+    /// Internet cu plată sau economie de energie.
+    Saving = 4,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Syncing,
@@ -237,6 +257,7 @@ pub enum State {
 enum Request {
     Refresh,
     Body(i64),
+    ForAi(i64),
     Push,
     SaveSent(SentCopy),
     /// Furnizorul și-a salvat singur copia unui mesaj trimis.
@@ -297,6 +318,8 @@ struct Work {
     glimpses: VecDeque<(i64, i64)>,
     /// Mesaje al căror conținut se aduce din timp.
     ahead: Ahead,
+    /// Începutul mesajului pe care îl așteaptă un program de AI.
+    for_ai: Option<Half>,
     /// Poate mai sunt mesaje în Inbox despre care nu se știe de la cine sunt.
     sorting: bool,
     /// Ce se întreabă acum la Gmail.
@@ -327,6 +350,7 @@ impl Work {
             gaps: HashMap::new(),
             glimpses: VecDeque::new(),
             ahead: Ahead::default(),
+            for_ai: None,
             sorting: false,
             search: None,
             learned: false,
@@ -337,8 +361,8 @@ impl Work {
         }
     }
 
-    /// Următoarea cerere. Ultimul mesaj deschis trece primul: cine coboară repede prin listă îl vede
-    /// pe acela, nu pe cele peste care a trecut.
+    /// Următoarea cerere a utilizatorului. Ultimul mesaj deschis trece primul: cine coboară repede prin
+    /// listă îl vede pe acela, nu pe cele peste care a trecut.
     fn next(&mut self, requests: &Receiver<Request>) -> std::result::Result<Request, async_channel::TryRecvError> {
         let end = loop {
             match requests.try_recv() {
@@ -347,11 +371,26 @@ impl Work {
             }
         };
         let click = self.backlog.iter().rposition(|r| matches!(r, Request::Body(_)));
-        self.backlog.remove(click.unwrap_or(0)).ok_or(end)
+        let at = click.or_else(|| self.backlog.iter().position(|r| !matches!(r, Request::ForAi(_))));
+        at.and_then(|at| self.backlog.remove(at)).ok_or(end)
     }
 
-    fn is_asked(&self) -> bool {
-        !self.backlog.is_empty() || self.requests.as_ref().is_some_and(|r| !r.is_empty())
+    /// Ce vrea un program de AI. Rămâne la rând până la `answered_ai`.
+    fn wanted_by_ai(&self) -> Option<i64> {
+        self.backlog.iter().find_map(|r| if let Request::ForAi(id) = r { Some(*id) } else { None })
+    }
+
+    fn answered_ai(&mut self, message: i64) {
+        self.backlog.retain(|r| !matches!(r, Request::ForAi(id) if *id == message));
+        self.for_ai = None;
+    }
+
+    /// Așteaptă utilizatorul ceva?
+    fn is_asked(&mut self) -> bool {
+        while let Some(Ok(request)) = self.requests.as_ref().map(Receiver::try_recv) {
+            self.backlog.push_back(request);
+        }
+        self.backlog.iter().any(|r| !matches!(r, Request::ForAi(_)))
     }
 
     /// Data viitoare dosarul se verifică în întregime.
@@ -703,6 +742,14 @@ impl Engine {
                     self.emit(Event::Body(id, Err(MailError::Gone)));
                 }
             }
+            Command::LoadForAi(id) => {
+                let place = self.store.borrow().locate(id).ok().flatten();
+                if self.thrifty.get() {
+                    self.emit(Event::NotForAi(id, AiAnswer::Saving));
+                } else if !place.is_some_and(|(account, ..)| self.ask(account, Request::ForAi(id))) {
+                    self.emit(Event::NotForAi(id, AiAnswer::Gone));
+                }
+            }
             Command::OpenFolder(id) => self.ask_folder(id, false),
             Command::Older(id) => self.ask_folder(id, true),
             Command::Fetch { message, parts, ticket } => self.ask_file(message, parts, ticket, Request::Fetch),
@@ -779,6 +826,7 @@ impl Engine {
     fn refuse(&self, request: Request, error: &MailError) {
         match request {
             Request::Body(id) => self.emit(Event::Body(id, Err(error.clone()))),
+            Request::ForAi(id) => self.emit(Event::NotForAi(id, AiAnswer::Refused)),
             Request::Folder { id, .. } => {
                 self.emit(Event::FolderSynced { folder: id, result: Err(error.clone()) });
             }
@@ -1128,6 +1176,9 @@ impl Engine {
                         if self.bring(&mut session, work, Why::First, None).await? {
                             continue;
                         }
+                        if self.load_for_ai(&mut session, work).await? {
+                            continue;
+                        }
                         // Câte un pas, ca o cerere sosită între timp să nu aștepte după toate.
                         if self.step(&mut session, work).await? {
                             continue;
@@ -1224,6 +1275,8 @@ impl Engine {
                             _ => {}
                         }
                     }
+                    // A întrerupt așteptarea. O ia `load_for_ai`, după ce a mai cerut utilizatorul între timp.
+                    Request::ForAi(_) => work.backlog.push_back(request),
                     Request::Push => {
                         if session.is_in(INBOX) {
                             let folder = self.store.borrow().folder_state(inbox)?;
@@ -2480,7 +2533,7 @@ impl Engine {
     /// Conținutul unui mesaj cerut de utilizator. False: textul se poate citi deja, iar restul vine în
     /// bucăți; răspunsul final îl dă atunci `go_on`.
     async fn fetch_body<S: Io>(&self, session: &mut Session<S>, work: &mut Work, id: i64) -> Result<bool> {
-        let begun = work.ahead.take(id);
+        let begun = work.ahead.take(id).or_else(|| work.for_ai.take_if(|h| h.wish.message == id));
         let held = self.store.borrow().held(id)?;
         if held == Held::Whole {
             // A venit din timp chiar când s-a cerut.
@@ -2528,6 +2581,72 @@ impl Engine {
         }
         self.put_back(work, Half { wish: Wish { why: Why::Near, folder, message: id }, asked: true, uid, raw, size });
         Ok(false)
+    }
+
+    /// O bucată din mesajul pe care îl vrea un program de AI. False: nu vrea nimic, sau e rândul INBOX-ului
+    /// ori al unei mutări. Doar o conexiune căzută e o eroare.
+    async fn load_for_ai<S: Io>(&self, session: &mut Session<S>, work: &mut Work) -> Result<bool> {
+        let Some(message) = work.wanted_by_ai() else { return Ok(false) };
+        let due = self.store.borrow().next_move(work.account)?.is_some_and(|at| at <= now());
+        if due || work.stayed >= GLIMPSE_STAY {
+            return Ok(false);
+        }
+        let result = self.piece_for_ai(session, work, message).await;
+        self.recheck(work, message, result.as_ref().err())?;
+        match result {
+            Ok(false) => {}
+            Ok(true) => work.answered_ai(message),
+            Err(e) => {
+                work.answered_ai(message);
+                self.emit(Event::NotForAi(message, if e == MailError::Gone { AiAnswer::Gone } else { AiAnswer::Refused }));
+                if e == MailError::Network {
+                    return Err(e);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// True: textul se poate citi. Atașamentele mari rămân pentru când îl deschide utilizatorul.
+    async fn piece_for_ai<S: Io>(&self, session: &mut Session<S>, work: &mut Work, message: i64) -> Result<bool> {
+        let missing = self.store.borrow().contents_missing(&[message])?.pop();
+        let Some(wanted) = missing else {
+            // L-a deschis între timp utilizatorul, sau l-a mutat.
+            return if self.store.borrow().locate(message)?.is_some() { Ok(true) } else { Err(MailError::Gone) };
+        };
+        let uid = self.reach(session, work, message).await?;
+        work.stayed += usize::from(work.away);
+        let begun = work.ahead.take(message).or_else(|| work.for_ai.take());
+        let most = imap::MAX_BODY as usize;
+        let began = tokio::time::Instant::now();
+        let (half, ended) = match begun.filter(|h| h.wish.message == message && h.uid == uid) {
+            Some(mut half) => {
+                let ask = work.ahead.pace.bytes().min(most.saturating_sub(half.raw.len())).max(1);
+                let more = session.more(uid, half.raw.len(), ask).await?;
+                half.raw.extend_from_slice(&more);
+                (half, more.len() < ask)
+            }
+            None => {
+                let (mut starts, result) = session.starts(&[uid], work.ahead.pace.slice()).await;
+                result?;
+                let Some(start) = starts.pop() else {
+                    let (content, images) = session.body(uid).await?;
+                    self.store.borrow_mut().set_ahead(message, &content, &images)?;
+                    self.tell_ready(vec![message], wanted.bare);
+                    return Ok(true);
+                };
+                let wish = Wish { why: Why::Planned, folder: wanted.folder, message };
+                (Half { wish, asked: false, uid, raw: start.raw, size: start.size }, start.whole)
+            }
+        };
+        work.ahead.pace.learn(began.elapsed());
+        if !ended && half.raw.len() < most && !imap::is_enough(&half.raw) {
+            work.for_ai = Some(half);
+            return Ok(false);
+        }
+        self.keep_ahead(message, &half.raw, ended && !imap::is_short(half.raw.len(), half.size))?;
+        self.tell_ready(vec![message], wanted.bare);
+        Ok(true)
     }
 
     async fn fetch_parts<S: Io>(
@@ -2812,6 +2931,7 @@ impl Diff {
 
 #[cfg(test)]
 mod tests {
+    mod for_ai;
     mod search;
     mod together;
 

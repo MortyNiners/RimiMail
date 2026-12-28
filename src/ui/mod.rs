@@ -65,7 +65,7 @@ use std::time::Duration;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use crate::engine::{self, Command};
+use crate::engine::{self, AiAnswer, Command};
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::{APP_ID, demo, system};
@@ -273,6 +273,16 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
     // Aici e id-ul contului.
     on_message("show-inbox", |w, id| w.show_inbox(id));
 
+    // O cere alt proces al programului, care află răspunsul din stare: mesajul și un `AiAnswer`.
+    let ai = ai_action();
+    let asked = window.clone();
+    ai.connect_activate(move |_, id| {
+        if let (Some(window), Some(id)) = (asked(), id.and_then(|v| v.get())) {
+            window.fetch_for_ai(id);
+        }
+    });
+    app.add_action(&ai);
+
     let pause = gio::SimpleAction::new("pause", Some(glib::VariantTy::STRING));
     let quiet = window.clone();
     pause.connect_activate(move |_, what| {
@@ -296,6 +306,24 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
         None => app.quit(),
     }));
     app.add_action(&quit);
+}
+
+const FETCH_FOR_AI: &str = "fetch-for-ai";
+
+/// Starea o schimbă doar `answer_ai`, nu și cine cheamă acțiunea.
+fn ai_action() -> gio::SimpleAction {
+    let action = gio::SimpleAction::new_stateful(FETCH_FOR_AI, Some(glib::VariantTy::INT64), &(0i64, 0u32).to_variant());
+    action.connect_change_state(|_, _| {});
+    action
+}
+
+/// `late`: vine de la motor, deci nu trece peste o cerere mai nouă, despre alt mesaj.
+fn answer_ai(actions: &impl IsA<gio::ActionMap>, id: i64, answer: AiAnswer, late: bool) {
+    let Some(action) = actions.lookup_action(FETCH_FOR_AI).and_downcast::<gio::SimpleAction>() else { return };
+    let asked = action.state().and_then(|s| s.get::<(i64, u32)>()).map(|(asked, _)| asked);
+    if !late || asked == Some(id) {
+        action.set_state(&(id, answer as u32).to_variant());
+    }
 }
 
 /// `~/.local/share/rimimail/rimimail.db`, într-un dosar vizibil doar utilizatorului.
@@ -335,6 +363,25 @@ fn load_fonts() -> Result<(), glib::Error> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_program_answers_for_ai() {
+        let actions = gio::SimpleActionGroup::new();
+        actions.add_action(&ai_action());
+        let state = || actions.action_state("fetch-for-ai").unwrap().get::<(i64, u32)>().unwrap();
+        actions.change_action_state("fetch-for-ai", &(7i64, 2u32).to_variant());
+        assert_eq!(state(), (0, 0));
+        answer_ai(&actions, 7, AiAnswer::Asked, false);
+        answer_ai(&actions, 7, AiAnswer::Gone, true);
+        assert_eq!(state(), (7, 2));
+        answer_ai(&actions, 8, AiAnswer::Denied, false);
+        assert_eq!(state(), (8, 3));
+        // Răspunsul pentru cel de dinainte sosește prea târziu.
+        answer_ai(&actions, 7, AiAnswer::Refused, true);
+        assert_eq!(state(), (8, 3));
+    }
+
     /// GTK nu mărește px după „Text mare” din Setările sistemului, doar pt.
     #[test]
     fn text_sizes_follow_the_system() {
