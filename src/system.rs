@@ -128,7 +128,7 @@ pub fn watch_connectivity(changed: impl Fn() + 'static) {
 // --- fișiere de integrare ---
 
 /// Programul de acum. Dacă fișierul a fost înlocuit cât timp rulăm, nucleul adaugă „ (deleted)”.
-fn program() -> std::io::Result<PathBuf> {
+pub fn program() -> std::io::Result<PathBuf> {
     let path = std::env::current_exe()?;
     if path.exists() {
         return Ok(path);

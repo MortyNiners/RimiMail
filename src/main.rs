@@ -2,6 +2,7 @@
 mod i18n;
 
 mod ahead;
+#[cfg_attr(not(test), expect(dead_code))] // până o cheamă uneltele, `main` și Setările
 mod ai;
 mod codes;
 mod compose;
