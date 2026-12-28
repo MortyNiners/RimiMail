@@ -1,6 +1,7 @@
 //! Interfața GTK. Citește din baza de date și trimite comenzi motorului.
 
 mod account_window;
+mod ai_access;
 mod attachments;
 mod aurora;
 mod bubble;

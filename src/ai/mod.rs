@@ -1,6 +1,5 @@
 //! Programele de AI de pe calculator pot citi mesajele din conturile alese: `rimimail --mcp`, pornit de ele.
 
-#[cfg_attr(not(test), expect(dead_code))] // până are butoanele lui în Setări
 pub mod connect;
 mod fetch;
 mod mcp;
@@ -21,6 +20,14 @@ use crate::{demo, i18n};
 /// la capăt când baza se șterge, iar alegerea rămâne în setări.
 pub fn allows(list: &[String], account: &Account) -> bool {
     list.iter().any(|address| address.eq_ignore_ascii_case(&account.settings.email))
+}
+
+/// Pune sau scoate o adresă din listă.
+pub fn choose(list: &mut Vec<String>, email: &str, on: bool) {
+    list.retain(|address| !address.eq_ignore_ascii_case(email));
+    if on {
+        list.push(email.to_owned());
+    }
 }
 
 /// Răspunde programului de AI care ne-a pornit, până închide el. Nu scrie nimic în afară de `ai-last-use`, iar
@@ -89,7 +96,6 @@ fn last_use_file(database: &Path) -> PathBuf {
 }
 
 /// Când a citit ultima dată mesaje un program de AI (secunde Unix).
-#[expect(dead_code)] // până o arată Setările
 pub fn last_use() -> Option<i64> {
     read_last_use(&last_use_file(&settings::database()))
 }
@@ -120,6 +126,16 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
+
+    #[test]
+    fn choosing_an_account() {
+        let mut list = vec!["Ana@x.ro".to_owned(), "dan@x.ro".to_owned()];
+        choose(&mut list, "ana@X.ro", true);
+        assert_eq!(list, ["dan@x.ro", "ana@X.ro"]);
+        choose(&mut list, "ANA@x.ro", false);
+        choose(&mut list, "alt@x.ro", false);
+        assert_eq!(list, ["dan@x.ro"]);
+    }
 
     #[test]
     fn the_last_use_is_only_a_time() {

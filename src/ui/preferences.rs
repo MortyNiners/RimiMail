@@ -7,7 +7,7 @@ use gtk::glib;
 
 use super::bubble::{Glider, Knob};
 use super::segments::Segments;
-use super::{account_window, date, keys, later, list_choice, rules, widgets};
+use super::{account_window, ai_access, date, keys, later, list_choice, rules, widgets};
 use crate::engine::State;
 use crate::i18n::{self, LANGUAGES};
 use crate::login::Login;
@@ -24,6 +24,8 @@ pub trait Host {
     fn state(&self, account: i64) -> Option<State>;
     fn settings(&self) -> Settings;
     fn change(&self, settings: Settings);
+    /// Dacă programele de AI pot citi contul. False: nu s-a putut salva, deci a rămas cum era.
+    fn choose_for_ai(&self, email: &str, on: bool) -> bool;
     fn add_account(&self);
     fn change_password(&self, account: i64);
     fn set_color(&self, account: i64, color: u8);
@@ -54,6 +56,8 @@ pub struct Preferences {
     editing: std::cell::Cell<Option<i64>>,
     /// Erau oprite notificările în Setările sistemului?
     blocked: std::cell::Cell<bool>,
+    /// Când a citit ultima dată un program de AI.
+    ai_last_use: std::cell::RefCell<Option<gtk::Label>>,
 }
 
 pub(super) fn section(title: &str) -> (gtk::Box, gtk::Box) {
@@ -66,14 +70,14 @@ pub(super) fn section(title: &str) -> (gtk::Box, gtk::Box) {
 }
 
 /// Numele unei setări; unul lung trece pe rândul următor, ca să nu se taie lângă variantele ei.
-fn setting(name: &str) -> gtk::Label {
+pub(super) fn setting(name: &str) -> gtk::Label {
     let label = widgets::paragraph(name, &["t-ui"]);
     label.set_wrap_mode(gtk::pango::WrapMode::Word);
     label
 }
 
 /// Un rând de setare: titlu, explicație, control. Întoarce explicația, care poate spune mai târziu ce n-a mers.
-fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) -> gtk::Label {
+pub(super) fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &impl IsA<gtk::Widget>) -> gtk::Label {
     let words = widgets::column(0);
     words.set_hexpand(true);
     words.set_valign(gtk::Align::Center);
@@ -93,10 +97,23 @@ fn pref(card: &gtk::Box, title: &impl IsA<gtk::Widget>, note: &str, control: &im
     told
 }
 
+/// Un cont, ca nume al unei setări.
+pub(super) fn account_title(account: &Account) -> gtk::Box {
+    let title = widgets::row(6);
+    title.append(&widgets::dot(account.color));
+    title.append(&widgets::label(&account.settings.name, &["t-ui"]));
+    title
+}
+
 /// `name`: ce aude cine folosește un cititor de ecran.
-fn switch(name: &str, on: bool, changed: impl Fn(bool) + 'static) -> Knob {
+pub(super) fn bare_switch(name: &str, on: bool) -> gtk::Switch {
     let switch = gtk::Switch::builder().active(on).css_classes(["rm"]).build();
     switch.update_property(&[gtk::accessible::Property::Label(name)]);
+    switch
+}
+
+fn switch(name: &str, on: bool, changed: impl Fn(bool) + 'static) -> Knob {
+    let switch = bare_switch(name, on);
     switch.connect_active_notify(move |s| changed(s.is_active()));
     Knob::new(&switch)
 }
@@ -184,14 +201,19 @@ impl Preferences {
             .content(&content)
             .build();
         let rules = rules::Page::new(&pages[3], host.clone());
-        let this = Rc::new(Self { window, host, stack, pages, rules, editing: Default::default(), blocked: std::cell::Cell::new(system::notifications_blocked()) });
+        let this = Rc::new(Self { window, host, stack, pages, rules, editing: Default::default(), blocked: std::cell::Cell::new(system::notifications_blocked()), ai_last_use: Default::default() });
         this.show_accounts();
         this.show_look();
         this.show_behaviour();
         // Întoarsă din Setările sistemului, pagina arată ce s-a schimbat acolo.
         this.window.connect_is_active_notify(glib::clone!(#[weak] this, move |window| {
-            if window.is_active() && this.blocked.replace(system::notifications_blocked()) != this.blocked.get() {
+            if !window.is_active() {
+                return;
+            }
+            if this.blocked.replace(system::notifications_blocked()) != this.blocked.get() {
                 this.show_behaviour();
+            } else if let Some(told) = &*this.ai_last_use.borrow() {
+                told.set_text(&ai_access::last_use(this.host.demo()));
             }
         }));
         let key = gtk::EventControllerKey::new();
@@ -486,10 +508,7 @@ impl Preferences {
                 let until = later::spoken(&date::ahead(now.quiet_until, &time));
                 pref(&card, &setting(&trf!("Notificările sunt oprite până {when}", when = until)), "", &resume);
             }
-            for account in accounts {
-                let title = widgets::row(6);
-                title.append(&widgets::dot(account.color));
-                title.append(&widgets::label(&account.settings.name, &["t-ui"]));
+            for account in &accounts {
                 let id = account.id;
                 let name = trf!("Notificări pentru {account}", account = account.settings.name);
                 let control = switch(&name, !now.muted.contains(&id), glib::clone!(#[weak(rename_to = this)] self, move |on| {
@@ -500,7 +519,7 @@ impl Preferences {
                         }
                     });
                 }));
-                pref(&card, &title, "", &control);
+                pref(&card, &account_title(account), "", &control);
             }
             let options = [(tr!("Tot"), Reveal::All), (tr!("Doar expeditorul"), Reveal::Sender), (tr!("Fără detalii"), Reveal::Nothing)];
             let control = choice(tr!("Ce se vede"), &options, now.reveal, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.reveal = v)));
@@ -569,6 +588,12 @@ impl Preferences {
         let control = choice(tr!("Anulează trimiterea"), &options, now.undo_send, glib::clone!(#[weak(rename_to = this)] self, move |v| this.change(|s| s.undo_send = v)));
         pref(&card, &setting(tr!("Anulează trimiterea")), tr!("Cât mai poți opri un mesaj după ce apeși Trimite."), &control);
         page.append(&sending);
+
+        if !accounts.is_empty() {
+            let (section, last_use) = ai_access::section(&self.host);
+            page.append(&section);
+            self.ai_last_use.replace(Some(last_use));
+        }
 
         let shortcuts = widgets::button(tr!("Scurtături de la tastatură"), Some("keyboard"), "");
         shortcuts.connect_clicked(glib::clone!(#[weak(rename_to = this)] self, move |_| keys::show_shortcuts(&this.window)));

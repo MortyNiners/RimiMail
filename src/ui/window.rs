@@ -950,8 +950,12 @@ impl Window {
     fn handle(self: &Rc<Self>, event: Event) {
         match event {
             Event::AccountAdded(Ok(id)) => {
+                let account = or_default(self.store.borrow().accounts()).into_iter().find(|a| a.id == id);
+                // Pornește închis pentru programele de AI, și dacă adresa a mai fost aici. Când nu se poate scrie, se spune.
+                if let Some(account) = &account && !self.choose_for_ai(|list| ai::choose(list, &account.settings.email, false)) {
+                    self.toast(&trf!("Programele de AI pot citi {account}", account = account.settings.name));
+                }
                 self.reload_accounts();
-                let account = self.accounts.borrow().iter().find(|a| a.id == id).cloned();
                 match (self.waiting_setup(), account) {
                     (Some(setup), Some(account)) => setup.show_done(&account),
                     (None, Some(account)) => self.toast(&trf!("Contul {name} e gata", name = account.settings.name)),
@@ -982,6 +986,8 @@ impl Window {
             Event::AccountRemoved(Ok(())) => {
                 self.tidy_files();
                 self.reload_accounts();
+                let accounts = self.accounts.borrow().clone();
+                self.choose_for_ai(|list| list.retain(|address| accounts.iter().any(|a| ai::allows(std::slice::from_ref(address), a))));
             }
             Event::AccountRemoved(Err(e)) => self.toast(&e.to_string()),
             Event::NewMail(messages) => self.announce(&messages, false),
@@ -1725,6 +1731,17 @@ impl Window {
         if !self.demo {
             self.settings.borrow().save();
         }
+    }
+
+    /// Programele de AI citesc alegerea din fișier: dacă nu se poate scrie, rămâne și aici cea dinainte și întoarce false.
+    fn choose_for_ai(&self, change: impl FnOnce(&mut Vec<String>)) -> bool {
+        let before = self.settings.borrow().ai_accounts.clone();
+        change(&mut self.settings.borrow_mut().ai_accounts);
+        let saved = self.demo || self.settings.borrow().ai_accounts == before || self.settings.borrow().save();
+        if !saved {
+            self.settings.borrow_mut().ai_accounts = before;
+        }
+        saved
     }
 
     fn apply_settings(&self) {
@@ -2523,6 +2540,10 @@ impl preferences::Host for Bridge {
             }
             window.redraw_messages();
         }
+    }
+
+    fn choose_for_ai(&self, email: &str, on: bool) -> bool {
+        self.0.upgrade().is_some_and(|w| w.choose_for_ai(|list| ai::choose(list, email, on)))
     }
 
     fn add_account(&self) {

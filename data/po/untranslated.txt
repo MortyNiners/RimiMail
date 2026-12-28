@@ -106,6 +106,7 @@ src/ui/account_window.rs	Outlook
 src/ui/account_window.rs	Yahoo
 src/ui/account_window.rs	iC
 src/ui/account_window.rs	iCloud
+src/ui/ai_access.rs	Claude
 src/ui/attachments.rs	OpenFile
 src/ui/attachments.rs	OpenURI
 src/ui/composer.rs	{} (Ctrl+Enter)

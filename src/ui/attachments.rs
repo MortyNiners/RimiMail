@@ -367,11 +367,17 @@ pub fn open_calendar(parent: &gtk::Window, path: PathBuf) {
         let alert = adw::AlertDialog::new(Some(tr!("Nicio aplicație de calendar")), Some(tr!("Evenimentul se poate salva și deschide mai târziu.")));
         offer_save(&alert, parent, path);
     };
+    open_only(parent, path, "text/calendar", none);
+}
+
+/// Deschide doar cu o aplicație făcută pentru `kind`, nu cu una pentru ceva mai general, cum ar alege sistemul.
+/// `none`: ce se face când nu e niciuna.
+pub fn open_only(parent: &gtk::Window, path: PathBuf, kind: &str, none: impl FnOnce(&gtk::Window, PathBuf) + 'static) {
     if system::in_flatpak() {
         return start_by_portal(parent, path, false, none);
     }
-    let known = gio::AppInfo::recommended_for_type("text/calendar");
-    let usual = gio::AppInfo::default_for_type("text/calendar", false);
+    let known = gio::AppInfo::recommended_for_type(kind);
+    let usual = gio::AppInfo::default_for_type(kind, false);
     let app = known.iter().find(|app| usual.as_ref().is_some_and(|usual| usual.equal(*app))).or(known.first());
     match app {
         Some(app) => start(parent, app, path),
