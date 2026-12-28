@@ -634,7 +634,7 @@ fn metainfo(old: &str, translations: &Translations) -> String {
 // --- verificările ---
 
 /// Fișierele în care doar textele cu litere românești sau arătate direct sunt suspecte: restul e protocol, SQL sau HTML.
-const LENIENT: [&str; 19] = ["ai/connect", "ai/fetch", "ai/mcp", "ai/mod", "ai/tools", "ai/words", "store", "tray", "faithful", "rich", "kinds", "compose", "secrets", "settings", "gpu", "model", "demo", "web", "ui/frames"];
+const LENIENT: [&str; 13] = ["store", "tray", "faithful", "rich", "kinds", "compose", "secrets", "settings", "gpu", "model", "demo", "web", "ui/frames"];
 
 /// Are litere mici (sau din alte alfabete) în afara acoladelor?
 fn has_words(text: &str) -> bool {
@@ -659,7 +659,7 @@ fn suspect(loose: &Loose) -> bool {
         return true;
     }
     let name = loose.file.trim_start_matches("src/").trim_end_matches(".rs");
-    if LENIENT.contains(&name) {
+    if name.starts_with("ai/") || LENIENT.contains(&name) {
         // Un text atât de lung e un tabel, nu o frază.
         return loose.text.len() < 2000 && loose.text.contains(|c| "ăâîșțĂÂÎȘȚ„”".contains(c));
     }

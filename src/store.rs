@@ -63,8 +63,9 @@ const MAX_LINKS: usize = 40;
 const MAX_LINK: usize = 500;
 /// Câte mesaje are cel mult o conversație.
 const CONVERSATION: usize = 200;
-/// Cât poate ține baza un program de AI cu o singură cerere.
-const AI_LIMIT: Duration = Duration::from_secs(10);
+/// Cât poate ține baza un program de AI cu o singură cerere: mai puțin decât așteaptă `remove_account` ca să
+/// scoată de tot mesajele de pe disc.
+const AI_LIMIT: Duration = Duration::from_secs(4);
 const MAX_SIGNATURE: usize = 10_000;
 
 /// Copia făcută înainte ca o versiune nouă să schimbe forma bazei de date.

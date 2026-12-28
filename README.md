@@ -154,7 +154,8 @@ codex mcp add rimimail -- /usr/bin/rimimail --mcp
 ```
 
 La Flatpak, în loc de `/usr/bin/rimimail` se scrie
-`flatpak run --die-with-parent --command=rimimail io.github.mortyniners.RimiMail`.
+`flatpak run --die-with-parent --command=rimimail io.github.mortyniners.RimiMail`, iar la Codex se pune și
+`--env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus` înainte de `--`.
 
 - Se caută doar în mesajele descărcate. Dacă textul unui mesaj nu e încă pe calculator, RimiMail trebuie să fie pornit ca
   să îl aducă.

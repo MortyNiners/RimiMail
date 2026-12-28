@@ -962,15 +962,15 @@ msgstr "Não foi possível salvar."
 msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
 msgstr "Tenta abrir o Claude. Se a janela de instalação aparecer, confirme nela."
 
-#. en: Claude for desktop isn’t installed here.
+#. en: Couldn’t open Claude. Check that it’s installed on this computer.
 #: src/ui/ai_access.rs
-msgid "Claude pentru calculator nu e instalat aici."
-msgstr "O Claude para computador não está instalado aqui."
+msgid "Claude nu s-a putut deschide. Verifică dacă e instalat pe acest calculator."
+msgstr "Não foi possível abrir o Claude. Verifique se ele está instalado neste computador."
 
-#. en: Couldn’t create the file for Claude.
+#. en: Couldn’t prepare the configuration.
 #: src/ui/ai_access.rs
-msgid "Fișierul pentru Claude nu s-a putut crea."
-msgstr "Não foi possível criar o arquivo para o Claude."
+msgid "Configurația nu s-a putut pregăti."
+msgstr "Não foi possível preparar a configuração."
 
 #. en: Copy
 #: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
@@ -991,11 +991,6 @@ msgstr "Copie a configuração MCP e cole-a nas configurações do programa."
 #: src/ui/ai_access.rs
 msgid "Copiat. Lipește configurația în setările programului."
 msgstr "Configuração copiada. Cole-a nas configurações do programa."
-
-#. en: Couldn’t copy the configuration.
-#: src/ui/ai_access.rs
-msgid "Configurația nu s-a putut copia."
-msgstr "Não foi possível copiar a configuração."
 
 #. en: Last read
 #: src/ui/ai_access.rs

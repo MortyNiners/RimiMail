@@ -189,11 +189,4 @@ mod tests {
         }
         std::fs::remove_dir_all(folder).unwrap();
     }
-
-    /// Pentru verificat fișierul cu alte programe; XDG_CACHE_HOME spune unde rămâne.
-    #[test]
-    #[ignore = "probă"]
-    fn bundle_to_keep() {
-        println!("{}", bundle().unwrap().display());
-    }
 }

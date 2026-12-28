@@ -167,8 +167,16 @@ authoriz autoriz autoris авториз
 [codes]
 codes coduri codurile codurilor codigos codici kody kodow kodami koder koderna kodlar kodları kodlarınız kodlarınızı
 коды кодов кодами коди кодів passcodes koodit kodok
+key keys clave claves chave chaves
 [codes-ends]
 codes koder koderna
+schlussel sleutel nyckel
+
+# „Scrie 482913 ca să te conectezi”: începuturi, chiar lângă număr.
+[enter]
+use enter type insert input introdu foloses folosit scrie tasteaz gib verwende nutze eingeb utilis saisi entrez
+ingres escrib usa= inserisci digita digite insira gebruik typ= voer wpisz uzyj zadej pouzij
+ange anvand skriv girin kullan введ использ використ вкаж
 
 # De rezervă, de recuperare. „Reserva” spaniolă și „rezervare” sunt rezervări.
 [spare]

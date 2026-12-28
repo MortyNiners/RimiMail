@@ -29,6 +29,17 @@ pub fn contains(text: &str, part: &str) -> bool {
     folded(text).contains(&folded(part))
 }
 
+/// Tot ce se caută e în text, după regula căutării din baza de date: fiecare cuvânt la începutul unuia din text,
+/// iar dacă se caută și semne chinezești sau japoneze, oriunde.
+pub fn has_all(text: &str, query: &str) -> bool {
+    // Sigma de la sfârșitul unui cuvânt e aceeași literă.
+    let [text, query] = [text, query].map(|text| folded(text).chars().map(|c| if c == 'ς' { 'σ' } else { c }).collect::<String>());
+    let anywhere = query.contains(unspaced);
+    query.split(|c: char| !c.is_alphanumeric()).all(|word| {
+        text.match_indices(word).any(|(at, _)| anywhere || !text[..at].ends_with(char::is_alphanumeric))
+    })
+}
+
 /// Un semn chinezesc sau japonez: acolo cuvintele se scriu fără spații între ele.
 pub fn unspaced(c: char) -> bool {
     matches!(c, '\u{3005}'..='\u{3007}' | '\u{3040}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}'

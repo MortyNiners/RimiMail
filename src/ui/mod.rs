@@ -274,7 +274,7 @@ fn add_actions(app: &adw::Application, window: impl Fn() -> Option<Rc<window::Wi
     // Aici e id-ul contului.
     on_message("show-inbox", |w, id| w.show_inbox(id));
 
-    // O cere alt proces al programului, care află răspunsul din stare: mesajul și un `AiAnswer`.
+    // O cere alt proces al programului, care află răspunsul din stare: mesajele cerute de curând, fiecare cu un `AiAnswer`.
     let ai = ai_action();
     let asked = window.clone();
     ai.connect_activate(move |_, id| {
@@ -313,18 +313,19 @@ pub const FETCH_FOR_AI: &str = "fetch-for-ai";
 
 /// Starea o schimbă doar `answer_ai`, nu și cine cheamă acțiunea.
 fn ai_action() -> gio::SimpleAction {
-    let action = gio::SimpleAction::new_stateful(FETCH_FOR_AI, Some(glib::VariantTy::INT64), &(0i64, 0u32).to_variant());
+    let action = gio::SimpleAction::new_stateful(FETCH_FOR_AI, Some(glib::VariantTy::INT64), &Vec::<(i64, u32)>::new().to_variant());
     action.connect_change_state(|_, _| {});
     action
 }
 
-/// `late`: vine de la motor, deci nu trece peste o cerere mai nouă, despre alt mesaj.
-fn answer_ai(actions: &impl IsA<gio::ActionMap>, id: i64, answer: AiAnswer, late: bool) {
+/// Mai multe programe pot aștepta deodată, fiecare alt mesaj, deci se țin ultimele câteva răspunsuri.
+fn answer_ai(actions: &impl IsA<gio::ActionMap>, id: i64, answer: AiAnswer) {
     let Some(action) = actions.lookup_action(FETCH_FOR_AI).and_downcast::<gio::SimpleAction>() else { return };
-    let asked = action.state().and_then(|s| s.get::<(i64, u32)>()).map(|(asked, _)| asked);
-    if !late || asked == Some(id) {
-        action.set_state(&(id, answer as u32).to_variant());
-    }
+    let mut answers: Vec<(i64, u32)> = action.state().and_then(|s| s.get()).unwrap_or_default();
+    answers.retain(|(asked, _)| *asked != id);
+    answers.insert(0, (id, answer as u32));
+    answers.truncate(16);
+    action.set_state(&answers.to_variant());
 }
 
 /// `~/.local/share/rimimail/rimimail.db`, într-un dosar vizibil doar utilizatorului.
@@ -370,17 +371,16 @@ mod tests {
     fn only_the_program_answers_for_ai() {
         let actions = gio::SimpleActionGroup::new();
         actions.add_action(&ai_action());
-        let state = || actions.action_state("fetch-for-ai").unwrap().get::<(i64, u32)>().unwrap();
-        actions.change_action_state("fetch-for-ai", &(7i64, 2u32).to_variant());
-        assert_eq!(state(), (0, 0));
-        answer_ai(&actions, 7, AiAnswer::Asked, false);
-        answer_ai(&actions, 7, AiAnswer::Gone, true);
-        assert_eq!(state(), (7, 2));
-        answer_ai(&actions, 8, AiAnswer::Denied, false);
-        assert_eq!(state(), (8, 3));
-        // Răspunsul pentru cel de dinainte sosește prea târziu.
-        answer_ai(&actions, 7, AiAnswer::Refused, true);
-        assert_eq!(state(), (8, 3));
+        let state = || actions.action_state("fetch-for-ai").unwrap().get::<Vec<(i64, u32)>>().unwrap();
+        actions.change_action_state("fetch-for-ai", &vec![(7i64, 2u32)].to_variant());
+        assert_eq!(state(), []);
+        // Al doilea program nu acoperă răspunsul celui dintâi.
+        answer_ai(&actions, 7, AiAnswer::Asked);
+        answer_ai(&actions, 8, AiAnswer::Asked);
+        answer_ai(&actions, 7, AiAnswer::Refused);
+        assert_eq!(state(), [(7, 1), (8, 0)]);
+        (100..200).for_each(|id| answer_ai(&actions, id, AiAnswer::Asked));
+        assert_eq!((state().len(), state()[0]), (16, (199, 0)));
     }
 
     /// GTK nu mărește px după „Text mare” din Setările sistemului, doar pt.

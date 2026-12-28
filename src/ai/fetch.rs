@@ -23,8 +23,8 @@ const BUSY: &str = "Too many messages had to be downloaded. Try again in a minut
 /// Programul pornit. Erorile sunt pentru model.
 pub trait App {
     fn ask(&self, id: i64) -> Result<(), &'static str>;
-    /// Ultimul mesaj cerut, de oricine, și ce s-a ales de el, ca `AiAnswer`.
-    fn said(&self) -> Result<(i64, u32), &'static str>;
+    /// Ce s-a ales de mesajul cerut, ca `AiAnswer`.
+    fn said(&self, id: i64) -> Result<u32, &'static str>;
 }
 
 /// Cât se așteaptă.
@@ -48,8 +48,8 @@ impl Default for Patience {
 pub struct Fetcher {
     app: Box<dyn App>,
     patience: Patience,
-    /// Mesajele care n-au venit la timp.
-    late: HashMap<i64, Instant>,
+    /// Mesajele care n-au venit, și de ce. Unul care face serverul să închidă conexiunea nu o face la nesfârșit.
+    late: HashMap<i64, (Instant, &'static str)>,
     /// Când s-a terminat fiecare așteptare și cât a ținut.
     waits: Vec<(Instant, Duration)>,
 }
@@ -62,10 +62,10 @@ impl Fetcher {
     /// Așteaptă până când `here`, care verifică de fiecare dată și permisiunea. Altfel, de ce n-a venit.
     pub fn bring(&mut self, id: i64, here: impl Fn() -> Result<bool, Closed>) -> Result<Option<&'static str>, Closed> {
         let started = Instant::now();
-        self.late.retain(|_, at| at.elapsed() < self.patience.span);
+        self.late.retain(|_, (at, _)| at.elapsed() < self.patience.span);
         self.waits.retain(|(at, _)| at.elapsed() < self.patience.span);
-        if self.late.contains_key(&id) {
-            return Ok(Some(NOT_NOW));
+        if let Some((_, why)) = self.late.get(&id) {
+            return Ok(Some(why));
         }
         let left = self.patience.all.saturating_sub(self.waits.iter().map(|(_, spent)| *spent).sum());
         if left < self.patience.step {
@@ -82,23 +82,23 @@ impl Fetcher {
         }
         loop {
             // Întâi ce spune programul, apoi baza: „nu” poate însemna și că tocmai a venit.
-            let said = self.app.said();
+            let said = self.app.said(id);
             if here()? {
                 return Ok(None);
             }
-            match said {
+            let answer = match said {
                 Err(why) => return Ok(Some(why)),
-                Ok((asked, answer)) if asked == id => {
-                    let reasons = [(AiAnswer::Refused, REFUSED), (AiAnswer::Gone, GONE), (AiAnswer::Denied, NOT_NOW), (AiAnswer::Saving, SAVING)];
-                    if let Some((_, why)) = reasons.into_iter().find(|(known, _)| *known as u32 == answer) {
-                        return Ok(Some(why));
-                    }
-                }
-                Ok(_) => {}
+                Ok(answer) => answer,
+            };
+            let reasons = [(AiAnswer::Gone, GONE), (AiAnswer::Denied, NOT_NOW), (AiAnswer::Saving, SAVING)];
+            if let Some((_, why)) = reasons.into_iter().find(|(known, _)| *known as u32 == answer) {
+                return Ok(Some(why));
             }
-            if Instant::now() >= until {
-                self.late.insert(id, Instant::now());
-                return Ok(Some(NOT_NOW));
+            let refused = answer == AiAnswer::Refused as u32;
+            if refused || Instant::now() >= until {
+                let why = if refused { REFUSED } else { NOT_NOW };
+                self.late.insert(id, (Instant::now(), why));
+                return Ok(Some(why));
             }
             std::thread::sleep(self.patience.step);
         }
@@ -134,12 +134,13 @@ impl App for Bus {
         self.call("Activate", &asked, 2_000).map(drop).map_err(|e| silent(&e))
     }
 
-    fn said(&self) -> Result<(i64, u32), &'static str> {
+    fn said(&self, id: i64) -> Result<u32, &'static str> {
         type Description = ((bool, glib::variant::Signature, Vec<glib::Variant>),);
         // O acțiune necunoscută: rulează încă o versiune fără ea.
         let reply = self.call("Describe", &(FETCH_FOR_AI,).to_variant(), 2_000)
             .map_err(|e| if e.matches(gio::DBusError::InvalidArgs) { OUTDATED } else { silent(&e) })?;
-        let state = reply.get::<Description>().and_then(|((_, _, state),)| state.first()?.get());
-        state.ok_or(OUTDATED)
+        let state: Option<Vec<(i64, u32)>> = reply.get::<Description>().and_then(|((_, _, state),)| state.first()?.get());
+        // Fără el, au mai cerut și altele între timp; dacă a venit, e în bază.
+        Ok(state.ok_or(OUTDATED)?.into_iter().find(|(asked, _)| *asked == id).map_or(AiAnswer::Asked as u32, |(_, answer)| answer))
     }
 }

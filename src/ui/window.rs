@@ -1088,7 +1088,7 @@ impl Window {
                 self.announce_codes(&ids);
                 self.contents_came(&ids);
             }
-            Event::NotForAi(id, answer) => super::answer_ai(&self.app, id, answer, true),
+            Event::NotForAi(id, answer) => super::answer_ai(&self.app, id, answer),
             Event::Found { ticket, folder, result } => self.found(ticket, folder, result),
             Event::Body(id, result) => {
                 self.announce_codes(&[id]);
@@ -1124,7 +1124,7 @@ impl Window {
 
     /// Un program de AI vrea un mesaj al cărui conținut nu e încă aici.
     pub fn fetch_for_ai(&self, id: i64) {
-        super::answer_ai(&self.app, id, self.ask_for_ai(id), false);
+        super::answer_ai(&self.app, id, self.ask_for_ai(id));
     }
 
     fn ask_for_ai(&self, id: i64) -> AiAnswer {

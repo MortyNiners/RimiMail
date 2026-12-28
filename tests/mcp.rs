@@ -280,10 +280,10 @@ fn pretend(home: &Home, act: impl Fn(i64) -> u32 + Send + 'static) {
         context.with_thread_default(|| {
             let flags = gio::DBusConnectionFlags::AUTHENTICATION_CLIENT | gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION;
             let bus = gio::DBusConnection::for_address_sync(&address, flags, None, gio::Cancellable::NONE).unwrap();
-            let action = gio::SimpleAction::new_stateful("fetch-for-ai", Some(glib::VariantTy::INT64), &(0i64, 0u32).to_variant());
+            let action = gio::SimpleAction::new_stateful("fetch-for-ai", Some(glib::VariantTy::INT64), &Vec::<(i64, u32)>::new().to_variant());
             action.connect_activate(move |action, id| {
                 let id = id.unwrap().get::<i64>().unwrap();
-                action.set_state(&(id, act(id)).to_variant());
+                action.set_state(&vec![(-1, 2), (id, act(id))].to_variant());
             });
             let actions = gio::SimpleActionGroup::new();
             actions.add_action(&action);

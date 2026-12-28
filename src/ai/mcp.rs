@@ -69,7 +69,7 @@ impl<F: FnMut(&str, &Map<String, Value>) -> Answer> Server<'_, F> {
         if line.trim_ascii().is_empty() {
             return None;
         }
-        let Ok(message) = serde_json::from_slice::<Value>(line) else {
+        let Ok(message) = serde_json::from_slice::<Value>(line).or_else(|_| serde_json::from_slice(&mended(line))) else {
             return Some(reply(None, refuse(-32700, "Parse error")));
         };
         let id = message.get("id").filter(|id| id.is_string() || id.is_number());
@@ -156,6 +156,28 @@ impl<F: FnMut(&str, &Map<String, Value>) -> Answer> Server<'_, F> {
     }
 }
 
+/// JavaScript scrie și jumătatea rămasă dintr-un emoji tăiat, ca `\ud83c`, iar `serde_json` n-o primește: în locul ei
+/// se pune `\ufffd`.
+fn mended(line: &[u8]) -> Vec<u8> {
+    let half = |at: usize, kinds: &[u8]| {
+        line.get(at..at + 6).is_some_and(|c| c.starts_with(b"\\u") && c[2].eq_ignore_ascii_case(&b'd') && kinds.contains(&c[3].to_ascii_lowercase()))
+    };
+    let (mut out, mut at) = (line.to_vec(), 0);
+    while at < line.len() {
+        at += match line[at] {
+            b'\\' if half(at, b"89ab") && half(at + 6, b"cdef") => 12,
+            b'\\' => {
+                if half(at, b"89abcdef") {
+                    out[at + 2..at + 6].copy_from_slice(b"fffd");
+                }
+                2
+            }
+            _ => 1,
+        };
+    }
+    out
+}
+
 fn who() -> Value {
     json!({"name": "rimimail", "title": "RimiMail", "version": env!("CARGO_PKG_VERSION")})
 }
@@ -211,6 +233,19 @@ fn complain(text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Un text tăiat în mijlocul unui emoji; fără răspuns, programul de AI ar aștepta un minut.
+    #[test]
+    fn half_an_emoji_is_answered() {
+        for (sent, got) in [
+            (r"a\ud83c", "a\u{FFFD}"), (r"\uDF55b", "\u{FFFD}b"), (r"\ud83c\ud83c\udf55", "\u{FFFD}🍕"), (r"\\ud83c \ud83c\n", "\\ud83c \u{FFFD}\n"),
+        ] {
+            let call = format!(r#"{{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{{"name":"echo","arguments":{{"q":"{sent}"}}}}}}"#);
+            let answers = session(lines(&[hello("2025-11-25")]) + &call + "\n");
+            let text = answers[1]["result"]["content"][0]["text"].as_str().unwrap();
+            assert_eq!((&answers[1]["id"], serde_json::from_str::<Value>(text).unwrap()), (&json!(7), json!({"q": got})), "{sent}");
+        }
+    }
 
     fn offer() -> Offer {
         Offer { instructions: "Read only.", tools: vec![json!({"name": "echo", "inputSchema": {"type": "object"}})] }

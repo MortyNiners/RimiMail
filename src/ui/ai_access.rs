@@ -72,11 +72,11 @@ fn connect_card(demo: bool) -> (gtk::Box, gtk::Label) {
         told.set_text(note);
         match ai::connect::bundle() {
             Ok(path) => attachments::open_only(&window, path, "application/vnd.anthropic.mcpb", move |_, _| {
-                say(&told, tr!("Claude pentru calculator nu e instalat aici."));
+                say(&told, tr!("Claude nu s-a putut deschide. Verifică dacă e instalat pe acest calculator."));
             }),
             Err(e) => {
                 eprintln!("fișierul pentru Claude: {e}");
-                say(&told, tr!("Fișierul pentru Claude nu s-a putut crea."));
+                say(&told, tr!("Configurația nu s-a putut pregăti."));
             }
         }
     }));
@@ -90,7 +90,7 @@ fn connect_card(demo: bool) -> (gtk::Box, gtk::Label) {
         }
         Err(e) => {
             eprintln!("configurația MCP: {e}");
-            say(&told, tr!("Configurația nu s-a putut copia."));
+            say(&told, tr!("Configurația nu s-a putut pregăti."));
         }
     }));
 

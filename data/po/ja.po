@@ -941,7 +941,7 @@ msgstr "このコンピューター上のClaudeやほかのAIプログラムは�
 #. en: What they read usually goes to the company that makes them. A message can try to trick them, so check what they do after reading it.
 #: src/ui/ai_access.rs
 msgid "Ce citesc ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci verifică ce fac după ce îl citesc."
-msgstr "読み取った内容は通常、開発元に送られます。メールがプログラムをだまそうとすることもあるため、読んだ後の動作を確認してください。"
+msgstr "AIプログラムが読み取った内容は通常、そのプログラムの開発元に送られます。メールがプログラムをだまそうとすることもあるため、読んだ後の動作を確認してください。"
 
 #. en: AI programs can read the {account} account
 #: src/ui/ai_access.rs src/ui/window.rs
@@ -959,15 +959,15 @@ msgstr "保存できませんでした。"
 msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
 msgstr "Claudeの起動を試みます。インストール画面が表示されたら、そこで確認してください。"
 
-#. en: Claude for desktop isn’t installed here.
+#. en: Couldn’t open Claude. Check that it’s installed on this computer.
 #: src/ui/ai_access.rs
-msgid "Claude pentru calculator nu e instalat aici."
-msgstr "Claudeのデスクトップ版がインストールされていません。"
+msgid "Claude nu s-a putut deschide. Verifică dacă e instalat pe acest calculator."
+msgstr "Claudeを開けませんでした。このコンピューターにインストールされているか確認してください。"
 
-#. en: Couldn’t create the file for Claude.
+#. en: Couldn’t prepare the configuration.
 #: src/ui/ai_access.rs
-msgid "Fișierul pentru Claude nu s-a putut crea."
-msgstr "Claude用のファイルを作成できませんでした。"
+msgid "Configurația nu s-a putut pregăti."
+msgstr "構成を準備できませんでした。"
 
 #. en: Copy
 #: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
@@ -988,11 +988,6 @@ msgstr "MCPの構成をコピーして、プログラムの設定に貼り付け
 #: src/ui/ai_access.rs
 msgid "Copiat. Lipește configurația în setările programului."
 msgstr "コピーしました。構成をプログラムの設定に貼り付けてください。"
-
-#. en: Couldn’t copy the configuration.
-#: src/ui/ai_access.rs
-msgid "Configurația nu s-a putut copia."
-msgstr "構成をコピーできませんでした。"
 
 #. en: Last read
 #: src/ui/ai_access.rs
