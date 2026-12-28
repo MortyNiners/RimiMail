@@ -224,6 +224,11 @@ msgstr "Mensagens HTML como foram enviadas, sem scripts e sem cookies"
 msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
 msgstr "Busca, filtros, mensagens adiadas, várias mensagens de uma vez e “Desfazer”"
 
+#. en: AI programs on this computer, such as Claude, can read the messages in the accounts you choose
+#: src/i18n.rs
+msgid "Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine"
+msgstr "Os programas de IA deste computador, como o Claude, podem ler as mensagens das contas que você escolher"
+
 #. en: Passwords stay in the system keyring
 #: src/i18n.rs
 msgid "Parolele stau în inelul de chei al sistemului"
@@ -684,7 +689,7 @@ msgid "Conexiunea este mereu criptată (SSL/TLS)."
 msgstr "A conexão é sempre criptografada (SSL/TLS)."
 
 #. en: Connect
-#: src/ui/account_window.rs
+#: src/ui/account_window.rs src/ui/ai_access.rs
 msgid "Conectează"
 msgstr "Conectar"
 
@@ -925,6 +930,82 @@ msgstr "Adicionar outra conta"
 #: src/ui/account_window.rs
 msgid "Deschide inboxul"
 msgstr "Abrir a caixa de entrada"
+
+#. en: AI programs
+#: src/ui/ai_access.rs
+msgid "Programe de AI"
+msgstr "Programas de IA"
+
+#. en: Claude and other AI programs on this computer can read the messages in the accounts chosen here. Through RimiMail they can only read: they can’t send, delete or change anything.
+#: src/ui/ai_access.rs
+msgid "Claude și alte programe de AI de pe acest calculator pot citi mesajele din conturile alese aici. Prin RimiMail pot doar citi: nu pot trimite, șterge sau schimba nimic."
+msgstr "O Claude e outros programas de IA deste computador podem ler as mensagens das contas escolhidas aqui. Pelo RimiMail, eles só podem ler: não podem enviar, excluir nem alterar nada."
+
+#. en: What they read usually goes to the company that makes them. A message can try to trick them, so check what they do after reading it.
+#: src/ui/ai_access.rs
+msgid "Ce citesc ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci verifică ce fac după ce îl citesc."
+msgstr "O que eles leem geralmente vai para a empresa que os desenvolve. Uma mensagem pode tentar enganá-los, então confira o que eles fazem depois de lê-la."
+
+#. en: AI programs can read the {account} account
+#: src/ui/ai_access.rs src/ui/window.rs
+#, python-brace-format
+msgid "Programele de AI pot citi {account}"
+msgstr "Os programas de IA podem ler a conta {account}"
+
+#. en: Couldn’t save this.
+#: src/ui/ai_access.rs
+msgid "Nu s-a putut salva."
+msgstr "Não foi possível salvar."
+
+#. en: Tries to open Claude. If an install window appears, confirm there.
+#: src/ui/ai_access.rs
+msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
+msgstr "Tenta abrir o Claude. Se a janela de instalação aparecer, confirme nela."
+
+#. en: Claude for desktop isn’t installed here.
+#: src/ui/ai_access.rs
+msgid "Claude pentru calculator nu e instalat aici."
+msgstr "O Claude para computador não está instalado aqui."
+
+#. en: Couldn’t create the file for Claude.
+#: src/ui/ai_access.rs
+msgid "Fișierul pentru Claude nu s-a putut crea."
+msgstr "Não foi possível criar o arquivo para o Claude."
+
+#. en: Copy
+#: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
+msgid "Copiază"
+msgstr "Copiar"
+
+#. en: Other program
+#: src/ui/ai_access.rs
+msgid "Alt program"
+msgstr "Outro programa"
+
+#. en: Copy the MCP configuration and paste it into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiază configurația MCP și lipește-o în setările lui."
+msgstr "Copie a configuração MCP e cole-a nas configurações do programa."
+
+#. en: Copied. Paste the configuration into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiat. Lipește configurația în setările programului."
+msgstr "Configuração copiada. Cole-a nas configurações do programa."
+
+#. en: Couldn’t copy the configuration.
+#: src/ui/ai_access.rs
+msgid "Configurația nu s-a putut copia."
+msgstr "Não foi possível copiar a configuração."
+
+#. en: Last read
+#: src/ui/ai_access.rs
+msgid "Citit ultima dată"
+msgstr "Última leitura"
+
+#. en: No reads recorded
+#: src/ui/ai_access.rs
+msgid "Nicio citire înregistrată"
+msgstr "Nenhuma leitura registrada"
 
 #. en: Open {name}
 #: src/ui/attachments.rs
@@ -2676,11 +2757,6 @@ msgstr "Não é possível ler o arquivo."
 #: src/ui/output.rs
 msgid "Sursa mesajului"
 msgstr "Código-fonte da mensagem"
-
-#. en: Copy
-#: src/ui/output.rs src/ui/web_view.rs
-msgid "Copiază"
-msgstr "Copiar"
 
 #. en: Only the beginning is shown
 #: src/ui/output.rs

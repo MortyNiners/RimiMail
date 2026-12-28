@@ -110,6 +110,23 @@
       <li xml:lang="tr">Arama, filtreler, erteleme, birden çok iletiyle aynı anda işlem ve geri alma</li>
       <li xml:lang="uk">Пошук, фільтри, відкладання, дії відразу з кількома листами та скасування</li>
       <li xml:lang="zh_CN">搜索、筛选、延后、批量处理邮件，还可以撤销</li>
+      <li>AI programs on this computer, such as Claude, can read the messages in the accounts you choose</li>
+      <li xml:lang="ro">Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine</li>
+      <li xml:lang="cs">AI programy v tomto počítači, například Claude, mohou číst zprávy z účtů, které vyberete</li>
+      <li xml:lang="de">KI-Programme auf diesem Computer, zum Beispiel Claude, können die Nachrichten der Konten lesen, die du auswählst</li>
+      <li xml:lang="es">Los programas de IA de este equipo, como Claude, pueden leer los mensajes de las cuentas que elijas</li>
+      <li xml:lang="fr">Les programmes d’IA de cet ordinateur, comme Claude, peuvent lire les messages des comptes que vous choisissez</li>
+      <li xml:lang="it">I programmi di IA su questo computer, come Claude, possono leggere i messaggi degli account che scegli</li>
+      <li xml:lang="ja">このコンピューター上のAIプログラム（Claudeなど）が、選んだアカウントのメールを読めます</li>
+      <li xml:lang="ko">이 컴퓨터의 Claude 같은 AI 프로그램이 선택한 계정의 메일을 읽을 수 있음</li>
+      <li xml:lang="nl">AI-programma’s op deze computer, zoals Claude, kunnen de berichten lezen van de accounts die je kiest</li>
+      <li xml:lang="pl">Programy AI na tym komputerze, na przykład Claude, mogą czytać wiadomości z wybranych przez Ciebie kont</li>
+      <li xml:lang="pt_BR">Os programas de IA deste computador, como o Claude, podem ler as mensagens das contas que você escolher</li>
+      <li xml:lang="ru">ИИ-программы на этом компьютере, например Claude, могут читать письма из выбранных вами аккаунтов</li>
+      <li xml:lang="sv">AI-program på den här datorn, till exempel Claude, kan läsa meddelandena i de konton du väljer</li>
+      <li xml:lang="tr">Bu bilgisayardaki Claude gibi yapay zekâ programları, seçtiğiniz hesaplardaki iletileri okuyabilir</li>
+      <li xml:lang="uk">ШІ-програми на цьому комп’ютері, наприклад Claude, можуть читати листи з вибраних вами облікових записів</li>
+      <li xml:lang="zh_CN">这台电脑上的 AI 程序（例如 Claude）可以读取你所选账户中的邮件</li>
       <li>Passwords stay in the system keyring</li>
       <li xml:lang="ro">Parolele stau în inelul de chei al sistemului</li>
       <li xml:lang="cs">Hesla jsou uložená v systémové klíčence</li>

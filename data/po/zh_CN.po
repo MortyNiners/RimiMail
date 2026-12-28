@@ -224,6 +224,11 @@ msgstr "HTML 邮件按发送时的样子显示，不运行脚本，也不使用 
 msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
 msgstr "搜索、筛选、延后、批量处理邮件，还可以撤销"
 
+#. en: AI programs on this computer, such as Claude, can read the messages in the accounts you choose
+#: src/i18n.rs
+msgid "Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine"
+msgstr "这台电脑上的 AI 程序（例如 Claude）可以读取你所选账户中的邮件"
+
 #. en: Passwords stay in the system keyring
 #: src/i18n.rs
 msgid "Parolele stau în inelul de chei al sistemului"
@@ -681,7 +686,7 @@ msgid "Conexiunea este mereu criptată (SSL/TLS)."
 msgstr "连接始终加密（SSL/TLS）。"
 
 #. en: Connect
-#: src/ui/account_window.rs
+#: src/ui/account_window.rs src/ui/ai_access.rs
 msgid "Conectează"
 msgstr "连接"
 
@@ -922,6 +927,82 @@ msgstr "添加其他账户"
 #: src/ui/account_window.rs
 msgid "Deschide inboxul"
 msgstr "打开收件箱"
+
+#. en: AI programs
+#: src/ui/ai_access.rs
+msgid "Programe de AI"
+msgstr "AI 程序"
+
+#. en: Claude and other AI programs on this computer can read the messages in the accounts chosen here. Through RimiMail they can only read: they can’t send, delete or change anything.
+#: src/ui/ai_access.rs
+msgid "Claude și alte programe de AI de pe acest calculator pot citi mesajele din conturile alese aici. Prin RimiMail pot doar citi: nu pot trimite, șterge sau schimba nimic."
+msgstr "这台电脑上的 Claude 和其他 AI 程序可以读取在此处选择的账户中的邮件。通过 RimiMail，它们只能读取，不能发送、删除或更改任何内容。"
+
+#. en: What they read usually goes to the company that makes them. A message can try to trick them, so check what they do after reading it.
+#: src/ui/ai_access.rs
+msgid "Ce citesc ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci verifică ce fac după ce îl citesc."
+msgstr "它们读取的内容通常会发送给开发它们的公司。邮件可能会试图欺骗它们，因此请留意它们读取邮件后做了什么。"
+
+#. en: AI programs can read the {account} account
+#: src/ui/ai_access.rs src/ui/window.rs
+#, python-brace-format
+msgid "Programele de AI pot citi {account}"
+msgstr "AI 程序可以读取账户 {account}"
+
+#. en: Couldn’t save this.
+#: src/ui/ai_access.rs
+msgid "Nu s-a putut salva."
+msgstr "无法保存。"
+
+#. en: Tries to open Claude. If an install window appears, confirm there.
+#: src/ui/ai_access.rs
+msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
+msgstr "会尝试打开 Claude。如果出现安装窗口，请在那里确认。"
+
+#. en: Claude for desktop isn’t installed here.
+#: src/ui/ai_access.rs
+msgid "Claude pentru calculator nu e instalat aici."
+msgstr "这里没有安装 Claude 桌面版。"
+
+#. en: Couldn’t create the file for Claude.
+#: src/ui/ai_access.rs
+msgid "Fișierul pentru Claude nu s-a putut crea."
+msgstr "无法创建用于 Claude 的文件。"
+
+#. en: Copy
+#: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
+msgid "Copiază"
+msgstr "复制"
+
+#. en: Other program
+#: src/ui/ai_access.rs
+msgid "Alt program"
+msgstr "其他程序"
+
+#. en: Copy the MCP configuration and paste it into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiază configurația MCP și lipește-o în setările lui."
+msgstr "复制 MCP 配置，然后粘贴到该程序的设置中。"
+
+#. en: Copied. Paste the configuration into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiat. Lipește configurația în setările programului."
+msgstr "已复制。请将配置粘贴到该程序的设置中。"
+
+#. en: Couldn’t copy the configuration.
+#: src/ui/ai_access.rs
+msgid "Configurația nu s-a putut copia."
+msgstr "无法复制配置。"
+
+#. en: Last read
+#: src/ui/ai_access.rs
+msgid "Citit ultima dată"
+msgstr "上次读取"
+
+#. en: No reads recorded
+#: src/ui/ai_access.rs
+msgid "Nicio citire înregistrată"
+msgstr "没有读取记录"
 
 #. en: Open {name}
 #: src/ui/attachments.rs
@@ -2654,11 +2735,6 @@ msgstr "无法读取文件。"
 #: src/ui/output.rs
 msgid "Sursa mesajului"
 msgstr "邮件源代码"
-
-#. en: Copy
-#: src/ui/output.rs src/ui/web_view.rs
-msgid "Copiază"
-msgstr "复制"
 
 #. en: Only the beginning is shown
 #: src/ui/output.rs

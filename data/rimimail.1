@@ -7,6 +7,9 @@ rimimail \- small and fast email client
 .RB [ \-\-demo " [" \-\-tray ]]
 .RI [ mailto:address ]
 .br
+.B rimimail \-\-mcp
+.RB [ \-\-demo ]
+.br
 .B rimimail \-\-install
 .SH DESCRIPTION
 RimiMail reads and sends email from several accounts (Gmail, iCloud, Yahoo or
@@ -28,6 +31,13 @@ kept.
 With
 .BR \-\-demo ,
 also show the icon in the top bar.
+.TP
+.B \-\-mcp
+Let an AI program read mail through the Model Context Protocol, on standard
+input and output. Meant to be started by that program. Works only for the
+accounts chosen in the settings, or for the sample ones with
+.BR \-\-demo ,
+and cannot send, delete or change mail.
 .TP
 .B \-\-install
 Write the menu entry, the icons and the D\-Bus service for the current user.
@@ -53,10 +63,12 @@ Print how many frames per second reach the screen while something moves.
 .SH FILES
 .TP
 .I ~/.local/share/rimimail/
-Messages kept on this computer. Passwords are in the system keyring.
+Messages kept on this computer, and
+.IR ai\-last\-use ,
+the time when an AI program last read some. Passwords are in the system keyring.
 .TP
 .I ~/.config/rimimail/
 Settings.
 .TP
 .I ~/.cache/rimimail/
-Fonts and opened attachments.
+Fonts, opened attachments and the file that connects Claude.

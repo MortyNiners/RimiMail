@@ -224,6 +224,11 @@ msgstr "HTML-листи такими, якими їх надіслали, без
 msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
 msgstr "Пошук, фільтри, відкладання, дії відразу з кількома листами та скасування"
 
+#. en: AI programs on this computer, such as Claude, can read the messages in the accounts you choose
+#: src/i18n.rs
+msgid "Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine"
+msgstr "ШІ-програми на цьому комп’ютері, наприклад Claude, можуть читати листи з вибраних вами облікових записів"
+
 #. en: Passwords stay in the system keyring
 #: src/i18n.rs
 msgid "Parolele stau în inelul de chei al sistemului"
@@ -687,7 +692,7 @@ msgid "Conexiunea este mereu criptată (SSL/TLS)."
 msgstr "З’єднання завжди шифрується (SSL/TLS)."
 
 #. en: Connect
-#: src/ui/account_window.rs
+#: src/ui/account_window.rs src/ui/ai_access.rs
 msgid "Conectează"
 msgstr "Підключити"
 
@@ -928,6 +933,82 @@ msgstr "Додати інший обліковий запис"
 #: src/ui/account_window.rs
 msgid "Deschide inboxul"
 msgstr "Відкрити вхідні"
+
+#. en: AI programs
+#: src/ui/ai_access.rs
+msgid "Programe de AI"
+msgstr "ШІ-програми"
+
+#. en: Claude and other AI programs on this computer can read the messages in the accounts chosen here. Through RimiMail they can only read: they can’t send, delete or change anything.
+#: src/ui/ai_access.rs
+msgid "Claude și alte programe de AI de pe acest calculator pot citi mesajele din conturile alese aici. Prin RimiMail pot doar citi: nu pot trimite, șterge sau schimba nimic."
+msgstr "Claude та інші ШІ-програми на цьому комп’ютері можуть читати листи з вибраних тут облікових записів. Через RimiMail вони можуть лише читати: надіслати, видалити чи змінити нічого не можна."
+
+#. en: What they read usually goes to the company that makes them. A message can try to trick them, so check what they do after reading it.
+#: src/ui/ai_access.rs
+msgid "Ce citesc ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci verifică ce fac după ce îl citesc."
+msgstr "Прочитане зазвичай потрапляє до компанії, яка їх розробляє. Лист може спробувати їх обманути, тому перевіряйте, що вони роблять після його прочитання."
+
+#. en: AI programs can read the {account} account
+#: src/ui/ai_access.rs src/ui/window.rs
+#, python-brace-format
+msgid "Programele de AI pot citi {account}"
+msgstr "ШІ-програми можуть читати обліковий запис {account}"
+
+#. en: Couldn’t save this.
+#: src/ui/ai_access.rs
+msgid "Nu s-a putut salva."
+msgstr "Не вдалося зберегти."
+
+#. en: Tries to open Claude. If an install window appears, confirm there.
+#: src/ui/ai_access.rs
+msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
+msgstr "Спробує відкрити Claude. Якщо з’явиться вікно встановлення, підтвердьте його там."
+
+#. en: Claude for desktop isn’t installed here.
+#: src/ui/ai_access.rs
+msgid "Claude pentru calculator nu e instalat aici."
+msgstr "Claude для комп’ютера тут не встановлено."
+
+#. en: Couldn’t create the file for Claude.
+#: src/ui/ai_access.rs
+msgid "Fișierul pentru Claude nu s-a putut crea."
+msgstr "Не вдалося створити файл для Claude."
+
+#. en: Copy
+#: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
+msgid "Copiază"
+msgstr "Копіювати"
+
+#. en: Other program
+#: src/ui/ai_access.rs
+msgid "Alt program"
+msgstr "Інша програма"
+
+#. en: Copy the MCP configuration and paste it into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiază configurația MCP și lipește-o în setările lui."
+msgstr "Скопіюйте конфігурацію MCP і вставте її в налаштування програми."
+
+#. en: Copied. Paste the configuration into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiat. Lipește configurația în setările programului."
+msgstr "Скопійовано. Вставте конфігурацію в налаштування програми."
+
+#. en: Couldn’t copy the configuration.
+#: src/ui/ai_access.rs
+msgid "Configurația nu s-a putut copia."
+msgstr "Не вдалося скопіювати конфігурацію."
+
+#. en: Last read
+#: src/ui/ai_access.rs
+msgid "Citit ultima dată"
+msgstr "Останнє читання"
+
+#. en: No reads recorded
+#: src/ui/ai_access.rs
+msgid "Nicio citire înregistrată"
+msgstr "Читання не зафіксовано"
 
 #. en: Open {name}
 #: src/ui/attachments.rs
@@ -2698,11 +2779,6 @@ msgstr "Не вдається прочитати файл."
 #: src/ui/output.rs
 msgid "Sursa mesajului"
 msgstr "Вихідний код листа"
-
-#. en: Copy
-#: src/ui/output.rs src/ui/web_view.rs
-msgid "Copiază"
-msgstr "Копіювати"
 
 #. en: Only the beginning is shown
 #: src/ui/output.rs

@@ -309,7 +309,7 @@ fn bracketed(text: &'static str) -> &'static str {
 /// Textele din fișierele pentru sistem: numele câmpului sau al etichetei și valoarea.
 /// `UPDATE_PO=1 cargo test i18n` pune traducerile în `.desktop` și în metainfo.
 #[cfg(test)]
-const SYSTEM: [(&str, &str); 13] = [
+const SYSTEM: [(&str, &str); 14] = [
     ("GenericName", mark!("Client de email")),
     ("Comment", mark!("Toate adresele tale de email, într-un singur loc liniștit")),
     // traducere: cuvinte de căutare, despărțite și încheiate cu „;”
@@ -321,6 +321,7 @@ const SYSTEM: [(&str, &str); 13] = [
     ("li", mark!("Inbox în trei feluri: simplu, în carduri sau inteligent, cu oamenii întâi")),
     ("li", mark!("Mesaje HTML așa cum au fost trimise, fără cod și fără cookie-uri")),
     ("li", mark!("Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”")),
+    ("li", mark!("Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine")),
     ("li", mark!("Parolele stau în inelul de chei al sistemului")),
     ("caption", mark!("Alegerea felului de inbox")),
     ("caption", mark!("Inboxul în carduri")),

@@ -42,6 +42,16 @@ about you.
   can track you too.
 - **GitHub**, at most once a day, to find out the newest version of RimiMail. The request does not contain your name, your
   address or your version, but GitHub sees your IP address, as with any page. You can turn it off in Settings, Behavior.
+- **AI programs** on your computer, such as Claude, only if you choose accounts for them in Settings, Behavior, AI programs.
+  RimiMail sends them nothing over the internet: the program asks RimiMail and reads the messages of those accounts, with
+  the names of their folders and attachments, but not what is inside the attachments. Through RimiMail it cannot send,
+  delete or change anything.
+  - What it reads usually goes to the company that makes it, under that company's rules. Turning access off does not take
+    back what was already read. A message can try to trick an AI program.
+  - RimiMail leaves out the Junk and Trash folders it recognises, the full addresses of links and the messages in which it
+    finds a verification code, but it may miss some. Gmail drafts can appear through "All Mail".
+  - Choosing accounts does not stop a program that opens your files directly.
+  - About this reading, RimiMail remembers only when it last happened. Messages downloaded for it may stay on your computer.
 
 Links, unsubscribe pages and "View in browser" open in your browser, only when you choose them. "View in browser" also
 loads the pictures in the message. RimiMail does not use the proxy from the system settings.
@@ -96,6 +106,17 @@ altceva despre tine.
   dar orice altă imagine te poate urmări la fel.
 - **GitHub**, cel mult o dată pe zi, ca să afle ultima versiune de RimiMail. Cererea nu conține numele, adresa sau
   versiunea ta, dar GitHub vede adresa IP, ca la orice pagină. Se oprește din Setări, Comportament.
+- **Programele de AI** de pe calculatorul tău, de exemplu Claude, doar dacă alegi conturi pentru ele în Setări,
+  Comportament, Programe de AI. RimiMail nu le trimite nimic prin internet: programul întreabă RimiMail și citește mesajele
+  acelor conturi, cu numele dosarelor și ale atașamentelor, dar nu și ce e în atașamente. Prin RimiMail nu poate trimite,
+  șterge sau schimba nimic.
+  - Ce citește ajunge de obicei la firma care îl face, după regulile ei. Oprirea accesului nu aduce înapoi ce s-a citit. Un
+    mesaj poate încerca să păcălească un program de AI.
+  - RimiMail lasă deoparte dosarele Spam și Coș pe care le recunoaște, adresele întregi ale linkurilor și mesajele în care
+    găsește un cod de verificare, dar îi pot scăpa unele. Ciornele din Gmail pot apărea prin „Toate mesajele”.
+  - Alegerea conturilor nu oprește un program care citește direct fișierele tale.
+  - Despre aceste citiri, RimiMail ține minte doar când a fost ultima. Mesajele descărcate pentru ele pot rămâne pe
+    calculator.
 
 Linkurile, paginile de dezabonare și „Vezi în browser” se deschid în browserul tău, doar când le alegi. „Vezi în browser”
 încarcă și imaginile din mesaj. RimiMail nu folosește proxy-ul din setările sistemului.

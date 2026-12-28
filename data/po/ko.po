@@ -224,6 +224,11 @@ msgstr "HTML 메일을 보낸 모습 그대로 표시하며, 스크립트와 쿠
 msgid "Căutare, filtre, amânare, mai multe mesaje deodată și „Anulează”"
 msgstr "검색, 필터, 다시 알림, 여러 메일 한꺼번에 처리, 실행 취소"
 
+#. en: AI programs on this computer, such as Claude, can read the messages in the accounts you choose
+#: src/i18n.rs
+msgid "Programele de AI de pe acest calculator, ca Claude, pot citi mesajele din conturile alese de tine"
+msgstr "이 컴퓨터의 Claude 같은 AI 프로그램이 선택한 계정의 메일을 읽을 수 있음"
+
 #. en: Passwords stay in the system keyring
 #: src/i18n.rs
 msgid "Parolele stau în inelul de chei al sistemului"
@@ -681,7 +686,7 @@ msgid "Conexiunea este mereu criptată (SSL/TLS)."
 msgstr "연결은 항상 암호화돼요(SSL/TLS)."
 
 #. en: Connect
-#: src/ui/account_window.rs
+#: src/ui/account_window.rs src/ui/ai_access.rs
 msgid "Conectează"
 msgstr "연결"
 
@@ -922,6 +927,82 @@ msgstr "다른 계정 추가"
 #: src/ui/account_window.rs
 msgid "Deschide inboxul"
 msgstr "받은편지함 열기"
+
+#. en: AI programs
+#: src/ui/ai_access.rs
+msgid "Programe de AI"
+msgstr "AI 프로그램"
+
+#. en: Claude and other AI programs on this computer can read the messages in the accounts chosen here. Through RimiMail they can only read: they can’t send, delete or change anything.
+#: src/ui/ai_access.rs
+msgid "Claude și alte programe de AI de pe acest calculator pot citi mesajele din conturile alese aici. Prin RimiMail pot doar citi: nu pot trimite, șterge sau schimba nimic."
+msgstr "이 컴퓨터의 Claude와 다른 AI 프로그램이 여기서 선택한 계정의 메일을 읽을 수 있어요. RimiMail을 통해서는 읽기만 할 수 있고, 보내거나 삭제하거나 변경할 수 없어요."
+
+#. en: What they read usually goes to the company that makes them. A message can try to trick them, so check what they do after reading it.
+#: src/ui/ai_access.rs
+msgid "Ce citesc ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci verifică ce fac după ce îl citesc."
+msgstr "읽은 내용은 보통 프로그램을 만든 회사로 전송돼요. 메일이 프로그램을 속이려 할 수도 있으니, 읽은 뒤에 무엇을 하는지 확인하세요."
+
+#. en: AI programs can read the {account} account
+#: src/ui/ai_access.rs src/ui/window.rs
+#, python-brace-format
+msgid "Programele de AI pot citi {account}"
+msgstr "AI 프로그램이 {account} 계정을 읽을 수 있어요"
+
+#. en: Couldn’t save this.
+#: src/ui/ai_access.rs
+msgid "Nu s-a putut salva."
+msgstr "저장하지 못했어요."
+
+#. en: Tries to open Claude. If an install window appears, confirm there.
+#: src/ui/ai_access.rs
+msgid "Încearcă să deschidă Claude. Dacă apare fereastra de instalare, confirmă acolo."
+msgstr "Claude 열기를 시도해요. 설치 창이 나타나면 거기서 확인하세요."
+
+#. en: Claude for desktop isn’t installed here.
+#: src/ui/ai_access.rs
+msgid "Claude pentru calculator nu e instalat aici."
+msgstr "데스크톱용 Claude가 설치되어 있지 않아요."
+
+#. en: Couldn’t create the file for Claude.
+#: src/ui/ai_access.rs
+msgid "Fișierul pentru Claude nu s-a putut crea."
+msgstr "Claude용 파일을 만들지 못했어요."
+
+#. en: Copy
+#: src/ui/ai_access.rs src/ui/output.rs src/ui/web_view.rs
+msgid "Copiază"
+msgstr "복사"
+
+#. en: Other program
+#: src/ui/ai_access.rs
+msgid "Alt program"
+msgstr "다른 프로그램"
+
+#. en: Copy the MCP configuration and paste it into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiază configurația MCP și lipește-o în setările lui."
+msgstr "MCP 구성을 복사해 프로그램 설정에 붙여넣으세요."
+
+#. en: Copied. Paste the configuration into the program’s settings.
+#: src/ui/ai_access.rs
+msgid "Copiat. Lipește configurația în setările programului."
+msgstr "복사했어요. 구성을 프로그램 설정에 붙여넣으세요."
+
+#. en: Couldn’t copy the configuration.
+#: src/ui/ai_access.rs
+msgid "Configurația nu s-a putut copia."
+msgstr "구성을 복사하지 못했어요."
+
+#. en: Last read
+#: src/ui/ai_access.rs
+msgid "Citit ultima dată"
+msgstr "마지막으로 읽은 시간"
+
+#. en: No reads recorded
+#: src/ui/ai_access.rs
+msgid "Nicio citire înregistrată"
+msgstr "읽은 기록이 없어요"
 
 #. en: Open {name}
 #: src/ui/attachments.rs
@@ -2654,11 +2735,6 @@ msgstr "파일을 읽을 수 없어요."
 #: src/ui/output.rs
 msgid "Sursa mesajului"
 msgstr "메일 소스"
-
-#. en: Copy
-#: src/ui/output.rs src/ui/web_view.rs
-msgid "Copiază"
-msgstr "복사"
 
 #. en: Only the beginning is shown
 #: src/ui/output.rs

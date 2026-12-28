@@ -30,6 +30,8 @@ is available in 17 languages and follows the system language.
   ta de calendar.
 - **Coduri de verificare**: notificarea unui mesaj cu un astfel de cod are un buton care îl copiază, fără să se deschidă
   fereastra.
+- **Programe de AI**: Claude și altele de pe acest calculator pot citi mesajele din conturile alese de tine. Oprit la
+  început; prin RimiMail nu pot trimite, șterge sau schimba nimic.
 - **Scriere** cu atașamente, semnătură pe cont, ciorne și câteva secunde în care un mesaj trimis se mai poate opri.
 - **Integrat în sistem**: notificări, iconiță în bara de sus, pornire odată cu sesiunea, linkuri `mailto:`.
 - **Accesibil**: merge doar din taste, cu cititor de ecran, cu text mare, cu contrast mare și cu degetul.
@@ -133,6 +135,33 @@ Gmail, iCloud și Yahoo cer o **parolă de aplicație**, nu parola obișnuită; 
 se creează. Alte servere au nevoie de IMAP prin TLS și de SMTP cu TLS sau STARTTLS. Pachetele gata făcute nu merg încă
 cu Outlook.
 
+## Programe de AI
+
+În Setări, Comportament, Programe de AI alegi conturile din care pot citi programele de AI de pe calculator. La început nu
+e ales niciunul. Prin RimiMail pot căuta și citi mesaje, dar nu pot trimite, șterge sau schimba nimic, iar din atașamente
+află doar numele, felul și mărimea.
+
+După ce alegi un cont, apar și butoanele de conectare:
+
+- **Claude pentru calculator**: „Conectează”, apoi confirmi instalarea în fereastra lui.
+- **Alt program**: „Copiază” ia configurația MCP, pe care o lipești în setările lui.
+
+Claude Code și Codex se conectează și din terminal:
+
+```bash
+claude mcp add --scope user rimimail -- /usr/bin/rimimail --mcp
+codex mcp add rimimail -- /usr/bin/rimimail --mcp
+```
+
+La Flatpak, în loc de `/usr/bin/rimimail` se scrie
+`flatpak run --die-with-parent --command=rimimail io.github.mortyniners.RimiMail`.
+
+- Se caută doar în mesajele descărcate. Dacă textul unui mesaj nu e încă pe calculator, RimiMail trebuie să fie pornit ca
+  să îl aducă.
+- Nu merge cu Claude sau ChatGPT din browser ori de pe telefon.
+- Ce citesc programele de AI ajunge de obicei la firma care le face. Un mesaj poate încerca să le păcălească, deci
+  verifică ce fac după ce îl citesc. Ce nu primesc de la RimiMail scrie la [Confidențialitate](PRIVACY.md#confidențialitate).
+
 ## Taste
 
 Lista completă se deschide cu `?`.
@@ -154,14 +183,16 @@ Lista completă se deschide cu `?`.
 
 | Loc | Ce conține |
 |---|---|
-| `~/.local/share/rimimail/` | mesajele descărcate și ciornele |
+| `~/.local/share/rimimail/` | mesajele descărcate, ciornele și ora ultimei citiri de către un program de AI |
 | `~/.config/rimimail/` | setările |
-| `~/.cache/rimimail/` | fonturile și atașamentele deschise |
+| `~/.cache/rimimail/` | fonturile, atașamentele deschise și fișierul care conectează Claude |
 | inelul de chei al sistemului | parolele și conectările prin browser (la Flatpak, vezi [Instalare](#instalare)) |
 
 ## Pentru cine vrea să schimbe ceva
 
 `cargo test` rulează testele; niciunul nu are nevoie de internet sau de un cont.
+
+`cargo run -- --mcp --demo` răspunde ca unui program de AI, prin intrarea și ieșirea standard, cu mesaje inventate.
 
 `scripts/check.sh` verifică tot, de rulat înainte de un pull request: clippy, testele, traducerile și fișierele pentru
 sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verifică singur ce trimite.
@@ -178,6 +209,7 @@ sistem. Cu `scripts/check.sh --install-hook`, o singură dată, `git push` verif
 | `src/rules.rs` | regulile pentru mesajele noi |
 | `src/codes.rs`, `data/codes.txt` | codul de verificare dintr-un mesaj, după cuvintele din jurul lui |
 | `src/invite.rs` | invitațiile din calendar: citirea și răspunsul |
+| `src/ai/` | ce pot citi programele de AI, prin protocolul MCP (`rimimail --mcp`) |
 | `src/i18n.rs`, `data/po/` | traducerile; textele noi se scriu în română, apoi `UPDATE_PO=1 cargo test i18n` |
 | `src/ui/` | interfața; citește din baza de date și trimite comenzi motorului |
 | `src/ui/glass.rs` | sticla: un singur material pentru panouri, meniuri și butoane |
