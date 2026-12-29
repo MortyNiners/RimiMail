@@ -246,11 +246,6 @@ impl Store {
         if accounts.is_empty() {
             return Err(Closed::Off);
         }
-        store.narrow(&accounts)?;
-        store.db.pragma_update(None, "query_only", true)?;
-        if !store.is_narrow()? {
-            return Err(Closed::Failed);
-        }
         // SQLite oprește doar ce lucrează chiar atunci, deci după termen se cere mereu.
         let (keep, gone) = mpsc::channel();
         let handle = store.db.get_interrupt_handle();
@@ -263,7 +258,9 @@ impl Store {
         };
         std::thread::Builder::new().spawn(watch).map_err(|_| Closed::Failed)?;
         store._limit = Some(keep);
-        Ok(store)
+        store.narrow(&accounts)?;
+        store.db.pragma_update(None, "query_only", true)?;
+        if store.is_narrow()? { Ok(store) } else { Err(Closed::Failed) }
     }
 
     /// Pune peste tabele vederi cu aceleași nume, care arată doar ce au voie să vadă programele de AI. SQLite
@@ -272,20 +269,28 @@ impl Store {
         let list = |ids: &[i64]| ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
         let (accounts, closed) = (list(accounts), list(&self.closed_folders()?));
         // Un mesaj din Coș, din Spam, din ciorne sau pe drum spre ele nu apare nici prin copiile lui din alte
-        // dosare, ca la Gmail; aceeași copie ca în `OTHER_COPIES`.
+        // dosare, ca la Gmail; aceeași copie ca în `OTHER_COPIES`. Copiile se caută o singură dată, dinspre cele
+        // ascunse, iar Message-ID-ul se ia din index: citite rând cu rând, mesajele ar ține multe secunde.
         self.db.execute_batch(&format!(
-            "CREATE TEMP VIEW accounts AS SELECT * FROM main.accounts WHERE id IN ({accounts});
+            "CREATE TEMP TABLE hidden (id INTEGER PRIMARY KEY);
+             WITH gone (id) AS MATERIALIZED (
+                 SELECT id FROM main.messages WHERE folder_id IN ({closed})
+                 UNION SELECT id FROM main.messages WHERE target IN ('junk', 'trash', 'delete')
+                 UNION SELECT id FROM main.messages WHERE target_folder IN ({closed})),
+             shared (name) AS MATERIALIZED (
+                 SELECT message_id FROM main.messages INDEXED BY messages_copies WHERE message_id <> ''
+                 GROUP BY message_id HAVING sum(id IN (SELECT id FROM gone)) BETWEEN 1 AND count(*) - 1),
+             copies AS MATERIALIZED (
+                 SELECT m.id, f.account_id, s.name, m.from_addr, m.subject, m.id IN (SELECT id FROM gone) AS gone
+                 FROM shared s CROSS JOIN main.messages m ON m.message_id = s.name AND m.message_id <> ''
+                 JOIN main.folders f ON f.id = m.folder_id)
+             INSERT INTO temp.hidden SELECT id FROM copies WHERE NOT gone AND (account_id, name, from_addr, subject) IN (
+                 SELECT account_id, name, from_addr, subject FROM copies WHERE gone);
+             CREATE TEMP VIEW accounts AS SELECT * FROM main.accounts WHERE id IN ({accounts});
              CREATE TEMP VIEW folders AS SELECT * FROM main.folders
                  WHERE account_id IN ({accounts}) AND listed AND role NOT IN ('junk', 'trash', 'drafts') AND id NOT IN ({closed});
-             CREATE TEMP VIEW messages AS SELECT m.* FROM main.messages m
-                 WHERE m.target IS NULL AND m.folder_id IN (SELECT id FROM temp.folders)
-                   AND NOT EXISTS (
-                       SELECT 1 FROM main.messages o JOIN main.folders g ON g.id = o.folder_id
-                       WHERE o.message_id = m.message_id AND o.message_id <> '' AND o.id <> m.id
-                         AND o.from_addr = m.from_addr AND o.subject = m.subject
-                         AND g.account_id = (SELECT account_id FROM main.folders WHERE id = m.folder_id)
-                         AND (g.role IN ('junk', 'trash', 'drafts') OR g.id IN ({closed})
-                              OR o.target IN ('junk', 'trash', 'delete') OR o.target_folder IN ({closed})));
+             CREATE TEMP VIEW messages AS SELECT * FROM main.messages
+                 WHERE target IS NULL AND +folder_id IN (SELECT id FROM temp.folders) AND id NOT IN (SELECT id FROM temp.hidden);
              CREATE TEMP VIEW parts AS SELECT * FROM main.parts p WHERE EXISTS (SELECT 1 FROM temp.messages WHERE id = p.message_id);
              CREATE TEMP VIEW invites AS SELECT * FROM main.invites i WHERE EXISTS (SELECT 1 FROM temp.messages WHERE id = i.message);"
         ))?;
@@ -781,8 +786,32 @@ impl Store {
         let mut sql = format!("{MESSAGE_SELECT} WHERE m.target IS NULL");
         sql += if filter.scope == Scope::Snoozed { " AND m.asleep" } else { NOT_ASLEEP };
         let mut args: Vec<Box<dyn ToSql>> = Vec::new();
+        // Câteva mesaje, pentru un program de AI: de la cel mai nou, prin indexul listei. Ce nu intră în listă se află
+        // tot din indexuri, fără să se citească mesajul; „+” oprește SQLite să o ia pe alt drum.
+        let few = filter.only > 0;
+        if few {
+            sql = sql.replacen("JOIN", "CROSS JOIN", 1);
+            sql += " AND +m.id IN (SELECT id FROM messages WHERE target IS NULL";
+            sql += if filter.scope == Scope::Snoozed { " AND asleep" } else { " AND NOT asleep" };
+            sql += if filter.unread { " AND NOT coalesce(want_seen, seen)" } else { "" };
+            match filter.scope {
+                Scope::Role(role) => {
+                    sql += " AND folder_id IN (SELECT id FROM folders WHERE role = ?)";
+                    args.push(Box::new(role.id()));
+                }
+                Scope::Folder(id) => {
+                    sql += " AND folder_id = ?";
+                    args.push(Box::new(id));
+                }
+                Scope::Everywhere | Scope::Snoozed => {}
+            }
+            sql += ")";
+        }
         let (mut matched, mut words) = search(&filter.text, false);
         let plain = matched.is_empty();
+        if few {
+            matched = matched.replace("m.id", "+m.id");
+        }
         if !plain && !filter.found.is_empty() {
             let ids = filter.found.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
             words.push(format!("[{ids}]"));
@@ -801,6 +830,11 @@ impl Store {
             Scope::Folder(id) => {
                 sql += " AND m.folder_id = ?";
                 args.push(Box::new(id));
+            }
+            Scope::Everywhere if few => {
+                sql += &matched;
+                sql += &FIRST_COPY.replace("{found}", &matched.replace("m.", "o."));
+                args.extend(words.clone().chain(words.clone()));
             }
             Scope::Everywhere => {
                 let mut found = matched.clone();
@@ -2270,9 +2304,9 @@ impl Store {
     }
 }
 
-/// Vederile din `Store::narrow`, după nume.
-const AI_VIEWS: [&str; 11] =
-    ["accounts", "contacts", "folders", "invites", "messages", "outbox", "parts", "replies", "ruled", "rules", "senders"];
+/// Ce face `Store::narrow`, după nume.
+const AI_VIEWS: [&str; 12] =
+    ["accounts", "contacts", "folders", "hidden", "invites", "messages", "outbox", "parts", "replies", "ruled", "rules", "senders"];
 
 /// Dosarul e `top` sau e în el. Serverele despart numele cu „/” sau „.”; majusculele nu contează doar la INBOX.
 fn within(name: &str, top: &str) -> bool {
@@ -2607,6 +2641,13 @@ const UNIQUE_COPIES: &str = "SELECT id FROM (
                SELECT g.account_id, o.message_id FROM messages o JOIN folders g ON g.id = o.folder_id
                WHERE o.target IN ('trash', 'junk') AND o.message_id <> '')){found}
 ) WHERE place = 1";
+
+/// Ca `UNIQUE_COPIES`, dar întrebat despre un singur mesaj: el e copia care se alege.
+const FIRST_COPY: &str = " AND NOT EXISTS (
+    SELECT 1 FROM messages o JOIN folders g ON g.id = o.folder_id
+    WHERE o.message_id = m.message_id AND o.message_id <> '' AND o.from_addr = m.from_addr AND o.subject = m.subject
+      AND g.account_id = f.account_id AND o.target IS NULL AND g.role NOT IN ('junk', 'trash')
+      AND (instr('inbox sent drafts other archive', g.role), g.id) < (instr('inbox sent drafts other archive', f.role), f.id){found})";
 
 const FOLDER_SELECT: &str = "SELECT id, account_id, name, role, uid_validity, depth, synced_at IS NOT NULL, more FROM folders";
 
@@ -4813,7 +4854,13 @@ mod tests {
         for place in scopes.chain(numbers("SELECT id FROM folders").into_iter().map(Scope::Folder)) {
             // Prin index, apoi literă cu literă.
             for text in ["", "secret", "密"] {
-                known(ai.messages(&Filter { text: text.into(), ..scope(place) }).unwrap());
+                for unread in [false, true] {
+                    let filter = Filter { text: text.into(), unread, ..scope(place) };
+                    let found = ai.messages(&filter).unwrap();
+                    // Drumul scurt, pentru câteva mesaje, dă aceeași listă.
+                    assert_eq!(ai.messages(&Filter { only: 999, ..filter }).unwrap(), found, "{place:?} „{text}”");
+                    known(found);
+                }
             }
         }
         known(ai.newest_unread(99).unwrap());
@@ -4951,8 +4998,9 @@ mod tests {
         let ai = disk.ai(&["ana@example.com"]).unwrap();
         assert_eq!(seen_by_ai(&s, &ai), ["fără id", "m1", "m1", "m1", "m9", "m9"]);
         assert_eq!(ai.conversation(id_of(&s, all, 1)).unwrap().iter().map(|m| m.header.subject.as_str()).collect::<Vec<_>>(), ["m1", "m9"]);
-        // Mutarea anulată aduce mesajul înapoi, cu tot cu copii.
+        // Mutarea anulată aduce mesajul înapoi, cu tot cu copii, la cererea următoare.
         s.undo_move(&[leaving]).unwrap();
+        let ai = disk.ai(&["ana@example.com"]).unwrap();
         assert_eq!(seen_by_ai(&s, &ai).iter().filter(|subject| *subject == "m6").count(), 3);
     }
 
@@ -4970,7 +5018,8 @@ mod tests {
         for view in AI_VIEWS {
             let ai = disk.ai(&["ana@example.com"]).unwrap();
             ai.db.pragma_update(None, "query_only", false).unwrap();
-            ai.db.execute_batch(&format!("DROP VIEW temp.{view}")).unwrap();
+            let kind = if view == "hidden" { "TABLE" } else { "VIEW" };
+            ai.db.execute_batch(&format!("DROP {kind} temp.{view}")).unwrap();
             assert!(!ai.is_narrow().unwrap(), "{view}");
         }
         // Un tabel nou trebuie să primească și el o vedere, sau să fie trecut aici: doar numere și Message-ID.

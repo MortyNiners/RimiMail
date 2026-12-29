@@ -174,7 +174,7 @@ schlussel sleutel nyckel
 
 # „Scrie 482913 ca să te conectezi”: începuturi, chiar lângă număr.
 [enter]
-use enter type insert input introdu foloses folosit scrie tasteaz gib verwende nutze eingeb utilis saisi entrez
+use enter type insert input introdu foloses folosit scrie tasteaz gib geben verwende nutze eingeb utilis saisi entrez
 ingres escrib usa= inserisci digita digite insira gebruik typ= voer wpisz uzyj zadej pouzij
 ange anvand skriv girin kullan введ использ використ вкаж
 

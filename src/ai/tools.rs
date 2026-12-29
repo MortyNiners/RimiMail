@@ -39,7 +39,7 @@ const MOST: i64 = 50;
 /// Până unde se poate răsfoi. La o căutare se numără doar mesajele arătate, deci se citesc toate de la început.
 const DEEP: i64 = 2_000;
 const DEEP_SEARCH: i64 = 200;
-/// Câte mesaje găsite se citesc cel mult ca să iasă o pagină.
+/// Câte mesaje găsite se iau deodată din bază, la început.
 const SCANNED: usize = 500;
 /// Câteva mesaje făcute anume să se citească greu nu opresc toată lista. Mai puțin decât are voie baza.
 const PATIENCE: Duration = Duration::from_secs(3);
@@ -117,7 +117,7 @@ fn told<T>(text: impl Into<String>) -> Result<T, Trouble> {
 }
 
 /// Fără textul erorii de la SQLite sau de la sistem: poate avea căi din calculator.
-fn explain(trouble: Trouble) -> String {
+fn explain(tool: &str, trouble: Trouble) -> String {
     let text = match trouble {
         Trouble::Told(text) => return text,
         Trouble::Closed(Closed::Off) => {
@@ -126,7 +126,8 @@ fn explain(trouble: Trouble) -> String {
         Trouble::Closed(Closed::Missing) => "RimiMail has no mail on this computer yet.",
         Trouble::Closed(Closed::Old) => "Close RimiMail and start it again, then try again.",
         Trouble::Closed(Closed::New) => "RimiMail was updated. Restart this AI program, then try again.",
-        Trouble::Closed(Closed::Slow) => "Search too broad. Use more specific words, one folder, or dates.",
+        Trouble::Closed(Closed::Slow) if tool == "search_messages" => "Search too broad. Use more specific words, one folder, or dates.",
+        Trouble::Closed(Closed::Slow) => "Reading the mail took too long. Try again in a moment.",
         Trouble::Closed(Closed::Failed) => "The mail could not be read right now. Try again.",
     };
     text.to_owned()
@@ -144,7 +145,7 @@ impl Tools {
     }
 
     pub fn call(&mut self, name: &str, arguments: &Map<String, Value>) -> Answer {
-        self.answer(name, arguments).map(|value| value.to_string()).map_err(explain)
+        self.answer(name, arguments).map(|value| value.to_string()).map_err(|trouble| explain(name, trouble))
     }
 
     fn answer(&mut self, name: &str, arguments: &Map<String, Value>) -> Result<Value, Trouble> {
@@ -204,23 +205,34 @@ impl Tools {
             only: if searching { SCANNED } else { search.offset + search.limit + 1 },
             ..Default::default()
         };
-        let mut found = Vec::new();
-        for scope in &scopes {
-            found.extend(store.messages(&Filter { scope: *scope, ..filter.clone() })?);
-        }
-        // Programul ascunde mesajele amânate; aici stau la data lor, altfel ar părea că nu există.
-        let asleep = store.messages(&Filter { scope: Scope::Snoozed, since: None, until: None, only: SCANNED, ..filter.clone() })?;
-        found.extend(asleep.into_iter().filter(|m| {
-            let date = m.header.date;
-            folders.iter().any(|f| f.id == m.folder_id) && search.after.is_none_or(|at| date >= at) && search.before.is_none_or(|at| date < at)
-        }));
-        found.sort_by_key(|m| Reverse((if is_asleep(m) { m.header.date } else { m.when() }, m.id)));
-        found.truncate(filter.only);
+        let newest = |only: usize| -> Result<Vec<Message>, Trouble> {
+            let mut found = Vec::new();
+            for scope in &scopes {
+                found.extend(store.messages(&Filter { scope: *scope, only, ..filter.clone() })?);
+            }
+            // Programul ascunde mesajele amânate; aici stau la data lor, altfel ar părea că nu există.
+            let asleep = store.messages(&Filter { scope: Scope::Snoozed, since: None, until: None, only: only.max(SCANNED), ..filter.clone() })?;
+            found.extend(asleep.into_iter().filter(|m| {
+                let date = m.header.date;
+                folders.iter().any(|f| f.id == m.folder_id) && search.after.is_none_or(|at| date >= at) && search.before.is_none_or(|at| date < at)
+            }));
+            found.sort_by_key(|m| Reverse((if is_asleep(m) { m.header.date } else { m.when() }, m.id)));
+            found.truncate(only);
+            Ok(found)
+        };
+        let mut only = filter.only;
+        let mut found = newest(only)?;
 
         // La o căutare, un mesaj oprit nu se vede nici din numărătoare: altfel codul s-ar putea ghici cifră cu cifră. La fel
         // unul care se potrivește doar prin ce nu se arată, ca restul unui link.
         let (mut rows, mut size, mut shown, mut next) = (Vec::new(), 0, 0, None);
-        for message in &found {
+        for at in 0.. {
+            // Dacă primele nu ajung, fiindcă multe nu se arată, se caută mai departe: poate chiar cel vechi e cel căutat.
+            if searching && at == only {
+                only *= 4;
+                found = newest(only)?;
+            }
+            let Some(message) = found.get(at) else { break };
             if !searching && shown < search.offset {
                 shown += 1;
                 continue;
@@ -1071,6 +1083,34 @@ mod tests {
             let all = store.messages(&Filter { scope: Scope::Everywhere, text: (*word).into(), ..Default::default() }).unwrap();
             assert_eq!(find(word), all.iter().map(|m| m.id).collect::<Vec<_>>(), "{word}");
         }
+    }
+
+    /// Oricâte mesaje mai noi s-ar potrivi doar prin ce nu se arată, cel vechi se găsește.
+    #[test]
+    fn an_old_match_is_not_lost() {
+        let disk = Disk::new("vechi");
+        let mut store = disk.store();
+        let inbox = account(&mut store, "ana@example.com", &[])[0];
+        let old: Vec<i64> = (1..=2).map(|uid| put(&mut store, inbox, mail(uid, "x"), text("Aici e contractul semnat."))).collect();
+        let newer = SCANNED as u32 + 100;
+        store.insert_headers(inbox, &(10..10 + newer).map(|uid| mail(uid, "x")).collect::<Vec<_>>()).unwrap();
+        for id in store.found_ids(inbox, &(10..10 + newer).collect::<Vec<_>>()).unwrap() {
+            store.set_content(id, &text("Vezi https://shop.example/track/contract/7").unwrap(), &[]).unwrap();
+        }
+        let mut tools = disk.tools(Nobody);
+        let mut find = |arguments| ask(&mut tools, "search_messages", arguments).unwrap();
+        let first = find(json!({"query": "contract", "limit": 1}));
+        assert_eq!((ids(&first), &first["next_offset"]), (vec![old[1]], &json!(1)));
+        assert_eq!(ids(&find(json!({"query": "contract", "offset": 1}))), [old[0]]);
+        assert!(ids(&find(json!({"query": "track"}))).is_empty());
+    }
+
+    #[test]
+    fn only_a_search_can_be_too_broad() {
+        let mut tools = Tools::new(|| Err(Closed::Slow), Fetcher::new(Nobody, Patience::default()));
+        let mut said = |name| ask(&mut tools, name, json!({})).unwrap_err();
+        assert!(said("search_messages").starts_with("Search too broad"));
+        assert_eq!([said("list_accounts"), said("read_message")], ["Reading the mail took too long. Try again in a moment."; 2]);
     }
 
     /// Accesul oprit cât se lucrează la răspuns oprește și răspunsul.

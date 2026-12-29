@@ -2,6 +2,7 @@
 //! Se caută în toate limbile deodată, fiindcă un serviciu scrie în limba lui, nu în cea a sistemului.
 //! La îndoială nu e niciun cod: un buton care copiază numărul comenzii e mai rău decât unul lipsă.
 
+use std::cell::LazyCell;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -41,14 +42,21 @@ static LISTS: LazyLock<HashMap<&str, Vec<&str>>> = LazyLock::new(|| {
     lists
 });
 
+/// Începuturile dintr-o listă, după prima literă: listele sunt lungi, iar cuvintele multe.
+static STEMS: LazyLock<HashMap<(&str, u8), Vec<&str>>> = LazyLock::new(|| {
+    let mut stems: HashMap<(&str, u8), Vec<&str>> = HashMap::new();
+    for (name, stem) in LISTS.iter().flat_map(|(name, list)| list.iter().map(|stem| (*name, *stem))) {
+        stems.entry((name, stem.as_bytes()[0])).or_default().push(stem);
+    }
+    stems
+});
+
 fn list(name: &str) -> &'static [&'static str] {
     LISTS.get(name).map_or(&[], Vec::as_slice)
 }
 
 /// Un rând curățat: semnele așa cum sunt, aceleași fără semne și majuscule, și ce s-a găsit în ele.
 struct Line {
-    /// Pentru `hides`: și codurile de rezervă sunt coduri, și cele scrise mai rar.
-    wide: bool,
     raw: Vec<char>,
     low: Vec<char>,
     words: Vec<(usize, usize)>,
@@ -63,6 +71,19 @@ struct Key {
     sure: bool,
 }
 
+/// Un număr pentru `Line::asks`.
+#[derive(Clone, Copy)]
+struct Number {
+    /// Unde începe, cu tot cu „#”.
+    at: usize,
+    /// Cât un telefon.
+    long: bool,
+    /// Lung sau cu „#”: `find` nu îl ia în seamă.
+    odd: bool,
+    /// Un an sau o sumă rotundă: e cod doar după „:” sau „este”.
+    plain: bool,
+}
+
 struct Candidate {
     value: String,
     first: usize,
@@ -70,8 +91,6 @@ struct Candidate {
     start: usize,
     end: usize,
     digits: bool,
-    /// Lung sau cu „#” în față: e cod doar chiar lângă ceva sigur.
-    odd: bool,
 }
 
 fn among(word: &str, name: &str) -> bool {
@@ -84,9 +103,8 @@ fn ends(word: &str, name: &str) -> bool {
 
 fn begins(word: &str, name: &str) -> bool {
     // Începuturile foarte scurte și cele cu „=” se potrivesc doar întregi.
-    // Prima literă alege repede: listele sunt lungi, iar cuvintele multe.
-    let first = |text: &str| text.as_bytes().first().copied();
-    list(name).iter().filter(|stem| first(stem) == first(word)).any(|stem| match stem.strip_suffix('=') {
+    let stems = word.as_bytes().first().and_then(|first| STEMS.get(&(name, *first)));
+    stems.into_iter().flatten().any(|stem| match stem.strip_suffix('=') {
         Some(whole) => word == whole,
         None if stem.chars().count() <= 3 => word == *stem,
         None => word.starts_with(stem),
@@ -96,6 +114,11 @@ fn begins(word: &str, name: &str) -> bool {
 fn find_all(line: &[char], part: &str) -> Vec<(usize, usize)> {
     let part: Vec<char> = part.chars().map(fold).collect();
     (0..(line.len() + 1).saturating_sub(part.len())).filter(|at| line[*at..].starts_with(&part)).map(|at| (at, at + part.len())).collect()
+}
+
+/// Rândul are ceva din listă, una pentru limbile fără spații.
+fn finds(line: &[char], name: &str) -> bool {
+    line.iter().any(|c| east(*c)) && list(name).iter().any(|part| !find_all(line, part).is_empty())
 }
 
 /// Coreeana desparte cuvintele, dar lipește de ele terminații, deci tot pe bucăți se caută.
@@ -109,7 +132,8 @@ fn clean(line: &str) -> Vec<char> {
     let mut out: Vec<char> = Vec::new();
     for piece in line.split_inclusive(char::is_whitespace) {
         let word = piece.trim_end();
-        let link = ["http://", "https://", "www.", "mailto:"].iter().filter_map(|mark| word.to_ascii_lowercase().find(mark)).min();
+        let low = if word.contains(['.', ':']) { word.to_ascii_lowercase() } else { String::new() };
+        let link = ["http://", "https://", "www.", "mailto:"].iter().filter_map(|mark| low.find(mark)).min();
         // O adresă de mail: ce e lipit de ea ține de ea.
         let kept = if word.contains('@') { "" } else { &word[..link.unwrap_or(word.len())] };
         out.extend(kept.chars());
@@ -139,12 +163,8 @@ fn clean(line: &str) -> Vec<char> {
 }
 
 impl Line {
-    fn new(text: &str, wide: bool) -> Self {
-        let mut raw = clean(text);
-        if wide {
-            // Cifrele arabe și persane.
-            raw.iter_mut().for_each(|c| if let '\u{660}'..='\u{669}' | '\u{6F0}'..='\u{6F9}' = *c { *c = char::from(b'0' + (*c as u8 & 15)) });
-        }
+    fn new(text: &str) -> Self {
+        let raw = clean(text);
         let low: Vec<char> = raw.iter().map(|c| fold(*c)).collect();
         let mut words = Vec::new();
         let mut start = 0;
@@ -159,7 +179,7 @@ impl Line {
                 start = i + 1;
             }
         }
-        let mut line = Self { wide, raw, low, words, keys: Vec::new() };
+        let mut line = Self { raw, low, words, keys: Vec::new() };
         line.keys = line.find_keys();
         line
     }
@@ -180,12 +200,6 @@ impl Line {
         (n.saturating_sub(before)..=n + after).any(|i| i != n && i < self.words.len() && self.is(i, name) && !mail(i))
     }
 
-    /// „Scrie 482913 ca să te conectezi”: cuvântul `n` ține locul lui „cod”.
-    fn enters(&self, n: usize) -> bool {
-        let number = |i: usize| { let word = self.word(i); word.len() > 2 && word.bytes().all(|c| c.is_ascii_digit()) };
-        begins(&self.word(n), "enter") && (number(n + 1) || n > 0 && number(n - 1)) && (0..self.words.len()).any(|i| self.is(i, "proves"))
-    }
-
     fn find_keys(&self) -> Vec<Key> {
         let mut keys = Vec::new();
         for (n, (start, end)) in self.words.iter().copied().enumerate() {
@@ -193,12 +207,11 @@ impl Line {
                 break;
             }
             let word = self.word(n);
-            let compound = !among(&word, "code") && word.chars().count() > 5 && ends(&word, "ends") && !among(&word, "other-ends");
+            let code = among(&word, "code");
+            let compound = !code && word.chars().count() > 5 && ends(&word, "ends") && !among(&word, "other-ends");
             let tan = self.raw[start..end] == ['T', 'A', 'N'];
-            if self.wide && (self.is_spare(n) || self.enters(n)) {
-                keys.push(Key { start, end, sure: true });
-            } else if compound || tan || among(&word, "code") {
-                let sure = word == "otp" || tan || (self.wide && word == "pin") || (compound && begins(&word, "proves")) || self.near(n, 5, 4, "proves");
+            if compound || tan || code {
+                let sure = word == "otp" || tan || (compound && begins(&word, "proves")) || self.near(n, 5, 4, "proves");
                 if self.near(n, 2, 2, "other") && !(compound && begins(&word, "proves")) {
                     continue;
                 }
@@ -210,11 +223,10 @@ impl Line {
         if self.low.iter().any(|c| east(*c)) {
             let other: Vec<_> = list("other-east").iter().flat_map(|part| find_all(&self.low, part)).collect();
             let free = |at: &(usize, usize)| !other.iter().any(|(start, end)| at.0 < *end && at.1 > *start);
-            let lists = [("code-east", true), ("plain-east", false), ("spare-east", true)];
-            for (name, sure) in lists.into_iter().take(if self.wide { 3 } else { 2 }) {
+            for (name, sure) in [("code-east", true), ("plain-east", false)] {
                 for (start, end) in list(name).iter().flat_map(|part| find_all(&self.low, part)).filter(free) {
                     let around = &self.low[start.saturating_sub(8)..start];
-                    let sure = sure || list("proves-east").iter().any(|part| !find_all(around, part).is_empty());
+                    let sure = sure || finds(around, "proves-east");
                     keys.push(Key { start, end, sure });
                 }
             }
@@ -231,10 +243,16 @@ impl Line {
         code && (begins(&word, "spare") || self.near(n, 2, 3, "spare")) && !(n.saturating_sub(1)..=n + 1).any(strange)
     }
 
-    /// Cât cântăresc codurile de rezervă de pe rând, cele cu liniuță dublu. `alone`: doar dacă nu e nimic altceva.
-    fn spares(&self, alone: bool) -> usize {
-        let mut total = 0;
+    fn names_spares(&self) -> bool {
+        (0..self.words.len()).any(|n| self.is_spare(n)) || finds(&self.low, "spare-east")
+    }
+
+    /// Cât cântăresc codurile de rezervă de pe rând, cele din două bucăți dublu. Printre alte cuvinte contează doar pe
+    /// rândul care le numește, iar dacă le numește subiectul, și unde sunt cel puțin două la fel.
+    fn spares(&self, named: bool, subject: bool) -> usize {
+        let mut shapes: Vec<(usize, usize)> = Vec::new();
         let mut group = (0, 0);
+        let mut words = false;
         for chunk in self.raw.split(|c| matches!(c, ' ' | ',' | ';' | '|')).chain([&[][..]]) {
             let chunk = chunk.iter().collect::<String>();
             let chunk = chunk.trim_matches(|c: char| !c.is_alphanumeric());
@@ -246,19 +264,91 @@ impl Line {
                 group = (width, group.1 + 1);
                 continue;
             }
-            total += if group.1 > 1 { 2 * (group.1 / 2) } else { 0 };
+            shapes.extend(vec![(group.0, 2); group.1 / 2]);
             group = (0, 0);
             let code = chunk.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-') && chunk.bytes().any(|c| c.is_ascii_digit());
             match parts.len() {
-                2.. if code && (3..=8).contains(&width) && parts.iter().all(|part| part.len() == width) => total += 2,
-                1 if code && (6..=12).contains(&width) => total += 1,
+                2.. if code && (3..=8).contains(&width) && parts.iter().all(|part| part.len() == width) => shapes.push((width, 2)),
+                1 if code && (6..=12).contains(&width) => shapes.push((width, 1)),
                 // Numărul din fața rândului.
                 1 if chunk.is_empty() || (digits && width <= 2) => {}
-                _ if alone => return 0,
-                _ => {}
+                _ => words = true,
             }
         }
-        total
+        let twins = || shapes.iter().enumerate().any(|(n, shape)| shapes[..n].contains(shape));
+        if !words || named || subject && twins() { shapes.iter().map(|(_, parts)| parts).sum() } else { 0 }
+    }
+
+    /// Un număr stă chiar lângă un cuvânt care cere un cod: ce nu prinde `find`, fiindcă e prea lung, are „#” în față sau
+    /// nu i se spune „cod de verificare”. `above`: rândul dinainte, pentru un număr singur pe rândul lui.
+    fn shows(&self, above: Option<&Line>, shopping: &dyn Fn() -> bool) -> bool {
+        let mut n = 0;
+        while n < self.words.len() {
+            let (first, (start, mut end)) = (n, self.words[n]);
+            let digits = |(start, end): (usize, usize)| self.raw[start..end].iter().all(char::is_ascii_digit);
+            n += 1;
+            if !digits((start, end)) {
+                continue;
+            }
+            // „482 913” și „4829-1337” sunt un singur număr.
+            let width = end - start;
+            while let Some(next) = self.words.get(n).filter(|next| digits(**next) && next.1 - next.0 == width && next.0 == end + 1 && matches!(self.low[end], ' ' | '-')) {
+                (end, n) = (next.1, n + 1);
+            }
+            let from = start - usize::from(start > 0 && self.low[start - 1] == '#');
+            // „PIN: 482 917 365#” se tastează la telefon, ca să intri într-o întâlnire.
+            if !(4..=12).contains(&(width * (n - first))) || self.glued(from, end) || self.low.get(end) == Some(&'#') {
+                continue;
+            }
+            let number = Number {
+                at: from,
+                long: width * (n - first) > 8,
+                odd: width * (n - first) > 8 || from < start,
+                plain: n - first == 1 && width == 4 && (self.raw[start + 2..end] == ['0', '0'] || matches!(self.raw[start..start + 2], ['1', '9'] | ['2', '0'])),
+            };
+            let by = if first > 0 { self.asks(first, number, shopping) } else {
+                self.others(start, end) == 0 && above.is_some_and(|line| line.asks(line.words.len(), Number { at: line.low.len(), plain: false, ..number }, shopping))
+            };
+            if by {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Primele `n` cuvinte de pe rând, cele dinaintea numărului, cer un cod.
+    fn asks(&self, n: usize, number: Number, shopping: &dyn Fn() -> bool) -> bool {
+        let Number { at, long, odd, plain } = number;
+        if n == 0 || self.counts_something(at) {
+            return false;
+        }
+        let last = self.word(n - 1);
+        let sign = self.low[..at].iter().rev().find(|c| c.is_alphanumeric() || matches!(c, ':' | '：'));
+        let told = matches!(sign, Some(':' | '：')) || among(&last, "is");
+        if plain && !told {
+            return false;
+        }
+        // Cel mult atâtea cuvinte înapoi, în aceeași propoziție.
+        let named = |reach: usize, test: &dyn Fn(usize) -> bool| (n.saturating_sub(reach)..n).any(|i| test(i) && !self.stops(self.words[i].1, at));
+        let sure = |i: usize| self.is_spare(i) || odd && self.keys.iter().any(|key| key.sure && (self.words[i].0..self.words[i].1).contains(&key.start));
+        // „mTAN”, „pushTAN”: aprobă o plată.
+        let tan = |i: usize| match self.raw[self.words[i].0..self.words[i].1] {
+            [.., before, 'T', 'A', 'N'] => before.is_lowercase(),
+            ref whole => *whole == ['T', 'A', 'N'],
+        };
+        if named(if told { 5 } else { 1 }, &sure) || !long && named(n, &tan) {
+            return true;
+        }
+        // „Scrie 482913 ca să te conectezi”, „Enter the code 4829-1337”, „PIN: 4829”.
+        let enter = begins(&last, "enter") && self.near(n - 1, 5, 5, "proves")
+            || (among(&last, "code") || begins(&last, "password")) && self.near(n - 1, 3, 0, "enter");
+        let pin = || told && named(4, &|i| ["pin", "2fa"].contains(&self.word(i).as_str()));
+        !long && (enter || pin()) && !shopping()
+    }
+
+    /// Vorbește de cumpărături.
+    fn shopping(&self) -> bool {
+        self.low.contains(&'%') || (0..self.words.len()).any(|n| self.is(n, "shopping"))
     }
 
     /// Câte cuvinte sunt între două locuri; semnele fără spații contează pe jumătate.
@@ -289,7 +379,7 @@ impl Line {
             self.words[n].0 >= from && self.is(n, "numbers") && (n == last || from == 0 || !self.is(n, "accounts"))
         }));
         let around = &self.low[from.max(at.saturating_sub(12))..at];
-        words || list("numbers-east").iter().any(|part| !find_all(around, part).is_empty())
+        words || finds(around, "numbers-east")
     }
 
     /// Semnele lipite de un șir de cifre arată că e o sumă, o oră, un telefon sau o bucată din altceva.
@@ -303,8 +393,8 @@ impl Line {
         let word = |n: Option<usize>| n.map(|n| self.word(n)).unwrap_or_default();
         let index = self.words.iter().position(|(from, _)| *from >= end);
         let previous = self.words.iter().rposition(|(_, to)| *to <= start);
-        matches!(before, '/' | '\\' | '=' | '@' | '+' | '_' | '&' | '%' | '№' | '©' | '-')
-            || (before == '#' && !self.wide) || (matches!(before, '.' | ',') && earlier.is_ascii_alphanumeric()) || (before == ':' && earlier.is_ascii_digit())
+        matches!(before, '/' | '\\' | '=' | '@' | '#' | '+' | '_' | '&' | '%' | '№' | '©' | '-')
+            || (matches!(before, '.' | ',') && earlier.is_ascii_alphanumeric()) || (before == ':' && earlier.is_ascii_digit())
             || (before == '第' || (before == ' ' && earlier == '第')) || counter(after) || (after == ' ' && counter(later))
             || matches!(after, '/' | '\\' | '=' | '@' | '_' | '&' | '%' | '-')
             || (matches!(after, '.' | ',' | ':' | '\'') && later.is_ascii_digit() && !(after == ',' && at(Some(end + 2)) != ' ' && east(at(Some(end + 2)))))
@@ -329,10 +419,7 @@ impl Line {
         let digits = |(start, end): (usize, usize)| self.raw[start..end].iter().all(char::is_ascii_digit);
         let text = |(start, end): (usize, usize)| self.raw[start..end].iter().collect::<String>();
         let mut found = Vec::new();
-        let mut add = |value: String, start: usize, end: usize, digits: bool| {
-            let odd = (digits && value.len() > 8) || (start > 0 && self.low[start - 1] == '#');
-            found.push(Candidate { value, first: row, last: row, start, end, digits, odd });
-        };
+        let mut add = |value: String, start: usize, end: usize, digits: bool| found.push(Candidate { value, first: row, last: row, start, end, digits });
         let mut n = 0;
         while n < chunks.len() {
             let mut run = chunks[n].clone();
@@ -352,7 +439,7 @@ impl Line {
                 let width = run[0].1 - run[0].0;
                 let total: usize = run.iter().map(|(start, end)| end - start).sum();
                 let even = run.iter().all(|(start, end)| end - start == width);
-                if even && (4..=if self.wide { 12 } else { 8 }).contains(&total) && (run.len() == 1 || width != 2 || total == 6) {
+                if even && (4..=8).contains(&total) && (run.len() == 1 || width != 2 || total == 6) {
                     add(run.iter().map(|part| text(*part)).collect(), run[0].0, run[run.len() - 1].1, true);
                 }
                 continue;
@@ -380,8 +467,7 @@ impl Line {
                 _ => {}
             }
         }
-        // „PIN: 482 917 365#” se tastează la telefon, ca să intri într-o întâlnire.
-        found.retain(|c: &Candidate| !self.glued(c.start, c.end) && !(c.odd && self.low.get(c.end) == Some(&'#')));
+        found.retain(|c: &Candidate| !self.glued(c.start, c.end));
         found
     }
 
@@ -399,27 +485,32 @@ pub fn find(subject: &str, text: &str) -> Option<String> {
         left = left.saturating_sub(row.len().min(LINE));
         some
     });
-    let lines: Vec<Line> = rows.enumerate().map(|(n, row)| Line::new(if n == 0 { row } else { row.trim() }, false)).collect();
+    let lines: Vec<Line> = rows.enumerate().map(|(n, row)| Line::new(if n == 0 { row } else { row.trim() })).collect();
     best(&lines, false)
 }
 
 /// Mesajul nu se dă unui program de AI. Aici un cod scăpat e mai rău decât unul în plus: se citește tot
 /// textul, și cel citat, iar codurile de rezervă se pun și ele. `text`: exact ce s-ar da mai departe.
 pub fn hides(subject: &str, from_name: &str, text: &str) -> bool {
-    let mut lines = vec![Line::new(&unlinked(subject), true)];
+    let mut lines = vec![Line::new(&readable(subject))];
     // Numele la sfârșit, ca să nu despartă subiectul de text.
     for row in text.lines().chain([from_name]) {
-        let row = unlinked(row);
+        let row = readable(row);
         let row = row.trim_start_matches(|c: char| c == '>' || c.is_whitespace()).trim_end();
-        pieces(row, |piece| lines.push(Line::new(piece, true)));
+        pieces(row, |piece| lines.push(Line::new(piece)));
+    }
+    let shopping = LazyCell::new(|| lines.iter().any(Line::shopping));
+    if (0..lines.len()).any(|n| lines[n].shows(n.checked_sub(1).map(|n| &lines[n]), &|| *shopping)) {
+        return true;
     }
     // Subiectul stă pe rând în fața fiecărei bucăți; ele se suprapun, ca un cod să nu fie rupt de ce spune despre el.
     let (mut from, mut keyed) = (0, 0);
     loop {
         let to = lines.len().min(from + 1 + LINES);
         let part = &lines[from..to];
-        keyed += usize::from(part.iter().any(|line| !line.keys.is_empty()));
-        if keyed > KEYED || best(part, true).is_some() || spare(part) {
+        let codes = part.iter().any(|line| !line.keys.is_empty());
+        keyed += usize::from(codes);
+        if keyed > KEYED || codes && best(part, true).is_some() || spare(part) {
             return true;
         }
         if to == lines.len() {
@@ -430,8 +521,10 @@ pub fn hides(subject: &str, from_name: &str, text: &str) -> bool {
     }
 }
 
-/// Fără `[link: site]`, pus de `ai::words` în locul adreselor: lângă un cod ar părea alte cuvinte.
-fn unlinked(row: &str) -> String {
+/// Fără `[link: site]`, pus de `ai::words` în locul adreselor: lângă un cod ar părea alte cuvinte. Cifrele arabe
+/// și cele persane devin ale noastre.
+fn readable(row: &str) -> String {
+    let row: String = row.chars().map(|c| if let '\u{660}'..='\u{669}' | '\u{6F0}'..='\u{6F9}' = c { char::from(b'0' + (c as u8 & 15)) } else { c }).collect();
     let mut parts = row.split("[link:");
     let start = parts.next().unwrap_or_default().to_owned();
     parts.fold(start, |text, part| text + " " + part.split_once(']').map_or(part, |(_, rest)| rest)).replace("( )", "")
@@ -461,20 +554,13 @@ fn pieces(row: &str, mut each: impl FnMut(&str)) {
 
 /// O listă de coduri de rezervă, sau unul singur lung, după un rând care spune asta.
 fn spare(lines: &[Line]) -> bool {
-    let named = |line: &Line| (0..line.words.len()).any(|n| line.is_spare(n)) || list("spare-east").iter().any(|part| !find_all(&line.low, part).is_empty());
-    let mut near = 0;
-    let mut total = 0;
-    for (n, line) in lines.iter().enumerate() {
-        if named(line) {
-            // Subiectul spune ce e în tot mesajul.
-            near = if n == 0 { usize::MAX } else { near.max(SPARE) };
-            total += line.spares(false);
-        } else if near > 0 {
-            near -= 1;
-            total += line.spares(true);
-        } else {
-            total = 0;
-        }
+    // Subiectul spune ce e în tot mesajul.
+    let subject = lines[0].names_spares();
+    let (mut near, mut total) = (0, 0);
+    for line in lines {
+        let named = line.names_spares();
+        near = if named || subject { SPARE } else { usize::saturating_sub(near, 1) };
+        total = if near == 0 { 0 } else { total + line.spares(named, subject) };
         if total >= 2 {
             return true;
         }
@@ -486,11 +572,10 @@ fn spare(lines: &[Line]) -> bool {
 fn best(lines: &[Line], wide: bool) -> Option<String> {
     let sure = lines.iter().any(|line| line.keys.iter().any(|key| key.sure));
     let about = |line: &Line| {
-        (0..line.words.len()).any(|n| line.is(n, "proves") || line.is(n, "about")) || list("proves-east").iter().chain(list("about-east")).any(|part| !find_all(&line.low, part).is_empty())
+        (0..line.words.len()).any(|n| line.is(n, "proves") || line.is(n, "about")) || ["proves-east", "about-east"].iter().any(|name| finds(&line.low, name))
     };
     let keyed = lines.iter().any(|line| !line.keys.is_empty());
-    let shopping = |line: &Line| line.low.contains(&'%') || (0..line.words.len()).any(|n| line.is(n, "shopping"));
-    if !keyed || !(sure || !lines.iter().any(shopping)) {
+    if !keyed || !(sure || !lines.iter().any(Line::shopping)) {
         return None;
     }
     let mut candidates: Vec<Candidate> = lines.iter().enumerate().flat_map(|(n, line)| line.candidates(n)).take(CANDIDATES).collect();
@@ -529,7 +614,7 @@ fn stacked(lines: &[Line]) -> Vec<Candidate> {
         let value: String = lines[n..].iter().map_while(digit).collect();
         let count = value.len();
         if (4..=8).contains(&count) {
-            found.push(Candidate { value, first: n, last: n + count - 1, start: 0, end: lines[n].raw.len(), digits: true, odd: false });
+            found.push(Candidate { value, first: n, last: n + count - 1, start: 0, end: lines[n].raw.len(), digits: true });
         }
         n += count.max(1);
     }
@@ -543,7 +628,7 @@ fn score(lines: &[Line], c: &Candidate, sure: bool) -> i32 {
     let paid = has("done") && has("authorized");
     // Un cod de reducere lângă cel de verificare, fiecare pe rândul lui.
     let bargain = c.first > 0 && !line.keys.is_empty() && !line.keys.iter().any(|key| key.sure) && (line.low.contains(&'%') || has("shopping"));
-    if line.counts_something(c.start) || paid || bargain || line.raw.first() == Some(&'>') || list("bills-east").iter().any(|part| !find_all(&line.low, part).is_empty()) {
+    if line.counts_something(c.start) || paid || bargain || line.raw.first() == Some(&'>') || finds(&line.low, "bills-east") {
         return 0;
     }
     let meets = |line: &Line| (0..line.words.len()).any(|n| line.is(n, "meetings")) && line.low.iter().filter(|c| c.is_ascii_digit()).count() >= 6;
@@ -552,9 +637,8 @@ fn score(lines: &[Line], c: &Candidate, sure: bool) -> i32 {
     }
     // „Codul tău se oprește la 3108”: fără nicio verificare pomenită, numărul trebuie să fie lipit de „cod”.
     let far = |gap: i32| gap + if !sure && gap > 2 { 2 } else { 0 };
-    let fits = |key: &&Key| key.sure || !c.odd;
     let mut best = 0;
-    for key in line.keys.iter().filter(fits) {
+    for key in &line.keys {
         let extra = i32::from(key.sure);
         if key.end <= c.start {
             // După două puncte sau după „este” vine codul, oricât s-ar fi spus între timp despre el.
@@ -582,21 +666,21 @@ fn score(lines: &[Line], c: &Candidate, sure: bool) -> i32 {
             return 0;
         }
         for (back, line) in above.iter().rev().enumerate().take(5) {
-            if let Some(key) = line.keys.last().filter(fits) {
+            if let Some(key) = line.keys.last() {
                 best = best.max(9 + i32::from(key.sure) - back as i32 - less);
             }
         }
         for (on, line) in lines[c.last + 1..].iter().enumerate().take(3) {
-            if others == 0 && !c.odd && !line.keys.is_empty() {
+            if others == 0 && !line.keys.is_empty() {
                 best = best.max(6 - on as i32);
             }
         }
         // Subiectul spune ce e, iar numărul stă singur undeva în mesaj.
-        if sure && others == 0 && !c.odd {
+        if sure && others == 0 {
             best = best.max(5);
         }
     }
-    if c.first == 0 && sure && others <= 6 && !c.odd {
+    if c.first == 0 && sure && others <= 6 {
         best = best.max(4);
     }
     let year = c.digits && c.value.len() == 4 && matches!(c.value.as_bytes(), [b'1', b'9', ..] | [b'2', b'0', ..]);
@@ -677,6 +761,16 @@ mod tests {
             hides(part, part, &part.repeat(1_000));
         }
         assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+        // Tot mesajul, oricât de lung: timpul crește la fel ca el.
+        for part in ["use 111 ", "use 4829 enter 5533 ", "enter code 2026 ", "backup codes 4829 ", "PIN: ", "4829\n", "a\n"] {
+            let time = |size: usize| (0..3).map(|_| {
+                let (text, started) = (part.repeat(size / part.len()), std::time::Instant::now());
+                hides("Salut", "Ana", &text);
+                started.elapsed()
+            }).min().unwrap();
+            let (short, long) = (time(8_000), time(80_000));
+            assert!(long < 30 * short, "{part:?}: {short:?}, apoi {long:?}");
+        }
     }
 
     #[test]
@@ -744,11 +838,23 @@ mod tests {
         // Scrise mai rar, deci nu ajung în notificări.
         for text in [
             "رمز التحقق الخاص بك هو ٤٨٢٩١٣", "Your verification code is 4829135670", "Your verification code:\n4829135670", "Your verification code is #482913.",
-            "Use 482913 to verify your Google account", "Introdu 482913 pentru a te conecta", "Codul PIN este 4829", "Your recovery key: 123456-234567-345678-456789",
+            "Use 482913 to verify your Google account", "Introdu 482913 pentru a te conecta", "To confirm the change, enter 948260.", "Codul PIN este 4829",
+            "Your recovery key: 123456-234567-345678-456789", "Your recovery code is 482913", "2FA: 482913",
+            "Go to netflix.com and enter code 4829-1337", "Enter the code 48291337 on your TV", "Geben Sie den Code 48291337 ein",
+            "Ihre mTAN für die Überweisung über 120,00 EUR an Max: 482913", "smsTAN 482913 für Ihre Überweisung über 120,00 EUR", "Ihre pushTAN lautet 482913",
         ] {
             assert!(hides("Cont", "X", text) && find("Cont", text).is_none(), "{text}");
         }
-        assert!(hides("Cont", "X", "Your recovery code: 8f3k2-9dk1a"));
+        assert!(hides("Cont", "X", "Your recovery code: 8f3k2-9dk1a") && hides("Cont", "X", "Ihre TAN: 482913"));
+        // Pe același rând cu alte cuvinte, ca la începutul unui mesaj nedescărcat.
+        for (subject, text) in [
+            ("GitHub recovery codes", "Save these: 8f3k2-9dk1a 1c2d3-ab4cd"),
+            ("Your backup codes", "Keep them safe. 48291033 77102938 55610092"),
+            ("Your backup codes", "Hi Ana, here they are: 4829 1033, 7710 2938, 5561 0092"),
+            ("Codurile tale de rezervă", "Păstrează-le: 48291033, 77102938, 55610092"),
+        ] {
+            assert!(hides(subject, "X", text), "{text}");
+        }
         assert!(hides("Cont", "X", &format!("{} Codul tău de verificare este 482913. {}", "vorbe ".repeat(300), "vorbe ".repeat(300))));
         assert!(hides("帐户", "X", &format!("{}您的验证码是482913，5分钟内有效。{}", "你好".repeat(900), "你好".repeat(900))));
         for (subject, text) in [
@@ -760,6 +866,21 @@ mod tests {
             ("Invitation: Q1 planning", "Join by phone: +1 646-555-0133\nPIN: 482 917 365#"),
             ("Your verification code", "We never ask for it. Call us at:\n0212345678"),
             ("Bilet", "Rezervarea ta: HD82KQ. Tren 1637, vagon 12, loc 48."),
+            ("Courses", "Enter 2026 with new skills. Sign up today."),
+            ("Miles", "Use 5000 miles to unlock lounge access."),
+            ("Puncte", "Folosește 1000 de puncte și activează cuponul. Ai 48291 puncte: folosește 4829 puncte ca să activezi oferta."),
+            ("Archive", "Type 2025 in the search bar and press enter to access last year pages."),
+            ("Pin 1500 ideas for your home", "Pin 2024 favourite places to your map"),
+            ("Card", "PIN schimbat cu succes la bancomatul 48213 din Cluj."),
+            ("Review", "bob requested your review on: acme/app #4829 Verify activation code before saving"),
+            ("[acme/app] Fix login code path (#4829)", "Merged #4829 into main."),
+            ("Support", "Your request #4829137 about the access code has been received."),
+            ("Webinar", "Webinar ID 98123456789 Passcode: none. Register to access."),
+            ("Invoice 2026-4829", "Invoice number: 48291356\nAmount due: 1500 EUR"),
+            ("Your parcel", "Tracking number: 482913567012\nTrack it in the app."),
+            ("Voucher", "Gift card PIN: 4829\nEnter code 4829 at checkout and save 20%."),
+            ("Your backup codes", "You used one on 28 December 2026 at 14:07. If it wasn't you, call 0212345678."),
+            ("Bank", "Ihre TAN wird an 01712345678 gesendet. TITAN 48291"),
             ("", ""),
         ] {
             assert!(!hides(subject, "Magazin 2024", text), "{subject}");
