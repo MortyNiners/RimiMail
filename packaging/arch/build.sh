@@ -33,7 +33,9 @@ EOF
     box=$(docker create --env SOURCE_DATE_EPOCH --env RIMIMAIL_UPDATES \
         --env RIMIMAIL_MICROSOFT_ID --env RIMIMAIL_GOOGLE_ID --env RIMIMAIL_GOOGLE_SECRET --workdir /home/build/work rimimail-arch-build sh -ec '
         chown -R build .
-        runuser -u build -- sh -ec "makepkg --noconfirm; namcap PKGBUILD ./*.pkg.tar.zst"')
+        runuser -u build -- sh -ec "makepkg --noconfirm; namcap PKGBUILD ./*.pkg.tar.zst"
+        # Altfel s-ar copia înapoi și câțiva GB de fișiere intermediare.
+        rm -rf src pkg')
     trap 'docker rm --force "$box" >/dev/null; rm -rf "$work"' EXIT
     docker cp "$work/." "$box:/home/build/work"
     docker start --attach "$box" >&2
