@@ -60,7 +60,7 @@ reservation tracking error eroare fehler status swift bic
 abonat abonent abonne parafa return retur= rma claim redeem urmarire awb suivi seguimiento tracciamento sledzen
 sendung ridicar livrar pickup pick-up deliver locker retiro ritiro retrait abhol ophaal odbior vyzved uthamt teslim
 получен отриман order comand comenz commande pedido ordine zamow bestell siparis заказ замовл отслеж відстеж
-sort=
+sort= caen tribut destinatar univoc course-code tax-code disciplin организац
 
 # Compuse care sunt altceva.
 [other-ends]
@@ -68,7 +68,7 @@ barcode qrcode zipcode postcode promocode promokod sourcecode quellcode unicode 
 kortingscode actiecode rabattcode gutscheincode aktionscode vouchercode couponcode kupongkod rabattkod
 kampanjkod streckkod postkod kallkod kundencode laendercode landcode vscode kundenkod broncode klantcode
 kortingkod fehlercode statuscode
-alennuskoodi rabatkode postkode tilbudskode
+alennuskoodi rabatkode postkode tilbudskode abholcode
 
 # Oriunde în mesaj, spun că e vorba de o verificare, pentru un „cod” fără alt cuvânt lângă el.
 [about]
@@ -106,6 +106,10 @@ contrat index meter zahler odczyt lectura leitura lettura показ
 ron lei leu eur euro euros usd dollar dollars gbp chf pln zl zł kc czk kr sek nok dkk try tl uah грн rub руб
 mdl brl jpy krw cny pts puncte puncti points punkte km kg gb mb
 
+# După un număr, spun că numără ceva: „1500 lines of code”. Cuvinte întregi.
+[counted]
+lines rows linii randuri zeilen lignes lineas linhas righe regels linijek строк рядків users utilizatori people students companies
+
 [code-east]
 認証コード, 確認コード, 認証番号, 検証コード, 回限りのパスワード, 度限りのパスワード, 使い捨てパスワード, セキュリティコード, セキュリティーコード, ログインコード, ワンタイムパスワード,
 ワンタイムコード, 인증번호, 인증 번호, 일회용 비밀번호, 验证码, 驗證碼, 校验码, 动态码, 动态密码, 确认码, 安全码, 登录码, 一次性密码, 一次性口令, 授权码,
@@ -142,11 +146,11 @@ expir valab valid gultig ablauf scad caduc vence geldig ważn platn giltig gecer
 
 # Cu un număr lung, pe rândul de deasupra: codul e pentru o întâlnire.
 [meetings]
-meeting webinar sedint vergader besprech toplant конференц reunion riunion reuni spotkan schuzk mote conference
+meeting webinar sedint vergader besprech toplant конференц reunion riunion reuni spotkan schuzk mote conference intalnir
 
 # Chiar înaintea codului: „codul pentru contul tău e 482913”.
 [is]
-is este e es ist je jest ar est
+is este e es ist lautet je jest ar est
 
 # Lângă „parolă”, spun că e a unei plăți sau a unei confirmări.
 [password-proves]

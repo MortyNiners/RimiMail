@@ -211,8 +211,9 @@ impl Line {
             let compound = !code && word.chars().count() > 5 && ends(&word, "ends") && !among(&word, "other-ends");
             let tan = self.raw[start..end] == ['T', 'A', 'N'];
             if compound || tan || code {
-                let sure = word == "otp" || tan || (compound && begins(&word, "proves")) || self.near(n, 5, 4, "proves");
-                if self.near(n, 2, 2, "other") && !(compound && begins(&word, "proves")) {
+                let named = word == "otp" || tan || (compound && begins(&word, "proves"));
+                let sure = named || self.near(n, 5, 4, "proves");
+                if self.near(n, 2, 2, "other") && !named || self.joins(n) {
                     continue;
                 }
                 keys.push(Key { start, end, sure });
@@ -233,6 +234,23 @@ impl Line {
         }
         keys.truncate(KEYS);
         keys
+    }
+
+    /// „Meeting ID: 874 5512 0934 Passcode: 551203”: codul lipit de numărul unei întâlniri e al ei.
+    fn joins(&self, n: usize) -> bool {
+        let number = |i: &usize| self.raw[self.words[*i].0..self.words[*i].1].iter().all(char::is_ascii_digit);
+        let long = |run: &[usize]| run.iter().map(|i| self.words[*i].1 - self.words[*i].0).sum::<usize>() >= 9;
+        // Între ele poate fi un cuvânt: „access code”.
+        let end = if n > 0 && !number(&(n - 1)) { n - 1 } else { n };
+        let before: Vec<usize> = (0..end).rev().take_while(number).collect();
+        let after: Vec<usize> = (n + 1..self.words.len()).take_while(number).collect();
+        let first = before.last().map_or(n, |first| *first);
+        (long(&before) || long(&after)) && self.near(first, 4, 0, "meetings")
+    }
+
+    /// Rândul are numărul unei întâlniri.
+    fn meets(&self) -> bool {
+        self.low.iter().filter(|c| c.is_ascii_digit()).count() >= 6 && (0..self.words.len()).any(|n| self.is(n, "meetings"))
     }
 
     /// Cuvântul e un „cod” de rezervă sau de recuperare, la singular sau la plural.
@@ -280,8 +298,9 @@ impl Line {
     }
 
     /// Un număr stă chiar lângă un cuvânt care cere un cod: ce nu prinde `find`, fiindcă e prea lung, are „#” în față sau
-    /// nu i se spune „cod de verificare”. `above`: rândul dinainte, pentru un număr singur pe rândul lui.
-    fn shows(&self, above: Option<&Line>, shopping: &dyn Fn() -> bool) -> bool {
+    /// nu i se spune „cod de verificare”. `above`: rândul dinainte, pentru un număr singur pe rândul lui. `coded`: subiectul
+    /// vorbește de un cod, iar mesajul nu e despre cumpărături.
+    fn shows(&self, above: Option<&Line>, coded: &dyn Fn() -> bool, shopping: &dyn Fn() -> bool) -> bool {
         let mut n = 0;
         while n < self.words.len() {
             let (first, (start, mut end)) = (n, self.words[n]);
@@ -295,6 +314,10 @@ impl Line {
             while let Some(next) = self.words.get(n).filter(|next| digits(**next) && next.1 - next.0 == width && next.0 == end + 1 && matches!(self.low[end], ' ' | '-')) {
                 (end, n) = (next.1, n + 1);
             }
+            // „0740 123 456” e un telefon.
+            if self.raw[start] == '0' && self.words.get(n).is_some_and(|next| digits(*next) && next.0 == end + 1 && next.1 - next.0 > 2 && self.low[end] == ' ') {
+                continue;
+            }
             let from = start - usize::from(start > 0 && self.low[start - 1] == '#');
             // „PIN: 482 917 365#” se tastează la telefon, ca să intri într-o întâlnire.
             if !(4..=12).contains(&(width * (n - first))) || self.glued(from, end) || self.low.get(end) == Some(&'#') {
@@ -306,8 +329,8 @@ impl Line {
                 odd: width * (n - first) > 8 || from < start,
                 plain: n - first == 1 && width == 4 && (self.raw[start + 2..end] == ['0', '0'] || matches!(self.raw[start..start + 2], ['1', '9'] | ['2', '0'])),
             };
-            let by = if first > 0 { self.asks(first, number, shopping) } else {
-                self.others(start, end) == 0 && above.is_some_and(|line| line.asks(line.words.len(), Number { at: line.low.len(), plain: false, ..number }, shopping))
+            let by = if first > 0 { self.asks(first, number, coded, shopping) } else {
+                self.others(start, end) == 0 && above.is_some_and(|line| line.asks(line.words.len(), Number { at: line.low.len(), plain: false, ..number }, coded, shopping))
             };
             if by {
                 return true;
@@ -317,15 +340,25 @@ impl Line {
     }
 
     /// Primele `n` cuvinte de pe rând, cele dinaintea numărului, cer un cod.
-    fn asks(&self, n: usize, number: Number, shopping: &dyn Fn() -> bool) -> bool {
+    fn asks(&self, n: usize, number: Number, coded: &dyn Fn() -> bool, shopping: &dyn Fn() -> bool) -> bool {
         let Number { at, long, odd, plain } = number;
-        if n == 0 || self.counts_something(at) {
+        if n == 0 {
             return false;
         }
         let last = self.word(n - 1);
         let sign = self.low[..at].iter().rev().find(|c| c.is_alphanumeric() || matches!(c, ':' | '：'));
         let told = matches!(sign, Some(':' | '：')) || among(&last, "is");
         if plain && !told {
+            return false;
+        }
+        // „Codul de verificare pentru comanda ta este 482913”: contează cum i se spune, nu ce mai e între ele.
+        let said = |key: &Key| {
+            key.end <= at && at - key.end < 100 && (key.sure || coded()) && !self.low[key.end..at].contains(&',') && !self.stops(key.end, at)
+        };
+        if !long && (told || among(&last, "code")) && self.keys.iter().any(said) {
+            return true;
+        }
+        if self.counts_something(at) {
             return false;
         }
         // Cel mult atâtea cuvinte înapoi, în aceeași propoziție.
@@ -340,7 +373,8 @@ impl Line {
             return true;
         }
         // „Scrie 482913 ca să te conectezi”, „Enter the code 4829-1337”, „PIN: 4829”.
-        let enter = begins(&last, "enter") && self.near(n - 1, 5, 5, "proves")
+        let why = || (n..self.words.len().min(n + 12)).find(|i| self.is(*i, "proves")).is_some_and(|i| !self.stops(at, self.words[i].0));
+        let enter = begins(&last, "enter") && (self.near(n - 1, 5, 5, "proves") || why())
             || (among(&last, "code") || begins(&last, "password")) && self.near(n - 1, 3, 0, "enter");
         let pin = || told && named(4, &|i| ["pin", "2fa"].contains(&self.word(i).as_str()));
         !long && (enter || pin()) && !shopping()
@@ -403,6 +437,9 @@ impl Line {
             || (before == ' ' && (money(earlier) || matches!(earlier, '+' | '#' | '©'))) || (after == ' ' && (money(later) || later == '%'))
             || money(before) || money(after) || masked
             || among(&word(index), "money") || among(&word(previous), "money")
+            // „1500 lines of code”, „4300 de linii”; „482913 Users…” poate fi începutul altui rând.
+            || (after == ' ' && self.raw.get(end + 1).is_some_and(|c| c.is_lowercase()) && (among(&word(index), "counted")
+                || word(index) == "de" && among(&word(index.map(|n| n + 1)), "counted")))
     }
 
     /// Șirurile care pot fi un cod, fără să se știe încă dacă sunt.
@@ -500,7 +537,9 @@ pub fn hides(subject: &str, from_name: &str, text: &str) -> bool {
         pieces(row, |piece| lines.push(Line::new(piece)));
     }
     let shopping = LazyCell::new(|| lines.iter().any(Line::shopping));
-    if (0..lines.len()).any(|n| lines[n].shows(n.checked_sub(1).map(|n| &lines[n]), &|| *shopping)) {
+    let coded = || !lines[0].keys.is_empty() && !*shopping;
+    let meets = |n: usize| n > 1 && lines[n - 1].meets();
+    if (0..lines.len()).any(|n| !meets(n) && lines[n].shows(n.checked_sub(1).map(|n| &lines[n]), &coded, &|| *shopping)) {
         return true;
     }
     // Subiectul stă pe rând în fața fiecărei bucăți; ele se suprapun, ca un cod să nu fie rupt de ce spune despre el.
@@ -631,8 +670,7 @@ fn score(lines: &[Line], c: &Candidate, sure: bool) -> i32 {
     if line.counts_something(c.start) || paid || bargain || line.raw.first() == Some(&'>') || finds(&line.low, "bills-east") {
         return 0;
     }
-    let meets = |line: &Line| (0..line.words.len()).any(|n| line.is(n, "meetings")) && line.low.iter().filter(|c| c.is_ascii_digit()).count() >= 6;
-    if c.first > 1 && meets(&lines[c.first - 1]) {
+    if c.first > 1 && lines[c.first - 1].meets() {
         return 0;
     }
     // „Codul tău se oprește la 3108”: fără nicio verificare pomenită, numărul trebuie să fie lipit de „cod”.
@@ -762,7 +800,7 @@ mod tests {
         }
         assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
         // Tot mesajul, oricât de lung: timpul crește la fel ca el.
-        for part in ["use 111 ", "use 4829 enter 5533 ", "enter code 2026 ", "backup codes 4829 ", "PIN: ", "4829\n", "a\n"] {
+        for part in ["use 111 ", "use 4829 enter 5533 ", "enter code 2026 ", "backup codes 4829 ", "PIN: ", "4829\n", "a\n", "code, a: 4829 ", "otp. a: 4829 ", "enter 4829 b. ", "meeting 4829 code ", "code 123456789 "] {
             let time = |size: usize| (0..3).map(|_| {
                 let (text, started) = (part.repeat(size / part.len()), std::time::Instant::now());
                 hides("Salut", "Ana", &text);
@@ -841,11 +879,24 @@ mod tests {
             "Use 482913 to verify your Google account", "Introdu 482913 pentru a te conecta", "To confirm the change, enter 948260.", "Codul PIN este 4829",
             "Your recovery key: 123456-234567-345678-456789", "Your recovery code is 482913", "2FA: 482913",
             "Go to netflix.com and enter code 4829-1337", "Enter the code 48291337 on your TV", "Geben Sie den Code 48291337 ein",
+            "Enter 482913 in the Acme app to verify your email address", "Type 482913 into the browser window to continue signing in",
+            "Introdu 482913 în fereastra deschisă pentru a te conecta la cont", "Saisissez 482913 dans l’application pour vous connecter",
+            // Contează cum i se spune, chiar dacă e pentru o comandă sau o factură.
+            "Your verification code for this order is 482913. Do not share it.", "Codul de confirmare pentru comanda ta este 482913",
+            "Codul de verificare pentru plata facturii este 482913", "Your OTP for the transaction of 120 EUR on invoice 77 is 482913",
+            "OTP for order: 482913", "Ihr Bestätigungscode für Ihre Bestellung lautet 482913", "Usa este código para entrar en tu cuenta: 482913 Caduca pronto.",
             "Ihre mTAN für die Überweisung über 120,00 EUR an Max: 482913", "smsTAN 482913 für Ihre Überweisung über 120,00 EUR", "Ihre pushTAN lautet 482913",
         ] {
             assert!(hides("Cont", "X", text) && find("Cont", text).is_none(), "{text}");
         }
         assert!(hides("Cont", "X", "Your recovery code: 8f3k2-9dk1a") && hides("Cont", "X", "Ihre TAN: 482913"));
+        // Cel mai simplu mesaj cu un cod: subiectul spune despre ce e.
+        for (subject, text) in [
+            ("Your code", "Your code is 482913"), ("Your Acme code", "Hi Ana,\nYour code: 482913\nThe Acme team"), ("Codul tău Acme", "Codul tău este 482913"),
+            ("Votre code", "Votre code est 482913"), ("kod", "Przyszedł mi kod 574820, wpisz go szybko"),
+        ] {
+            assert!(hides(subject, "X", text), "{subject}");
+        }
         // Pe același rând cu alte cuvinte, ca la începutul unui mesaj nedescărcat.
         for (subject, text) in [
             ("GitHub recovery codes", "Save these: 8f3k2-9dk1a 1c2d3-ab4cd"),
@@ -881,10 +932,44 @@ mod tests {
             ("Voucher", "Gift card PIN: 4829\nEnter code 4829 at checkout and save 20%."),
             ("Your backup codes", "You used one on 28 December 2026 at 14:07. If it wasn't you, call 0212345678."),
             ("Bank", "Ihre TAN wird an 01712345678 gesendet. TITAN 48291"),
+            ("Petition", "Enter 5000 characters or less to sign the petition"),
+            ("Acme", "We sent a verification code. Your order number is 482913."),
+            ("Acme", "Your verification code was accepted for order 482913"),
+            ("Acme", "Codul de verificare a fost trimis la telefon: 0740 123 456"),
+            ("Your discount code", "Your code is 482913. Save 20% today."),
+            ("Codul produsului", "Codul produsului este 48291"),
+            ("Security", "2FA: 4829 users enabled it last month"),
+            ("Sprint", "We deleted 4300 lines of code this sprint. Please confirm the date."),
+            ("Sprint", "Am șters 4300 de linii de cod. Te rog confirmă data."),
+            ("Weekly", "A tiny parser that cuts code size by 1500 lines. You signed up in 2023."),
+            ("Learn", "Join more than 25000 students who learned to code with us. Register now"),
+            ("Fatturazione", "Codice destinatario: M5UXCR1\nCodice univoco: KRRH6B9\nConfermate la ricezione"),
+            ("F24", "Codice tributo 4034. Accedi all'area clienti"),
+            ("Firma", "Cod CAEN 6201. Vă rog să confirmați până vineri."),
+            ("Course", "Course code 4471, room 12. Please register"),
+            ("Paket", "Abholcode: 4829. Gültig bis 12.01."),
             ("", ""),
         ] {
             assert!(!hides(subject, "Magazin 2024", text), "{subject}");
         }
+    }
+
+    /// Codul unei întâlniri nu e de verificare, nici pe rânduri, nici cu totul pe un rând, cum e începutul unui mesaj.
+    #[test]
+    fn invitations_to_meetings_are_given() {
+        for text in [
+            "I'll share my screen. Please confirm you can attend and log in 5 minutes early.\nJoin the meeting now\nMeeting ID: 384 221 907 55\nPasscode: Xk92Lm",
+            "Te rog să confirmi participarea.\nParticipați la întâlnire acum\nID întâlnire: 384 221 907 55\nCod de acces: Xk92Lm",
+            "Únase a la reunión ahora\nId. de reunión: 384 221 907 55\nCódigo de acceso: Xk92Lm",
+            "Ingressar na reunião agora\nID da Reunião: 384 221 907 55\nCódigo de acesso: Xk92Lm",
+            "Vă rog să confirmați.\nID întâlnire: 874 5512 0934\nCod de acces: 551203",
+            "Thank you for registering.\nWebinar ID: 874 5512 0934\nPasscode: 551203",
+            "Please confirm.\nMeeting number (access code): 2743 123 4567\nMeeting password: aB3dE5fG",
+        ] {
+            assert!(!hides("Planning", "Ana", text), "{text}");
+            assert!(!hides("Planning", "Ana", &text.replace('\n', " ")), "pe un rând: {text}");
+        }
+        assert!(hides("Zoom", "X", "Your meeting account 384221907 needs a check. Your verification code is 482913"));
     }
 
     /// Pentru măsurat pe alte mesaje: CORPUS=fișier cu rânduri „număr, Tab, subiect, Tab, text”.

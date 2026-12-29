@@ -2,6 +2,7 @@
 //! fiecare cerere, cu alegerea conturilor de atunci. Textele de aici le citește modelul, deci sunt în engleză.
 
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use gtk::glib;
@@ -126,7 +127,7 @@ fn explain(tool: &str, trouble: Trouble) -> String {
         Trouble::Closed(Closed::Missing) => "RimiMail has no mail on this computer yet.",
         Trouble::Closed(Closed::Old) => "Close RimiMail and start it again, then try again.",
         Trouble::Closed(Closed::New) => "RimiMail was updated. Restart this AI program, then try again.",
-        Trouble::Closed(Closed::Slow) if tool == "search_messages" => "Search too broad. Use more specific words, one folder, or dates.",
+        Trouble::Closed(Closed::Slow) if tool == "search_messages" => "Search too broad. Try again, or use after and before, one folder, or more specific words.",
         Trouble::Closed(Closed::Slow) => "Reading the mail took too long. Try again in a moment.",
         Trouble::Closed(Closed::Failed) => "The mail could not be read right now. Try again.",
     };
@@ -226,13 +227,20 @@ impl Tools {
         // La o căutare, un mesaj oprit nu se vede nici din numărătoare: altfel codul s-ar putea ghici cifră cu cifră. La fel
         // unul care se potrivește doar prin ce nu se arată, ca restul unui link.
         let (mut rows, mut size, mut shown, mut next) = (Vec::new(), 0, 0, None);
-        for at in 0.. {
+        let (mut at, mut met) = (0, HashSet::new());
+        loop {
             // Dacă primele nu ajung, fiindcă multe nu se arată, se caută mai departe: poate chiar cel vechi e cel căutat.
+            // Între timp au putut veni sau pleca mesaje, deci lista se ia de la capăt, fără cele deja văzute.
             if searching && at == only {
                 only *= 4;
                 found = newest(only)?;
+                at = 0;
             }
             let Some(message) = found.get(at) else { break };
+            at += 1;
+            if !met.insert(message.id) {
+                continue;
+            }
             if !searching && shown < search.offset {
                 shown += 1;
                 continue;
